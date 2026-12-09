@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { digitsValue, isoFromCell, isoFromDmy, isoFromExcelSerial, isoFromYymmdd, isoFromYyyymmdd, normalizeName } from "@/lib/registries/normalize";
+import { digitsValue, isoFromDmy, isoFromYymmdd, isoFromYyyymmdd, normalizeName } from "@/lib/registries/normalize";
 
 describe("digitsValue", () => {
   it("keeps digits only, so spaced and zero-padded forms compare equal", () => {
@@ -38,17 +38,10 @@ describe("dates", () => {
     expect(isoFromYyyymmdd("20260910")).toBe("2026-09-10");
     expect(isoFromYymmdd("260910")).toBe("2026-09-10");
     expect(isoFromDmy("01/05/2028")).toBe("2028-05-01");
-    expect(isoFromExcelSerial(46275)).toBe("2026-09-10");
   });
   it("rejects impossible dates instead of rolling them over", () => {
     expect(isoFromYyyymmdd("20260231")).toBeNull();
     expect(isoFromDmy("31/02/2026")).toBeNull();
     expect(isoFromYyyymmdd("00000000")).toBeNull();
-  });
-  it("isoFromCell takes an Excel serial or DD/MM/YYYY text and nothing else", () => {
-    expect(isoFromCell("46275")).toBe("2026-09-10");
-    expect(isoFromCell("10/09/2026")).toBe("2026-09-10");
-    expect(isoFromCell("--/--/----")).toBeNull();
-    expect(isoFromCell("בוטל ביום 1.1.2020")).toBeNull();
   });
 });

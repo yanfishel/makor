@@ -24,6 +24,12 @@ const day = (v: string | null) => (v ? formatFieldDate(v) ?? v : null);
 const join = (parts: (string | number | null | undefined)[]) => parts.filter((part) => part !== null && part !== undefined && part !== "").join(" · ");
 const names = (...values: (string | null)[]) => values.filter(Boolean).join(" / ");
 
+/** A designation's state: its cancellation date (or, on a result stored before the OpenSanctions loader, the note), else its date. */
+function standing(cancelled: boolean, cancelledOn: string | null | undefined, note: string | null | undefined, designated: string | null | undefined, tc: Translate): string | null {
+  if (cancelled) return cancelledOn ? tc("cancelledOn", { date: day(cancelledOn)! }) : note ?? null;
+  return designated ? tc("designated", { date: day(designated)! }) : null;
+}
+
 /** The one line a match shows: the record's identifying data, as the registry prints it. `tc` = registries.check. */
 export function recordSummary(match: RegistryMatch, tc: Translate, locale: string): string {
   switch (match.source) {
@@ -39,14 +45,15 @@ export function recordSummary(match: RegistryMatch, tc: Translate, locale: strin
       const r = match.record;
       return join([bankLabel(r.bank, locale), r.branch, r.account, [day(r.startDate), day(r.endDate)].filter(Boolean).join("–")]);
     }
-    case "nbctf_individuals": {
+    case "nbctf_individuals":
+    case "wmd_individuals": {
       const r = match.record;
-      return join([names(r.nameHe, r.nameEn, r.nameAr), r.cancelled ? r.note : r.designated ? tc("designated", { date: day(r.designated)! }) : null, r.designation]);
+      return join([names(r.nameHe, r.nameEn, r.nameAr), standing(r.cancelled, r.cancelledOn, r.note, r.designated, tc), r.designation]);
     }
-    case "nbctf_orgs": {
+    case "nbctf_orgs":
+    case "wmd_orgs": {
       const r = match.record;
-      const designated = r.designatedPerm ?? r.designatedTemp;
-      return join([names(r.nameHe, r.nameEn, r.nameAr), r.corpId, r.cancelled ? r.note : designated ? tc("designated", { date: day(designated)! }) : null, r.designation]);
+      return join([names(r.nameHe, r.nameEn, r.nameAr), r.corpId?.replace(/\n/g, ", "), standing(r.cancelled, r.cancelledOn, r.note, r.designated ?? r.designatedPerm ?? r.designatedTemp ?? null, tc), r.designation]);
     }
   }
 }

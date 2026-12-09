@@ -64,7 +64,7 @@ its owner's settings through `/api/v1/settings`.
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/v1/registries/search?id=&bank=&branch=&account=&name=` | Searches the downloaded registries like the Registries page: filled fields combine (AND), name words match as prefixes. → `groups[]`, sources with results first (`source`, `loaded`, `data_date`, `fetched_at`, `total`, `name_only`, `rows`), and `skipped[]` (`source`, `missing`: the filled fields that source does not carry). `name_only` marks an NBCTF row matched by name alone, with no ID — verify it. Not counted as usage. |
+| `GET` | `/api/v1/registries/search?id=&bank=&branch=&account=&name=` | Searches the downloaded registries like the Registries page: filled fields combine (AND), name words match as prefixes. → `groups[]`, sources with results first (`source`, `loaded`, `data_date`, `fetched_at`, `total`, `name_only`, `rows`), and `skipped[]` (`source`, `missing`: the filled fields that source does not carry). `name_only` marks a row of a designation list (NBCTF, WMD) matched by name alone, with no ID — verify it. Not counted as usage. |
 
 ### Settings
 
@@ -251,8 +251,11 @@ the model's read of the logo.
 `registries` is null unless the request's `check_registries` field — or, when absent, the
 owner's setting — is on. The check looks the document up in the instance's downloaded copies
 of the Bank of Israel restricted accounts and severely restricted corporations, the NBCTF
-designation lists and the Registrar of Companies: ID and company numbers and the cheque's
-account exactly, the holder's full name as whole words against NBCTF individuals only.
+terror and Ministry of Finance WMD designation lists (`nbctf_individuals`, `nbctf_orgs`,
+`wmd_individuals`, `wmd_orgs`) and the Registrar of Companies: ID, passport and company numbers
+and the cheque's account exactly, the holder's full name as whole words against the designated
+individuals only. A designation list's `record` carries `designated` (its earliest date),
+`cancelled` with `cancelledOn`, and ISO country codes in `nationality` / `country`.
 
 - `sources[]` — every source: `id`, `loaded`, `data_date`.
 - `checked` — the keys looked up in at least one downloaded source (`id_number`,

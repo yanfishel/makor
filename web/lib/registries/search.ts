@@ -38,9 +38,24 @@ export function applicability(filled: readonly Field[]): { searched: SourceId[];
 export interface AccountHit { bank: number; branch: number; account: number; startDate: string | null; endDate: string | null; active: boolean }
 export interface SevereHit { idNumber: number; name: string | null; endDate: string | null }
 export interface CompanyHit { number: number; nameHe: string | null; nameEn: string | null; corpType: string | null; status: string | null; violator: string | null; city: string | null }
-export interface IndividualHit { seq: number; nameEn: string | null; nameHe: string | null; nameAr: string | null; nationality: string | null; idText: string | null; dob: string | null; designated: string | null; cancelled: boolean; note: string | null; designation: string | null }
-export interface OrgHit { seq: number; nameHe: string | null; nameEn: string | null; nameAr: string | null; aliases: string | null; corpId: string | null; country: string | null; designatedTemp: string | null; designatedPerm: string | null; cancelled: boolean; note: string | null; designation: string | null }
-export interface HitMap { boi_accounts: AccountHit; boi_severe: SevereHit; nbctf_individuals: IndividualHit; nbctf_orgs: OrgHit; companies: CompanyHit }
+/** A designated person (NBCTF or WMD). Nationality holds ISO country codes. A result stored before the
+ * OpenSanctions loader has `note` (the cancellation text) instead of `cancelledOn`, and no aliases. */
+export interface IndividualHit {
+  seq: number; nameEn: string | null; nameHe: string | null; nameAr: string | null; aliases?: string | null; nationality: string | null;
+  idText: string | null; dob: string | null; designated: string | null; cancelled: boolean; cancelledOn?: string | null; note?: string | null; designation: string | null;
+}
+/** A designated body (NBCTF or WMD). Country holds ISO codes. A result stored before the OpenSanctions
+ * loader has `designatedTemp` / `designatedPerm` and `note` instead of `designated` and `cancelledOn`. */
+export interface OrgHit {
+  seq: number; nameHe: string | null; nameEn: string | null; nameAr: string | null; aliases: string | null; corpId: string | null; country: string | null;
+  designated?: string | null; designatedTemp?: string | null; designatedPerm?: string | null; cancelled: boolean; cancelledOn?: string | null; note?: string | null; designation: string | null;
+}
+export interface HitMap {
+  boi_accounts: AccountHit; boi_severe: SevereHit; nbctf_individuals: IndividualHit; nbctf_orgs: OrgHit;
+  wmd_individuals: IndividualHit; wmd_orgs: OrgHit; companies: CompanyHit;
+}
+/** The designation lists: a row found by name alone is flagged (`nameOnly`), and the check looks a number up in each. */
+export const DESIGNATION_SOURCES: readonly SourceId[] = ["nbctf_individuals", "nbctf_orgs", "wmd_individuals", "wmd_orgs"];
 export type ResultGroup = { [S in SourceId]: { source: S; status: SourceStatus; loaded: boolean; total: number; rows: HitMap[S][]; nameOnly: boolean } }[SourceId];
 export interface SearchResult { groups: ResultGroup[]; skipped: Skipped[] }
 
@@ -67,6 +82,19 @@ export interface QueryOptions { exactName?: boolean; limit?: number }
 interface Resolved { exactName: boolean; limit: number }
 const nameParam = (q: RegistryQuery, o: Resolved) => (q.name.length ? ftsQuery(q.name, o.exactName) : null);
 
+/** A designation list's rows by its ids table and its name index; the tables share a shape across lists. */
+function designees<T extends { cancelled: boolean }>(db: RegistriesDb, table: string, columns: string, q: RegistryQuery, o: Resolved): { total: number; rows: T[] } {
+  const w = where();
+  add(w, `id in (select row from ${table}_ids where digits = ?)`, q.id);
+  add(w, `id in (select rowid from ${table}_names where ${table}_names match ?)`, nameParam(q, o));
+  const r = page<Omit<T, "cancelled"> & { cancelled: number }>(db, table, columns, w, "seq", o.limit);
+  return { total: r.total, rows: r.rows.map((row) => ({ ...row, cancelled: row.cancelled === 1 }) as unknown as T) };
+}
+const individuals = (db: RegistriesDb, table: string, q: RegistryQuery, o: Resolved) => designees<IndividualHit>(db, table,
+  "seq, name_en as nameEn, name_he as nameHe, name_ar as nameAr, aliases, nationality, id_text as idText, dob, designated, cancelled, cancelled_on as cancelledOn, designation", q, o);
+const orgs = (db: RegistriesDb, table: string, q: RegistryQuery, o: Resolved) => designees<OrgHit>(db, table,
+  "seq, name_he as nameHe, name_en as nameEn, name_ar as nameAr, aliases, corp_id as corpId, country, designated, cancelled, cancelled_on as cancelledOn, designation", q, o);
+
 const QUERIES: { [S in SourceId]: (db: RegistriesDb, q: RegistryQuery, today: string, o: Resolved) => { total: number; rows: HitMap[S][] } } = {
   boi_accounts(db, q, today, o) {
     const w = where();
@@ -82,22 +110,10 @@ const QUERIES: { [S in SourceId]: (db: RegistriesDb, q: RegistryQuery, today: st
     add(w, "id in (select rowid from boi_severe_names where boi_severe_names match ?)", nameParam(q, o));
     return page<SevereHit>(db, "boi_severe", "id_number as idNumber, name, end_date as endDate", w, "id_number", o.limit);
   },
-  nbctf_individuals(db, q, today, o) {
-    const w = where();
-    add(w, "id in (select row from nbctf_individuals_ids where digits = ?)", q.id);
-    add(w, "id in (select rowid from nbctf_individuals_names where nbctf_individuals_names match ?)", nameParam(q, o));
-    const r = page<Omit<IndividualHit, "cancelled"> & { cancelled: number }>(db, "nbctf_individuals",
-      "seq, name_en as nameEn, name_he as nameHe, name_ar as nameAr, nationality, id_text as idText, dob, designated, cancelled, note, designation", w, "seq", o.limit);
-    return { total: r.total, rows: r.rows.map((row) => ({ ...row, cancelled: row.cancelled === 1 })) };
-  },
-  nbctf_orgs(db, q, today, o) {
-    const w = where();
-    add(w, "id in (select row from nbctf_orgs_ids where digits = ?)", q.id);
-    add(w, "id in (select rowid from nbctf_orgs_names where nbctf_orgs_names match ?)", nameParam(q, o));
-    const r = page<Omit<OrgHit, "cancelled"> & { cancelled: number }>(db, "nbctf_orgs",
-      "seq, name_he as nameHe, name_en as nameEn, name_ar as nameAr, aliases, corp_id as corpId, country, designated_temp as designatedTemp, designated_perm as designatedPerm, cancelled, note, designation", w, "seq", o.limit);
-    return { total: r.total, rows: r.rows.map((row) => ({ ...row, cancelled: row.cancelled === 1 })) };
-  },
+  nbctf_individuals: (db, q, _today, o) => individuals(db, "nbctf_individuals", q, o),
+  nbctf_orgs: (db, q, _today, o) => orgs(db, "nbctf_orgs", q, o),
+  wmd_individuals: (db, q, _today, o) => individuals(db, "wmd_individuals", q, o),
+  wmd_orgs: (db, q, _today, o) => orgs(db, "wmd_orgs", q, o),
   companies(db, q, today, o) {
     const w = where();
     add(w, "number = ?", q.id);
@@ -124,7 +140,7 @@ export function searchRegistries(db: RegistriesDb, parsed: ParsedQuery, today: s
   const groups = searched.map((source) => {
     const status = statuses.get(source)!;
     const loaded = status.fetchedAt !== null;
-    const nameOnly = source.startsWith("nbctf_") && parsed.query.name.length > 0 && parsed.query.id === null;
+    const nameOnly = DESIGNATION_SOURCES.includes(source) && parsed.query.name.length > 0 && parsed.query.id === null;
     const found = loaded ? querySource(db, source, parsed.query, today) : { total: 0, rows: [] };
     return { source, status, loaded, nameOnly, ...found } as ResultGroup;
   });

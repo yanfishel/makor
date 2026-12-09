@@ -9,8 +9,24 @@ import type { ResultGroup, SearchResult } from "@/lib/registries/search";
 interface Column<R> { head: string; cell: (row: R) => ReactNode }
 const date = (v: string | null) => (v ? formatFieldDate(v) ?? v : "—");
 const text = (v: string | null | undefined) => v || "—";
+/** ISO country codes ("ps, lb") named in the page's language; anything else as it came. */
+export function countries(codes: string | null, locale: string): string | null {
+  if (!codes) return null;
+  const display = new Intl.DisplayNames([locale], { type: "region", fallback: "code" });
+  return codes.split(/,\s*/).map((c) => {
+    if (!/^[a-z]{2}$/i.test(c)) return c;
+    try { return display.of(c.toUpperCase()) ?? c; } catch { return c; }
+  }).join(", ");
+}
 /** Names in several scripts, one per line, each in its own direction. */
 const names = (...values: (string | null)[]) => values.filter(Boolean).map((v, i) => <span key={i} dir="auto" className="block">{v}</span>);
+/** A designee's names, then its aliases as one wrapping muted line, so a long alias list never pushes the other columns away. */
+const withAliases = (aliases: string | null | undefined, ...values: (string | null)[]) => (
+  <>
+    {names(...values)}
+    {aliases && <span dir="auto" className="mt-1 block min-w-64 max-w-xl whitespace-normal text-xs text-muted-foreground">{aliases}</span>}
+  </>
+);
 
 function GroupTable<R>({ rows, columns }: { rows: R[]; columns: Column<R>[] }) {
   return (
@@ -27,8 +43,11 @@ function GroupRows({ group, locale }: { group: ResultGroup; locale: string }) {
   const t = useTranslations("registries");
   const col = (key: string) => t(`cols.${key}`);
   const mono = (v: string | number) => <span className="font-mono" dir="ltr" lang="en">{v}</span>;
-  const designated = (d: string | null, cancelled: boolean, note: string | null) =>
-    cancelled ? <span className="flex flex-col gap-1"><StatusBadge value={t("cancelled")} tone="neutral" /><span className="text-xs text-muted-foreground">{note}</span></span> : note ?? date(d);
+  /** A cancelled designation shows its cancellation date (a result stored before the OpenSanctions loader: its note). */
+  const designated = (d: string | null, cancelled: boolean, cancelledOn: string | null, note: string | null) =>
+    cancelled
+      ? <span className="flex flex-col gap-1"><StatusBadge value={t("cancelled")} tone="neutral" /><span className="text-xs text-muted-foreground">{cancelledOn ? date(cancelledOn) : note}</span></span>
+      : date(d);
   switch (group.source) {
     case "boi_accounts":
       return <GroupTable rows={group.rows} columns={[
@@ -55,20 +74,22 @@ function GroupRows({ group, locale }: { group: ResultGroup; locale: string }) {
         { head: col("city"), cell: (r) => text(r.city) },
       ]} />;
     case "nbctf_individuals":
+    case "wmd_individuals":
       return <GroupTable rows={group.rows} columns={[
-        { head: col("names"), cell: (r) => names(r.nameHe, r.nameEn, r.nameAr) },
+        { head: col("names"), cell: (r) => withAliases(r.aliases, r.nameHe, r.nameEn, r.nameAr) },
         { head: col("ids"), cell: (r) => <span dir="auto" className="whitespace-pre-line">{text(r.idText)}</span> },
-        { head: col("nationality"), cell: (r) => text(r.nationality) },
+        { head: col("nationality"), cell: (r) => text(countries(r.nationality, locale)) },
         { head: col("dob"), cell: (r) => date(r.dob) },
-        { head: col("designated"), cell: (r) => designated(r.designated, r.cancelled, r.note) },
+        { head: col("designated"), cell: (r) => designated(r.designated, r.cancelled, r.cancelledOn ?? null, r.note ?? null) },
         { head: col("designation"), cell: (r) => text(r.designation) },
       ]} />;
     case "nbctf_orgs":
+    case "wmd_orgs":
       return <GroupTable rows={group.rows} columns={[
-        { head: col("names"), cell: (r) => names(r.nameHe, r.nameEn, r.nameAr, r.aliases) },
-        { head: col("number"), cell: (r) => (r.corpId ? mono(r.corpId) : "—") },
-        { head: col("country"), cell: (r) => text(r.country) },
-        { head: col("designated"), cell: (r) => designated(r.designatedPerm ?? r.designatedTemp, r.cancelled, r.note) },
+        { head: col("names"), cell: (r) => withAliases(r.aliases, r.nameHe, r.nameEn, r.nameAr) },
+        { head: col("number"), cell: (r) => (r.corpId ? <span className="whitespace-pre-line">{mono(r.corpId)}</span> : "—") },
+        { head: col("country"), cell: (r) => text(countries(r.country, locale)) },
+        { head: col("designated"), cell: (r) => designated(r.designated ?? r.designatedPerm ?? r.designatedTemp ?? null, r.cancelled, r.cancelledOn ?? null, r.note ?? null) },
         { head: col("designation"), cell: (r) => text(r.designation) },
       ]} />;
   }

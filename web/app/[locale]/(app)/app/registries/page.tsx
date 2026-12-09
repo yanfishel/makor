@@ -36,6 +36,12 @@ export default async function RegistriesPage({ params, searchParams }: { params:
           <RegistryResults result={result} locale={locale} />
         </>
       ) : null}
+      <p className="text-xs text-muted-foreground">
+        {t.rich("attribution", {
+          os: (chunks) => <a href="https://www.opensanctions.org/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{chunks}</a>,
+          license: (chunks) => <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" dir="ltr" lang="en">{chunks}</a>,
+        })}
+      </p>
     </div>
   );
 }

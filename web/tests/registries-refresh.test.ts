@@ -38,7 +38,7 @@ describe("refreshSource", () => {
     const db = openRegistriesDb(tmpRegistriesFile());
     for (const def of SOURCES) expect(await refreshSource(db, def, fixtureHttp())).toBe(true);
     expect(listSources(db).map((s) => [s.id, s.status, s.rowCount])).toEqual([
-      ["boi_accounts", "ok", 2], ["boi_severe", "ok", 2], ["nbctf_individuals", "ok", 2], ["nbctf_orgs", "ok", 1], ["companies", "ok", 3],
+      ["boi_accounts", "ok", 2], ["boi_severe", "ok", 2], ["nbctf_individuals", "ok", 2], ["nbctf_orgs", "ok", 1], ["wmd_individuals", "ok", 1], ["wmd_orgs", "ok", 1], ["companies", "ok", 3],
     ]);
   });
 });

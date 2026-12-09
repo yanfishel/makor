@@ -87,22 +87,27 @@ is not offered: it spills past Metal's share of a 32 GB machine.
 - Leumi (bank 10) accounts in the Bank of Israel file all have 11 significant digits, other
   banks 4–9; how that maps to the account printed on a cheque is unverified, and search
   compares numeric values only.
-- NBCTF IDs are sparse free text (a minority of individuals carry any, mixed with foreign
-  documents); digit runs of 5+ are searchable, so a person is found mostly by name, and a
-  name match is flagged as needing verification.
+- Designation-list IDs are sparse free text (a minority of NBCTF individuals carry any, mixed
+  with foreign documents; the WMD list's are mostly passport numbers, and its organisations
+  carry almost none); digit runs of 5+ are searchable, so a person is found mostly by name, and
+  a name match is flagged as needing verification. The WMD list has Latin names only, so a
+  Hebrew name never matches it.
+- The designation lists come through OpenSanctions' mirror, not from the ministries: a day's
+  lag, its reading of the source (a cancellation is a designation whose every end date has
+  passed) and its CC BY-NC 4.0 licence, which allows non-commercial use only.
 - Name search matches word prefixes: a Hebrew word with an attached prefix letter (ל־, ה־,
   ב־, ו־) does not match its bare form.
-- The Bank of Israel and NBCTF HTML sites sit behind WAF challenges; the loaders use
-  endpoints that currently answer plain requests, and a change there turns into a recorded
-  refresh error.
+- The Bank of Israel and NBCTF sites sit behind WAF challenges (NBCTF's whole site, files and
+  API included, hence the mirror); the loaders use endpoints that currently answer plain
+  requests, and a change there turns into a recorded refresh error.
 - The Bank of Israel files for individuals are not included: they need an approved request
   and a members login.
 - The extraction check (`lib/registries/check.ts`) matches names only as whole first+last
-  words against NBCTF individuals, so a transliteration variant or a Hebrew word with an
+  words against the designated individuals, so a transliteration variant or a Hebrew word with an
   attached prefix letter is missed; the drawer, payee and company names are not checked at
   all; a document stored before the option was switched on is never checked retroactively.
 - Name matching can also give false positives on common names: the NBCTF individuals index
-  holds Hebrew, English and Arabic names in one word bag, so two common words can match any
+  holds Hebrew, English and Arabic names and aliases in one word bag, so two common words can match any
   person in any script. The "verify the details" note on every name match is the safeguard.
 
 ## Product / ops

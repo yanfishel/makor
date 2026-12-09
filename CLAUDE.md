@@ -228,15 +228,17 @@ public surface; detail in `docs/web-app.md`.
   (`tests/messages-parity.test.ts`: keys, array lengths, `{placeholder}` sets). A new string
   is two edits.
 - **Registries** (`lib/registries/`, `/app/registries`): Bank of Israel restricted accounts,
-  NBCTF designations and the companies registry, downloaded daily at `MAKOR_REGISTRIES_REFRESH_AT`
+  the NBCTF terror and Ministry of Finance WMD designations (through OpenSanctions' mirror —
+  CC BY-NC 4.0, credited on the page and in the terms) and the companies registry, downloaded daily at `MAKOR_REGISTRIES_REFRESH_AT`
   (compose `03:30` Israeli time, empty = off) or by an admin's "Refresh all" — both through
   `startRefresh`, one run per process — into `DATA_DIR/registries.sqlite3`, never `makor.sqlite3`. A load fills `_new` tables and swaps
-  them in one transaction, so a failed or zero-row load keeps the old data. The fetch sends
+  them in one transaction, so a failed or zero-row load keeps the old data; a loader that changes
+  its columns names a new one in `SCHEMA_MARKERS`, and an older table is dropped on open. The fetch sends
   an honest User-Agent, treats an HTML answer as an error, and records a WAF refusal rather
   than working around it. Queries are never logged.
 - The extraction check (`lib/registries/check.ts`) runs in `completeExtract` when the
   request's `check_registries` field, else the owner's setting, is on: numbers and cheque
-  accounts exactly, the holder's full name as whole words against NBCTF individuals only.
+  accounts exactly, the holder's full name as whole words against the designated individuals (NBCTF, WMD) only.
   The response carries `registries`, the row a value-free summary; the details live only in
   the stored result. A failing check becomes `registries: {error: "REGISTRIES_UNAVAILABLE"}`,
   never a failed extraction, and `checked` names only the keys actually looked up, so a check that

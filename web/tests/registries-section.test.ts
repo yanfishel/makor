@@ -20,7 +20,7 @@ describe("summaryTip", () => {
 });
 
 const src = (loaded: boolean, date: string | null = "2026-09-10") =>
-  (["boi_accounts", "boi_severe", "nbctf_individuals", "nbctf_orgs", "companies"] as const).map((id) => ({ id, data_date: loaded ? date : null, loaded }));
+  (["boi_accounts", "boi_severe", "nbctf_individuals", "nbctf_orgs", "wmd_individuals", "wmd_orgs", "companies"] as const).map((id) => ({ id, data_date: loaded ? date : null, loaded }));
 
 describe("registriesRows", () => {
   it("one row per match with a one-line record summary", () => {
@@ -39,6 +39,20 @@ describe("registriesRows", () => {
       { kind: "match", field: "account", source: "boi_accounts", level: "alert", by: "account", summary: "11 · Discount Bank · 148 · 123456 · 01.01.2024–01.01.2027" },
       { kind: "match", field: "name_en", source: "nbctf_individuals", level: "alert", by: "name", summary: "JOHN EXAMPLE · designated 10.09.2026 · הכרזה" },
       { kind: "match", field: "id_number", source: "boi_severe", level: "info", by: "id", summary: "200000008 · עמותה · until 13.11.2026" },
+    ]);
+  });
+  it("a cancelled designation shows its cancellation date, or the note of a result stored before it existed; a body its numbers on one line", () => {
+    const rows = registriesRows({ sources: src(true), checked: ["id_number", "name_en"], matches: [
+      { level: "info", source: "nbctf_individuals", by: "name", field: "name_en", record: { seq: 2, nameEn: "OMAR SAMPLE", nameHe: null, nameAr: "مثال", aliases: null, nationality: null, idText: null, dob: null, designated: "2019-05-01", cancelled: true, cancelledOn: "2020-01-01", designation: "הכרזה ישנה" } },
+      { level: "info", source: "nbctf_individuals", by: "name", field: "name_en", record: { seq: 2, nameEn: "OMAR SAMPLE", nameHe: null, nameAr: null, nationality: null, idText: null, dob: null, designated: null, cancelled: true, note: "בוטל ביום 1.1.2020", designation: null } },
+      { level: "alert", source: "wmd_orgs", by: "id", field: "id_number", record: { seq: 1, nameHe: null, nameEn: "EXAMPLE TRADING CO", nameAr: null, aliases: null, corpId: "510000003\n400000006", country: "kp", designated: "2018-07-12", cancelled: false, cancelledOn: null, designation: null } },
+      { level: "alert", source: "nbctf_orgs", by: "id", field: "id_number", record: { seq: 7, nameHe: "קרן דוגמה", nameEn: null, nameAr: null, aliases: null, corpId: null, country: null, designatedTemp: "2026-03-25", designatedPerm: null, cancelled: false, note: null, designation: null } },
+    ] }, tc, "en");
+    expect(rows.map((r) => (r.kind === "match" ? r.summary : r.text))).toEqual([
+      "OMAR SAMPLE / مثال · cancelled 01.01.2020 · הכרזה ישנה",
+      "OMAR SAMPLE · בוטל ביום 1.1.2020",
+      "EXAMPLE TRADING CO · 510000003, 400000006 · designated 12.07.2018",
+      "קרן דוגמה · designated 25.03.2026",
     ]);
   });
   it("a note when nothing was found, nothing was downloaded, or the check failed", () => {
