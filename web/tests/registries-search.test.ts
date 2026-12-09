@@ -41,7 +41,7 @@ describe("parseQuery", () => {
 describe("applicability", () => {
   it("searches a source only when it carries every filled field", () => {
     expect(applicability(["id", "name"])).toEqual({
-      searched: ["boi_severe", "nbctf_individuals", "nbctf_orgs", "companies"],
+      searched: ["boi_severe", "nbctf_individuals", "nbctf_orgs", "wmd_individuals", "wmd_orgs", "companies"],
       skipped: [{ source: "boi_accounts", missing: ["id", "name"] }],
     });
     expect(applicability(["bank", "account"]).searched).toEqual(["boi_accounts"]);
@@ -61,15 +61,16 @@ describe("searchRegistries", () => {
     const { groups } = search({ id: "510000003" });
     expect(group(groups, "companies")).toMatchObject({ total: 1, loaded: true, rows: [{ number: 510000003, nameHe: 'דוגמה בע"מ', violator: "מפרה" }] });
     expect(group(groups, "boi_severe")).toMatchObject({ total: 1, rows: [{ idNumber: 510000003 }] });
-    expect(group(groups, "nbctf_orgs")).toMatchObject({ total: 1, nameOnly: false, rows: [{ seq: 7, corpId: "510000003" }] });
+    expect(group(groups, "nbctf_orgs")).toMatchObject({ total: 1, nameOnly: false, rows: [{ seq: 1, corpId: "510000003", designated: "2026-03-25" }] });
     expect(group(groups, "nbctf_individuals")?.total).toBe(0);
     expect(search({ id: "123456782" }).groups.find((g) => g.source === "nbctf_individuals")).toMatchObject({ total: 1, rows: [{ seq: 1, cancelled: false }] });
+    expect(group(search({ id: "400000006" }).groups, "wmd_individuals")).toMatchObject({ total: 1, nameOnly: false, rows: [{ nameEn: "KIM EXAMPLE", aliases: "KIM E.", nationality: "kp" }] });
   });
 
   it("lists the sources that found something first, the rest after, each part in source order", () => {
     // the number is only in the NBCTF individuals list, which comes after boi_severe in source order
     expect(search({ id: "123456782" }).groups.map((g) => [g.source, g.total])).toEqual([
-      ["nbctf_individuals", 1], ["boi_severe", 0], ["nbctf_orgs", 0], ["companies", 0],
+      ["nbctf_individuals", 1], ["boi_severe", 0], ["nbctf_orgs", 0], ["wmd_individuals", 0], ["wmd_orgs", 0], ["companies", 0],
     ]);
   });
 
@@ -88,6 +89,8 @@ describe("searchRegistries", () => {
     expect(group(search({ name: "example fund" }).groups, "nbctf_orgs")?.total).toBe(1);
     expect(group(search({ name: "example zzz" }).groups, "nbctf_orgs")?.total).toBe(0);
     expect(group(search({ name: "גון" }).groups, "nbctf_individuals")?.total).toBe(1);
+    expect(group(search({ name: "kim e" }).groups, "wmd_individuals")).toMatchObject({ total: 1, nameOnly: true }); // an alias is searchable
+    expect(group(search({ name: "example trading" }).groups, "wmd_orgs")).toMatchObject({ total: 1, nameOnly: true });
   });
 
   it("ANDs a number with a name inside one source", () => {
@@ -97,7 +100,7 @@ describe("searchRegistries", () => {
   it("lists skipped sources and searches none when no source carries all fields", () => {
     const r = search({ id: "510000003", account: "123456" });
     expect(r.groups).toEqual([]);
-    expect(r.skipped.map((s) => s.source)).toEqual(["boi_accounts", "boi_severe", "nbctf_individuals", "nbctf_orgs", "companies"]);
+    expect(r.skipped.map((s) => s.source)).toEqual(["boi_accounts", "boi_severe", "nbctf_individuals", "nbctf_orgs", "wmd_individuals", "wmd_orgs", "companies"]);
   });
 
   it("FTS syntax typed into the name cannot break the query", () => {

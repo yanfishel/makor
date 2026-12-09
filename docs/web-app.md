@@ -426,9 +426,17 @@ account's stored document count before it is asked to confirm.
 and entirely rebuildable, so it carries no migrations — each loader creates its own tables at
 each load. A refresh loads every source into `<table>_new` tables and swaps them into place in
 one transaction, so a failed or empty load keeps the previous data untouched; a process that
-dies mid-run leaves that source `interrupted`. The five sources are `boi_accounts` and
-`boi_severe` (Bank of Israel's mugbalim JSON API), `nbctf_individuals` and `nbctf_orgs` (files
-from the NBCTF document library), and `companies` (the data.gov.il datastore). The settings
+dies mid-run leaves that source `interrupted`. A loader that changes its columns names a new
+one in `SCHEMA_MARKERS` (`db.ts`): a database still holding the older table drops it and its
+status on open, so the source reads "not downloaded" until the next refresh instead of failing
+every query. The seven sources are `boi_accounts` and `boi_severe` (Bank of Israel's mugbalim
+JSON API), `nbctf_individuals` / `nbctf_orgs` and `wmd_individuals` / `wmd_orgs`
+(`sources/opensanctions.ts`: OpenSanctions' `il_mod_terrorists` and `il_wmd_sanctions`
+datasets, CC BY-NC 4.0 — the NBCTF site itself is behind a WAF; the `latest` index pins one
+build, its `entities.ftm.json` is read as FollowTheMoney entities, every Person or organisation
+a Sanction points at becomes a row, and a designation whose every end date has passed is
+cancelled), and `companies` (the data.gov.il datastore). The registries page credits
+OpenSanctions under its results. The settings
 tab `registries` is visible to every signed-in user (the "Check extracted documents against
 the registries" switch and the status table); its refresh controls and `POST
 /api/admin/registries/refresh` are admin-only. A refresh runs inside the web process and

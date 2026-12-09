@@ -30,7 +30,7 @@ describe("checkRegistries", () => {
       ["alert", "nbctf_individuals", "name", "name_he"],
       ["info", "companies", "id", "child_id_number"],
     ]);
-    expect(check.sources.map((s) => [s.id, s.loaded])).toEqual([["boi_accounts", true], ["boi_severe", true], ["nbctf_individuals", true], ["nbctf_orgs", true], ["companies", true]]);
+    expect(check.sources.map((s) => [s.id, s.loaded])).toEqual([["boi_accounts", true], ["boi_severe", true], ["nbctf_individuals", true], ["nbctf_orgs", true], ["wmd_individuals", true], ["wmd_orgs", true], ["companies", true]]);
     expect(check.matches[0].record).toMatchObject({ seq: 1 });
     expect(check.checked).toEqual(["id_number", "spouse_id_number", "child_id_number", "name_he"]);
   });
@@ -58,10 +58,18 @@ describe("checkRegistries", () => {
     expect(checkRegistries(db, { fields: { bank_code: f("11"), account_number: f("123456") } }, TODAY).matches).toEqual([]);
   });
 
-  it("names match whole words only, need both parts, and only against NBCTF individuals", () => {
+  it("names match whole words only, need both parts, and only against the designated individuals", () => {
     expect(shape(checkRegistries(db, { fields: { first_name_en: f("John"), last_name_en: f("Example") } }, TODAY))).toEqual([["alert", "nbctf_individuals", "name", "name_en"]]);
+    expect(shape(checkRegistries(db, { fields: { first_name_en: f("Kim"), last_name_en: f("Example") } }, TODAY))).toEqual([["alert", "wmd_individuals", "name", "name_en"]]);
+    // a body's name is never looked up, though "EXAMPLE TRADING CO" is in the WMD organisations list
+    expect(checkRegistries(db, { fields: { first_name_en: f("Example"), last_name_en: f("Trading") } }, TODAY).matches).toEqual([]);
     expect(checkRegistries(db, { fields: { first_name_en: f("John"), last_name_en: f("Exam") } }, TODAY).matches).toEqual([]);
     expect(checkRegistries(db, { fields: { last_name_he: f("דוגמה") } }, TODAY).matches).toEqual([]);
+  });
+
+  it("a WMD passport number alerts; a cancelled NBCTF designation is info", () => {
+    expect(shape(checkRegistries(db, { fields: { id_number: f("400000006") } }, TODAY))).toEqual([["alert", "wmd_individuals", "id", "id_number"]]);
+    expect(shape(checkRegistries(db, { fields: { first_name_en: f("Omar"), last_name_en: f("Sample") } }, TODAY))).toEqual([["info", "nbctf_individuals", "name", "name_en"]]);
   });
 
   it("ignores empty or non-numeric numbers and odd payloads", () => {
@@ -80,7 +88,7 @@ describe("checkRegistries", () => {
     const check = checkRegistries(partial, { fields: { id_number: f("510000003"), first_name_en: f("John"), last_name_en: f("Example") } }, TODAY);
     expect(shape(check)).toEqual([["alert", "boi_severe", "id", "id_number"]]);
     expect(check.sources.filter((s) => s.loaded).map((s) => s.id)).toEqual(["boi_severe"]);
-    expect(check.checked).toEqual(["id_number"]); // the name's only source, NBCTF individuals, is not loaded
+    expect(check.checked).toEqual(["id_number"]); // neither of the name's sources, the designated individuals, is loaded
   });
 });
 

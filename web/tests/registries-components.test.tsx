@@ -71,6 +71,22 @@ describe("RegistryResults", () => {
     expect(html).toContain("Showing 50 of 60. Narrow the search.");
     expect(html).toContain("Not downloaded yet.");
   });
+  it("names countries in the page's language and dates a cancellation", () => {
+    const result: SearchResult = {
+      groups: [
+        { source: "wmd_individuals", status: ok("wmd_individuals"), loaded: true, total: 1, rows: [{ seq: 1, nameEn: "KIM EXAMPLE", nameHe: null, nameAr: null, aliases: "KIM E.", nationality: "kp", idText: "400000006", dob: "1965", designated: "2018-07-12", cancelled: false, cancelledOn: null, designation: null }], nameOnly: false },
+        { source: "nbctf_orgs", status: ok("nbctf_orgs"), loaded: true, total: 1, rows: [{ seq: 1, nameHe: "קרן דוגמה", nameEn: null, nameAr: null, aliases: null, corpId: null, country: "gb, xx-1", designated: "2019-05-01", cancelled: true, cancelledOn: "2020-01-01", designation: null }], nameOnly: false },
+      ],
+      skipped: [],
+    };
+    const html = render(<RegistryResults result={result} locale="en" />);
+    expect(html).toContain("Ministry of Finance (WMD): designated individuals");
+    expect(html).toContain("North Korea");
+    expect(html).toContain("KIM E.");
+    expect(html).toContain("United Kingdom, xx-1");
+    expect(html).toContain("01.01.2020");
+    expect(render(<RegistryResults result={result} locale="he" />)).toContain("בריטניה");
+  });
   it("says no matches for a loaded source with none", () => {
     const html = render(<RegistryResults result={{ groups: [{ source: "boi_severe", status: ok("boi_severe"), loaded: true, total: 0, rows: [], nameOnly: false }], skipped: [] }} locale="en" />);
     expect(html).toContain("No matches.");

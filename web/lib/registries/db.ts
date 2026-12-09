@@ -7,12 +7,13 @@ import { getConfig } from "@/lib/config";
 /**
  * The downloaded registries: a file of its own next to makor.sqlite3. The data is large and
  * fully rebuildable, so it stays out of the accounts database and its backups; there are no
- * migrations — each loader creates its tables, `sources` is the one fixed table.
+ * migrations — each loader creates its tables, `sources` is the one fixed table. A loader that
+ * changes its columns names one of the new ones in SCHEMA_MARKERS instead (see dropStaleTables).
  */
 export type RegistriesDb = Database.Database;
 
 /** Also the refresh order: the small, fast sources first, the companies registry last. */
-export const SOURCE_IDS = ["boi_accounts", "boi_severe", "nbctf_individuals", "nbctf_orgs", "companies"] as const;
+export const SOURCE_IDS = ["boi_accounts", "boi_severe", "nbctf_individuals", "nbctf_orgs", "wmd_individuals", "wmd_orgs", "companies"] as const;
 export type SourceId = (typeof SOURCE_IDS)[number];
 export const FIELDS = ["id", "bank", "branch", "account", "name"] as const;
 export type Field = (typeof FIELDS)[number];
@@ -22,6 +23,8 @@ export const SOURCE_FIELDS: Record<SourceId, readonly Field[]> = {
   boi_severe: ["id", "name"],
   nbctf_individuals: ["id", "name"],
   nbctf_orgs: ["id", "name"],
+  wmd_individuals: ["id", "name"],
+  wmd_orgs: ["id", "name"],
   companies: ["id", "name"],
 };
 
@@ -41,7 +44,24 @@ export function openRegistriesDb(file: string): RegistriesDb {
   db.exec("create table if not exists sources (id text primary key, status text not null, data_date text, fetched_at text, row_count integer, duration_ms integer, error text, started_at text)");
   // A process that died mid-refresh left its source "running" forever otherwise.
   db.prepare("update sources set status = 'interrupted' where status = 'running'").run();
+  dropStaleTables(db);
   return db;
+}
+
+/** A column only the current loader of each source writes; a table without it was written by an older loader. */
+export const SCHEMA_MARKERS: Partial<Record<SourceId, string>> = { nbctf_individuals: "cancelled_on", nbctf_orgs: "cancelled_on" };
+
+/** Every query would fail on an old table's columns until the next refresh: drop the source's tables
+ * and its status instead, so it reads "not downloaded" — and a check never counts it as looked up. */
+export function dropStaleTables(db: RegistriesDb): void {
+  for (const [id, column] of Object.entries(SCHEMA_MARKERS)) {
+    const columns = db.prepare(`select name from pragma_table_info(?)`).all(id) as { name: string }[];
+    if (columns.length === 0 || columns.some((c) => c.name === column)) continue;
+    db.transaction(() => {
+      for (const t of [id, `${id}_names`, `${id}_ids`]) db.exec(`drop table if exists "${t}"`);
+      db.prepare("delete from sources where id = ?").run(id);
+    })();
+  }
 }
 
 // Survives Next dev's module re-imports, as getDb() does.

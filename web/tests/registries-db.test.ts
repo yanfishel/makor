@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FTS_OPTIONS, SOURCE_IDS, dropNewTables, indexName, listSources, markFailed, markOk, markRunning, openRegistriesDb, swapTables } from "@/lib/registries/db";
+import { FTS_OPTIONS, SOURCE_IDS, dropNewTables, dropStaleTables, indexName, listSources, markFailed, markOk, markRunning, openRegistriesDb, swapTables } from "@/lib/registries/db";
 import { tmpRegistriesFile } from "./registries-fixtures";
 
 describe("registries db", () => {
@@ -18,6 +18,23 @@ describe("registries db", () => {
       id: "boi_severe", status: "error", dataDate: "2026-09-10", fetchedAt: "2026-09-13T10:00:01.000Z",
       rowCount: 3, durationMs: 120, error: "HTTP 503", startedAt: "2026-09-14T10:00:00.000Z",
     });
+  });
+
+  it("drops a designation list written by an older loader on open, so it reads never-downloaded instead of failing queries", () => {
+    const file = tmpRegistriesFile();
+    const old = openRegistriesDb(file);
+    old.exec("create table nbctf_individuals (id integer primary key, note text); create table nbctf_individuals_ids (row integer, digits integer); create table nbctf_orgs (id integer primary key, cancelled_on text)");
+    for (const id of ["nbctf_individuals", "nbctf_orgs"] as const) {
+      markRunning(old, id, new Date());
+      markOk(old, id, { dataDate: "2026-07-02", rowCount: 1, durationMs: 1 }, new Date());
+    }
+    const db = openRegistriesDb(file);
+    const tables = (db.prepare("select name from sqlite_master where type = 'table'").all() as { name: string }[]).map((t) => t.name);
+    expect(tables).not.toContain("nbctf_individuals");
+    expect(tables).not.toContain("nbctf_individuals_ids");
+    expect(tables).toContain("nbctf_orgs"); // already the current shape
+    expect(listSources(db).filter((s) => s.id.startsWith("nbctf")).map((s) => [s.id, s.status])).toEqual([["nbctf_individuals", "never"], ["nbctf_orgs", "ok"]]);
+    dropStaleTables(db); // idempotent
   });
 
   it("turns a run left running by a previous process into interrupted on open", () => {

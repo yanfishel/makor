@@ -2,7 +2,7 @@ import { FTS_OPTIONS, indexName } from "@/lib/registries/db";
 import { fetchBytes, fetchJson, type Http } from "@/lib/registries/fetch";
 import { isoFromDmy, isoFromYymmdd, isoFromYyyymmdd, normalizeName } from "@/lib/registries/normalize";
 import type { SourceDef } from "@/lib/registries/sources/types";
-import { unzipFirst } from "@/lib/registries/xlsx";
+import { unzipFirst } from "@/lib/registries/zip";
 
 /** The mugbalim SPA's own API: the HTML site is behind a WAF challenge, this is not. */
 export const BOI_API = "https://mugbalim.boi.org.il/api/public/umbraco/api";

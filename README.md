@@ -49,7 +49,8 @@ the cloud with Claude, or on your own GPU with Ollama, where nothing leaves the 
 | Bank cheque, front and back | bank, branch, account, number, drawer, payee, amount, date | MICR line, amount in words, ח.פ. / ID digits |
 
 Every extraction can also be **checked against Israeli public registries** — the Bank of
-Israel's restricted accounts, the NBCTF terror designation lists and the Registrar of
+Israel's restricted accounts, the NBCTF terror and Ministry of Finance WMD designation lists
+(through [OpenSanctions](https://www.opensanctions.org/), CC BY-NC 4.0) and the Registrar of
 Companies — which the app downloads and searches locally.
 
 <table>
@@ -96,7 +97,7 @@ Every stage, its thresholds and the reasons behind them: [`docs/engine-pipeline.
 
 - **Speed.** The 8B model takes about 47 s a document on an M5 and reads one request at a
   time; Claude takes 5–20 s and runs requests in parallel.
-- **Registries** download from `mugbalim.boi.org.il`, `nbctf.mod.gov.il` and `data.gov.il`: the
+- **Registries** download from `mugbalim.boi.org.il`, `data.opensanctions.org` and `data.gov.il`: the
   companies registry is several hundred MB of traffic, and the file settles near 1 GB.
   Everything else works without them.
 - **What is measured.** The local columns are measured on Apple silicon. The cloud server column

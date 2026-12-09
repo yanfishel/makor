@@ -1,6 +1,6 @@
 import { listSources, SOURCE_IDS, type RegistriesDb, type SourceId } from "@/lib/registries/db";
 import { digitsValue, normalizeName } from "@/lib/registries/normalize";
-import { querySource, type HitMap, type RegistryQuery } from "@/lib/registries/search";
+import { querySource, DESIGNATION_SOURCES, type HitMap, type RegistryQuery } from "@/lib/registries/search";
 
 /** Rows per lookup: more than this for one exact number or full name already means "open the registry". */
 export const MATCH_LIMIT = 10;
@@ -19,7 +19,9 @@ export interface SummaryItem { source: SourceId; by: MatchBy; count: number }
 /** `checked` is absent on a row written before it existed: unknown, rendered as a check that ran. */
 export type RegistriesSummary = { alerts: SummaryItem[]; infos: SummaryItem[]; checked?: CheckField[] } | { error: typeof REGISTRIES_UNAVAILABLE };
 
-const ID_SOURCES: readonly SourceId[] = ["boi_severe", "nbctf_individuals", "nbctf_orgs", "companies"];
+const ID_SOURCES: readonly SourceId[] = ["boi_severe", ...DESIGNATION_SOURCES, "companies"];
+/** A full name is looked up only among designated people: companies and restricted corporations are bodies. */
+const NAME_SOURCES: readonly SourceId[] = ["nbctf_individuals", "wmd_individuals"];
 const EMPTY: RegistryQuery = { id: null, bank: null, branch: null, account: null, name: [] };
 
 interface Payload {
@@ -63,7 +65,7 @@ function lookups(p: Payload): Lookup[] {
     if (!firstName || !lastName) continue;
     const words = normalizeName(`${firstName} ${lastName}`).split(" ").filter(Boolean);
     if (words.length < 2 || words.some((w) => w.length < 2)) continue;
-    out.push({ field, by: "name", sources: ["nbctf_individuals"], query: { ...EMPTY, name: words } });
+    out.push({ field, by: "name", sources: NAME_SOURCES, query: { ...EMPTY, name: words } });
   }
   return out;
 }
@@ -77,7 +79,9 @@ function levelOf(match: UnleveledMatch, today: string): MatchLevel {
     case "boi_accounts": return match.record.active ? "alert" : "info";
     case "boi_severe": return match.record.endDate === null || match.record.endDate >= today ? "alert" : "info";
     case "nbctf_individuals":
-    case "nbctf_orgs": return match.record.cancelled ? "info" : "alert";
+    case "nbctf_orgs":
+    case "wmd_individuals":
+    case "wmd_orgs": return match.record.cancelled ? "info" : "alert";
     case "companies": return match.record.status !== "פעילה" ? "alert" : "info";
   }
 }

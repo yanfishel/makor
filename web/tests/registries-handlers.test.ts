@@ -38,7 +38,7 @@ describe("registries handlers", () => {
     const plainDeps = setup(plain);
     const status = await handleRegistriesStatus(get(), plainDeps);
     expect(status.status).toBe(200);
-    expect((await status.json()).sources).toHaveLength(5);
+    expect((await status.json()).sources).toHaveLength(7);
     expect((await (await handleRegistriesStatus(get(), setup(viaKey))).json()).error).toBe("SESSION_REQUIRED");
     expect((await (await handleRegistriesRefresh(post(), plainDeps)).json()).error).toBe("ADMIN_REQUIRED");
   });
@@ -80,7 +80,7 @@ describe("GET /api/v1/registries/search", () => {
     const res = await handleApiRegistriesSearch(search("id=51-000000-3"), searchDeps(viaKey, () => loaded));
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.groups.map((g: Group) => [g.source, g.total])).toEqual([["boi_severe", 1], ["nbctf_orgs", 1], ["companies", 1], ["nbctf_individuals", 0]]);
+    expect(body.groups.map((g: Group) => [g.source, g.total])).toEqual([["boi_severe", 1], ["nbctf_orgs", 1], ["companies", 1], ["nbctf_individuals", 0], ["wmd_individuals", 0], ["wmd_orgs", 0]]);
     expect(body.groups.find((g: Group) => g.source === "companies")).toMatchObject({ loaded: true, name_only: false, rows: [{ number: 510000003 }] });
     expect(typeof body.groups[0].fetched_at).toBe("string");
     expect(body.skipped).toEqual([{ source: "boi_accounts", missing: ["id"] }]);
@@ -95,7 +95,7 @@ describe("GET /api/v1/registries/search", () => {
   it("registries never downloaded: 200, every searched source unloaded and empty", async () => {
     const empty = openRegistriesDb(tmpRegistriesFile());
     const body = await (await handleApiRegistriesSearch(search("name=%D7%93%D7%95%D7%92%D7%9E%D7%94"), searchDeps(plain, () => empty))).json();
-    expect(body.groups).toHaveLength(4);
+    expect(body.groups).toHaveLength(6);
     expect(body.groups.every((g: Group) => !g.loaded && g.total === 0 && g.rows.length === 0)).toBe(true);
   });
 

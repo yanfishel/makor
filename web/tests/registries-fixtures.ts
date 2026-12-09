@@ -8,38 +8,13 @@ import type { Http } from "@/lib/registries/fetch";
 import type { SourceId } from "@/lib/registries/db";
 import type { SourceDef } from "@/lib/registries/sources/types";
 import { BOI_API, BOI_LISTING_URL } from "@/lib/registries/sources/boi";
-import { NBCTF_INDIVIDUALS_URL, NBCTF_ORGS_URL } from "@/lib/registries/sources/nbctf";
+import { NBCTF_DATASET, WMD_DATASET, datasetIndexUrl, type FtmEntity } from "@/lib/registries/sources/opensanctions";
 import { COMPANIES_PAGE, COMPANIES_RESOURCE_URL, companiesPageUrl } from "@/lib/registries/sources/companies";
-
-const colName = (i: number): string => {
-  let s = "";
-  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
-  return s;
-};
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-/** A one-sheet workbook: strings inline (or shared), numbers as <v>, null as an empty cell. */
-export function buildXlsx(rows: (string | number | null)[][], opts: { shared?: boolean } = {}): Uint8Array {
-  const strings: string[] = [];
-  const cell = (v: string | number | null, ref: string) =>
-    v === null ? `<c r="${ref}"/>`
-      : typeof v === "number" ? `<c r="${ref}"><v>${v}</v></c>`
-        : opts.shared ? `<c r="${ref}" t="s"><v>${strings.push(v) - 1}</v></c>`
-          : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
-  const sheet = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${
-    rows.map((r, i) => `<row r="${i + 1}">${r.map((v, j) => cell(v, `${colName(j)}${i + 1}`)).join("")}</row>`).join("")
-  }</sheetData></worksheet>`;
-  const files: Record<string, Uint8Array> = { "xl/worksheets/sheet1.xml": strToU8(sheet) };
-  if (opts.shared) files["xl/sharedStrings.xml"] = strToU8(`<sst>${strings.map((s) => `<si><t>${esc(s)}</t></si>`).join("")}</sst>`);
-  return zipSync(files);
-}
 
 export const tmpRegistriesFile = () => path.join(mkdtempSync(path.join(tmpdir(), "makor-reg-")), "registries.sqlite3");
 
 export const jsonResponse = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 export const zipResponse = (bytes: Uint8Array) => new Response(bytes as BodyInit, { headers: { "content-type": "application/zip" } });
-export const xlsxResponse = (bytes: Uint8Array, lastModified = "Thu, 02 Jul 2026 20:11:47 GMT") =>
-  new Response(bytes as BodyInit, { headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "last-modified": lastModified } });
 
 /** A fake network: every URL a test expects maps to a response; anything else is a test bug. */
 export const httpOf = (routes: Record<string, () => Response>): Http => async (url) => {
@@ -77,30 +52,43 @@ export const boiRoutes = (): Record<string, () => Response> => ({
   [`${BOI_API}/DownloadFiles/WTHMUR02`]: () => zipResponse(zipSync({ "PVKHMIN2.PRN": cp1255(SEVERE_TXT) })),
 });
 
-const IND_EN = ["Header", "internal seq. id", "Date of Designation In Israel (DD/MM/YYYY)", "Name of Individual - English", "Nationality / Residency ", "Individual ID", "D.O.B (DD/MM/YYYY)", "Name of Individual - Hebrew", "Name of Individual - Arabic", "Designation ", "Designated by - Hebrew", "Designated by - English", "Foreign Designation ", "Date of Foreign Designation Date (DD/MM/YYYY)", "Additional information"];
-const individual = (cells: Record<string, string | number>) => IND_EN.map((h) => cells[h] ?? "-");
+type Props = Record<string, string[]>;
+const entity = (id: string, schema: string, properties: Props, target = schema !== "Sanction"): FtmEntity => ({ id, schema, target, properties });
+const sanction = (id: string, entityId: string, properties: Props): FtmEntity => entity(id, "Sanction", { entity: [entityId], ...properties });
 
-/** Row 1 Hebrew headers (content irrelevant), row 2 English headers, then data, like the real sheet. */
-export const INDIVIDUALS_SHEET: (string | number | null)[][] = [
-  IND_EN.map((_, i) => `כותרת ${i}`),
-  IND_EN,
-  individual({ "internal seq. id": 1, "Date of Designation In Israel (DD/MM/YYYY)": 46275, "Name of Individual - English": "JOHN EXAMPLE", "Name of Individual - Hebrew": "ג'ון דוגמה", "Individual ID": "ת\"ז: 123456782; passport A1234567", "D.O.B (DD/MM/YYYY)": "01/02/1970", "Designation ": "הכרזה לדוגמה" }),
-  individual({ "internal seq. id": 2, "Date of Designation In Israel (DD/MM/YYYY)": "בוטל ביום 1.1.2020", "Name of Individual - Arabic": "مثال", "Individual ID": "----" }),
-  ["", "", ""],
+/** The terror lists' dataset: two designated people (one cancelled), one organisation, and a linked person with no designation of their own. */
+export const NBCTF_ENTITIES: FtmEntity[] = [
+  entity("p1", "Person", { name: ["JOHN EXAMPLE", "ג'ון דוגמה"], idNumber: ['ת"ז: 123456782', "A1234567"], birthDate: ["1970-02-01"], nationality: ["ps"] }),
+  sanction("s1", "p1", { startDate: ["2026-09-10"], program: ["הכרזה לדוגמה"] }),
+  entity("p2", "Person", { name: ["مثال", "OMAR SAMPLE"] }, false),
+  sanction("s2", "p2", { startDate: ["2019-05-01"], endDate: ["2020-01-01"], program: ["הכרזה ישנה"] }),
+  entity("o7", "Organization", { name: ["קרן דוגמה", "EXAMPLE FUND"], alias: ["הקרן", "EXAMPLE-FUND LTD"], registrationNumber: ["510000003"], country: ["gb"] }),
+  sanction("s3", "o7", { startDate: ["2026-06-01", "2026-03-25"], program: ["הכרזה"] }),
+  entity("p9", "Person", { name: ["LINKED EXAMPLE"], idNumber: ["300000007"] }, false),
+  entity("l1", "UnknownLink", { subject: ["p9"], object: ["o7"], role: ["Key operative"] }, false),
 ];
 
-const ORG_EN = ["internal seq. id", "Date of temporary designation (DD/MM/YYYY)", "Date of permenant designation (DD/MM/YYYY)", "Organization Name - Hebrew", "Organization Name - Hebrew - aka", "Organization Name - Hebrew - aka 2", "Organization Name - Arabic", "Organization Name - Arabic aka", "Organization Name - English", "Organization Name - English - aka", "Corporation Type - English", "Corporation ID", "Designation Type", "Designation Justification - English", "linked to (internal seq. id)", "Country - English"];
-const org = (cells: Record<string, string | number>) => ORG_EN.map((h) => cells[h] ?? "----");
-
-export const ORGS_SHEET: (string | number | null)[][] = [
-  ORG_EN.map((_, i) => `כותרת ${i}`),
-  ORG_EN,
-  org({ "internal seq. id": 7, "Date of temporary designation (DD/MM/YYYY)": "25/03/2026", "Date of permenant designation (DD/MM/YYYY)": "--/--/----", "Organization Name - Hebrew": "קרן דוגמה", "Organization Name - Hebrew - aka": "הקרן", "Organization Name - English": "EXAMPLE FUND", "Organization Name - English - aka": "EXAMPLE-FUND LTD", "Corporation Type - English": "Company", "Corporation ID": "510000003", "Designation Type": "הכרזה", "Designation Justification - English": "Example", "linked to (internal seq. id)": "3", "Country - English": "United Kingdom" }),
+/** The WMD dataset: Latin names only, a passport number, a year-only birth date. */
+export const WMD_ENTITIES: FtmEntity[] = [
+  entity("w1", "Person", { name: ["KIM EXAMPLE"], alias: ["KIM E."], passportNumber: ["400000006"], birthDate: ["1965"], country: ["kp"] }),
+  sanction("w1s", "w1", { startDate: ["2018-07-12"] }),
+  entity("w2", "Organization", { name: ["EXAMPLE TRADING CO"], country: ["kp"] }),
+  sanction("w2s", "w2", { startDate: ["2018-07-12"] }),
 ];
 
-export const nbctfRoutes = (): Record<string, () => Response> => ({
-  [NBCTF_INDIVIDUALS_URL]: () => xlsxResponse(buildXlsx(INDIVIDUALS_SHEET)),
-  [NBCTF_ORGS_URL]: () => xlsxResponse(buildXlsx(ORGS_SHEET, { shared: true })),
+export const entitiesUrl = (dataset: string) => `https://data.opensanctions.org/artifacts/${dataset}/20260702201147-tst/entities.ftm.json`;
+export const ftmResponse = (entities: FtmEntity[]) =>
+  new Response(entities.map((e) => JSON.stringify(e)).join("\n") + "\n", { headers: { "content-type": "application/json+ftm" } });
+
+/** One dataset as OpenSanctions serves it: the latest index, pointing at that build's entities file. */
+export const datasetRoutes = (dataset: string, entities: FtmEntity[], lastChange = "2026-07-02T20:11:47"): Record<string, () => Response> => ({
+  [datasetIndexUrl(dataset)]: () => jsonResponse({ last_change: lastChange, resources: [{ name: "names.txt", url: "x" }, { name: "entities.ftm.json", url: entitiesUrl(dataset) }] }),
+  [entitiesUrl(dataset)]: () => ftmResponse(entities),
+});
+
+export const designationRoutes = (): Record<string, () => Response> => ({
+  ...datasetRoutes(NBCTF_DATASET, NBCTF_ENTITIES),
+  ...datasetRoutes(WMD_DATASET, WMD_ENTITIES, "2026-11-13T07:59:43"),
 });
 
 /** A datastore record as data.gov.il returns it: Hebrew keys, numbers as numbers, blanks as "" or null. */
@@ -127,7 +115,7 @@ export function companiesRoutes(records = COMPANY_RECORDS, pageSize = COMPANIES_
 }
 
 /** Every real source's URL answered from the synthetic fixtures. */
-export const fixtureHttp = (): Http => httpOf({ ...boiRoutes(), ...nbctfRoutes(), ...companiesRoutes() });
+export const fixtureHttp = (): Http => httpOf({ ...boiRoutes(), ...designationRoutes(), ...companiesRoutes() });
 
 /** A fake source with one table named after its id holding `value`; `gate` holds the load open. */
 export const tableSource = (id: SourceId, value: string, gate?: Promise<void>): SourceDef => ({

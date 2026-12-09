@@ -46,14 +46,3 @@ export function isoFromDmy(s: string): string | null {
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s.trim());
   return m ? iso(Number(m[3]), Number(m[2]), Number(m[1])) : null;
 }
-
-const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
-export function isoFromExcelSerial(n: number): string | null {
-  return Number.isFinite(n) && n > 0 ? new Date(EXCEL_EPOCH_MS + Math.floor(n) * 86_400_000).toISOString().slice(0, 10) : null;
-}
-
-/** An xlsx date cell: a serial ("46275", possibly with a fraction) or DD/MM/YYYY text. */
-export function isoFromCell(v: string): string | null {
-  const s = v.trim();
-  return /^\d{5}(?:\.\d+)?$/.test(s) ? isoFromExcelSerial(Number(s)) : isoFromDmy(s);
-}

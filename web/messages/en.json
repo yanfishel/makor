@@ -62,9 +62,9 @@
   },
   "registries": {
     "title": "Registries",
-    "intro": "Search public Israeli registries: restricted bank accounts, the companies registry and the terror designation lists. Filled fields combine: a result matches all of them.",
+    "intro": "Search public Israeli registries: restricted bank accounts, the companies registry and the terror and WMD designation lists. Filled fields combine: a result matches all of them.",
     "fields": { "id": "ID / company number", "bank": "Bank", "branch": "Branch", "account": "Account", "name": "Name" },
-    "groups": { "who": { "title": "Person or company", "sources": "Registrar of Companies · Bank of Israel: severely restricted · NBCTF lists" }, "account": { "title": "Bank account", "sources": "Bank of Israel: restricted accounts" } },
+    "groups": { "who": { "title": "Person or company", "sources": "Registrar of Companies · Bank of Israel: severely restricted · NBCTF lists · WMD lists" }, "account": { "title": "Bank account", "sources": "Bank of Israel: restricted accounts" } },
     "anyBank": "Any bank",
     "search": "Search",
     "reset": "Reset",
@@ -81,11 +81,12 @@
     "nameMatch": "Matched by name only. Verify the details before relying on it.",
     "skipped": "Not searched: {source} (has no {fields}).",
     "noMatches": "No matches.",
-    "sources": { "boi_accounts": "Bank of Israel: restricted accounts", "boi_severe": "Bank of Israel: severely restricted corporations", "nbctf_individuals": "NBCTF: designated individuals", "nbctf_orgs": "NBCTF: designated organizations", "companies": "Registrar of Companies" },
+    "sources": { "boi_accounts": "Bank of Israel: restricted accounts", "boi_severe": "Bank of Israel: severely restricted corporations", "nbctf_individuals": "NBCTF: designated individuals", "nbctf_orgs": "NBCTF: designated organizations", "wmd_individuals": "Ministry of Finance (WMD): designated individuals", "wmd_orgs": "Ministry of Finance (WMD): designated organizations", "companies": "Registrar of Companies" },
     "cols": { "bank": "Bank", "branch": "Branch", "account": "Account", "start": "Restricted from", "end": "Until", "state": "State", "number": "Number", "name": "Name", "names": "Names", "type": "Type", "status": "Status", "violator": "Violator", "city": "City", "ids": "IDs", "designated": "Designated", "designation": "Designation", "nationality": "Nationality", "dob": "Born", "country": "Country" },
     "active": "active",
     "expired": "expired",
     "cancelled": "cancelled",
+    "attribution": "The NBCTF and WMD designation lists come from <os>OpenSanctions</os> under <license>CC BY-NC 4.0</license>.",
     "check": {
       "section": "Registries",
       "fields": { "id_number": "ID number", "spouse_id_number": "Spouse ID", "child_id_number": "Child ID", "drawer_id_number": "Drawer ID", "guarantor_id_number": "Guarantor ID", "account": "Account", "name_he": "Name (Hebrew)", "name_en": "Name (English)" },
@@ -94,6 +95,7 @@
       "verify": "verify the details",
       "until": "until {date}",
       "designated": "designated {date}",
+      "cancelledOn": "cancelled {date}",
       "notFound": "Not found",
       "notLoaded": "The registries have not been downloaded",
       "nothingChecked": "Nothing to look up — no number, account or full name was read",
@@ -213,7 +215,7 @@
       "loadFailed": "Could not load the registries status",
       "checkSection": "Check extractions",
       "checkLabel": "Check extracted documents against the registries",
-      "checkIntro": "Numbers and cheque accounts are matched exactly; the holder's full name only against the NBCTF individuals list. The document row keeps a summary without personal data; the details are kept only with a stored result.",
+      "checkIntro": "Numbers and cheque accounts are matched exactly; the holder's full name only against the designated individuals of the NBCTF and WMD lists. The document row keeps a summary without personal data; the details are kept only with a stored result.",
       "checkNotLoaded": "The check is on, but the registries have not been downloaded yet — extractions will say so."
     }
   },
@@ -291,6 +293,7 @@
       "sources": [
         { "name": "Bank of Israel", "note": "Restricted bank accounts and severely restricted corporations" },
         { "name": "NBCTF", "note": "Designated terror operatives and organizations" },
+        { "name": "Ministry of Finance", "note": "Individuals and organizations designated under the WMD proliferation financing law" },
         { "name": "Registrar of Companies", "note": "Registered companies, their status and the violator mark" }
       ],
       "check": { "title": "On every extraction", "text": "Switch it on in settings or per request: every number and account read is looked up exactly, the full name as whole words." },
@@ -344,14 +347,14 @@
       "usage": "Mode (`local` / `trial` / `byok`), trial counters (`trial_remaining` is null and `unlimited` true for accounts exempted by an admin), documents this month, lifetime total.",
       "settingsGet": "The key owner's settings: `store_results`, `check_registries`, `backend`, `model`, `local_model`, plus `model_choices` and `default_model`. The Anthropic key is never shown.",
       "settingsPatch": "JSON with any of `store_results`, `check_registries` (booleans), `model`, `backend`, `local_model` → the same body as GET. The settings page's rules apply: in the cloud `model` must be one of `model_choices`; `backend` and `local_model` apply to a self-hosted instance only. A key may turn `store_results` off but not on (`403 SESSION_REQUIRED`, nothing applied; sending `true` while it is already on is fine): storing results is switched on in the signed-in UI only, so a leaked key cannot start keeping documents; the Anthropic key and API keys stay session-only too.",
-      "registriesSearch": "Searches the downloaded registries like the Registries page: filled fields combine (AND), name words match as prefixes, up to 50 rows per source with the true `total`. → `groups[]` (sources with results first: `source`, `loaded`, `data_date`, `fetched_at`, `total`, `name_only`, `rows`) — `name_only` marks an NBCTF row matched by name alone, with no ID, so verify it — and `skipped[]` (`source`, `missing`: the filled fields that source does not carry). Not counted as usage.",
+      "registriesSearch": "Searches the downloaded registries like the Registries page: filled fields combine (AND), name words match as prefixes, up to 50 rows per source with the true `total`. → `groups[]` (sources with results first: `source`, `loaded`, `data_date`, `fetched_at`, `total`, `name_only`, `rows`) — `name_only` marks a row of a designation list (NBCTF or WMD) matched by name alone, with no ID, so verify it — and `skipped[]` (`source`, `missing`: the filled fields that source does not carry). Not counted as usage.",
       "documentsList": "Paged metadata, newest first: id, timestamp, status, document type, verdict, mode, source, latency. Never document content.",
       "documentGet": "The stored result, decrypted — only if *store results* was on for that request (404 NOT_STORED otherwise).",
       "documentDelete": "Deletes that stored result → 204.",
       "documentsDeleteAll": "Deletes every stored result → { \"deleted\": n }."
     },
     "sessionOnly": "Key management (/api/keys*), the settings page's own routes (/api/settings*, including the Anthropic key) and the registries status (/api/registries) are UI-only: they accept the browser session and answer 403 SESSION_REQUIRED to a bearer key. A key reads and changes its owner's settings through /api/v1/settings.",
-    "responseTitle": "Response shape", "responseItems": ["Dates are ISO everywhere; `date_of_expiry` of a disability_card is an ISO month (`2031-03`).", "`validation.overall`: verified / partial / unverified / mismatch. Documents without an MRZ (old laminated cards, the disability card) are unverified by design.", "`document_type`: teudat_zehut, teudat_zehut_back, teudat_zehut_sefach, israeli_passport, foreign_passport, israeli_drivers_license, cheque, cheque_back, senior_citizen_card, disability_card, weapon_license, unreadable, not_a_document.", "A foreign_passport carries Latin names, passport number, nationality, sex and dates — no Hebrew names, no Israeli ID number. A disability_card carries names in both scripts, id_number, file_number and date_of_expiry.", "senior_citizen_card and weapon_license are read with the generic schema: best effort, with a warning.", "`not_a_document` (HTTP 200, `fields: {}`): no supported document on the page; `regions[]` lists what was seen as `skipped`. `other` appears in `regions[]` only.", "Several documents on one page: one document and its companions (card + sefach, cheque front + back) are read, the rest is `skipped`.", "`regions[]`: one entry per document found — `bbox_2d` is `[x1, y1, x2, y2]` in the range 0–1000 of the page's width and height (for a PDF, of the engine's own render), beside that region's type and its estimated resolution (`dpi`).", "`sefach` carries the appendix sheet when the page held one (null otherwise), and `usage[]` the token counts of every model call, so a caller can price a request itself.", "`registries` is null unless the request's `check_registries` field, or (when absent) the owner's setting, is on. Then: every source (`id`, `loaded`, `data_date`), `matches[]`: `level` (alert/info), `source`, `by` (id/account/name), `field`, `record`.", "`registries.checked` lists the keys looked up in at least one downloaded source (id_number, spouse_id_number, child_id_number, drawer_id_number, guarantor_id_number, account, name_he, name_en); empty means nothing was looked up — not a clean result.", "Name matches are whole-word matches against NBCTF individuals — verify them. A check that could not run is `{\"error\": \"REGISTRIES_UNAVAILABLE\"}`; it never fails the extraction."],
+    "responseTitle": "Response shape", "responseItems": ["Dates are ISO everywhere; `date_of_expiry` of a disability_card is an ISO month (`2031-03`).", "`validation.overall`: verified / partial / unverified / mismatch. Documents without an MRZ (old laminated cards, the disability card) are unverified by design.", "`document_type`: teudat_zehut, teudat_zehut_back, teudat_zehut_sefach, israeli_passport, foreign_passport, israeli_drivers_license, cheque, cheque_back, senior_citizen_card, disability_card, weapon_license, unreadable, not_a_document.", "A foreign_passport carries Latin names, passport number, nationality, sex and dates — no Hebrew names, no Israeli ID number. A disability_card carries names in both scripts, id_number, file_number and date_of_expiry.", "senior_citizen_card and weapon_license are read with the generic schema: best effort, with a warning.", "`not_a_document` (HTTP 200, `fields: {}`): no supported document on the page; `regions[]` lists what was seen as `skipped`. `other` appears in `regions[]` only.", "Several documents on one page: one document and its companions (card + sefach, cheque front + back) are read, the rest is `skipped`.", "`regions[]`: one entry per document found — `bbox_2d` is `[x1, y1, x2, y2]` in the range 0–1000 of the page's width and height (for a PDF, of the engine's own render), beside that region's type and its estimated resolution (`dpi`).", "`sefach` carries the appendix sheet when the page held one (null otherwise), and `usage[]` the token counts of every model call, so a caller can price a request itself.", "`registries` is null unless the request's `check_registries` field, or (when absent) the owner's setting, is on. Then: every source (`id`, `loaded`, `data_date`), `matches[]`: `level` (alert/info), `source`, `by` (id/account/name), `field`, `record`.", "`registries.checked` lists the keys looked up in at least one downloaded source (id_number, spouse_id_number, child_id_number, drawer_id_number, guarantor_id_number, account, name_he, name_en); empty means nothing was looked up — not a clean result.", "Name matches are whole-word matches against the designated individuals of the NBCTF and WMD lists — verify them. A check that could not run is `{\"error\": \"REGISTRIES_UNAVAILABLE\"}`; it never fails the extraction."],
     "cost": {"title": "Cost figures", "text": "The Cost column and the dashboard totals are computed locally from the engine's per-call token counts at Anthropic list prices as of {date} (input, output, cache read and cache write, per model). They are an estimate: prices change and this table is updated by hand — the usage page of your Anthropic account is the bill. An Ollama document costs nothing and shows a dash."},
     "errorsTitle": "Errors", "errorsText": "Every error carries a machine-readable code; extra fields depend on the code.",
     "colStatus": "Status", "colCode": "Code",
@@ -414,7 +417,7 @@
             "The service is provided *as is* and *as available*, without warranties of any kind, express or implied, including accuracy, completeness, fitness for a particular purpose, availability and non-infringement.",
             "Extraction is performed by machine-learning models and is experimental. Models misread characters, skip or confuse fields, and can return values that look plausible but are wrong. A passed check-digit validation proves only that the numbers are consistent with each other — not that the document is genuine or that the values are correct.",
             "Makor is not an identity verification, know-your-customer, anti-money-laundering, fraud detection or document authentication service. Its output must not be the sole basis of any legal, financial, credit, employment or other decision. Always verify the result against the original document.",
-            "Registry checks compare values with local copies of public lists (Bank of Israel restricted accounts, NBCTF designations, the Companies Registrar) as of their last download. The copies may be incomplete or out of date, a match may be a false positive, and \"not found\" does not mean that a person or entity is not listed. The checks are informational and do not replace any screening that law or regulation requires of you."
+            "Registry checks compare values with local copies of public lists (Bank of Israel restricted accounts, the NBCTF and WMD designations — taken from OpenSanctions under CC BY-NC 4.0 — and the Companies Registrar) as of their last download. The copies may be incomplete or out of date, a match may be a false positive, and \"not found\" does not mean that a person or entity is not listed. The checks are informational and do not replace any screening that law or regulation requires of you."
           ]
         },
         {
