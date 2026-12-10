@@ -160,6 +160,7 @@ function payerOf(u: UserRow, ownerHasKey: boolean, authMode: AuthMode): ModeSumm
   return modeSummary({ choice, trialDocs: 0, trialUsed: 0 }).kind;
 }
 
+/** Own documents only (client_id IS NULL), as the detail dialog counts them; a manager's client documents are in the reports. */
 function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number, authMode: AuthMode = "clerk"): AdminUserSummary[] {
   const month = now.toISOString().slice(0, 7);
   const monthStart = `${month}-01T00:00:00.000Z`;
@@ -169,7 +170,7 @@ function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number, authMod
     ok: sql<number>`sum(case when ${documents.status} = 200 then 1 else 0 end)`,
     month: sql<number>`sum(case when ${documents.createdAt} >= ${monthStart} then 1 else 0 end)`,
     last: max(documents.createdAt),
-  }).from(documents).groupBy(documents.userId).all();
+  }).from(documents).where(isNull(documents.clientId)).groupBy(documents.userId).all();
   const byUser = new Map(agg.map((a) => [a.userId, a]));
   const keys = new Set(db.select({ userId: userSettings.userId }).from(userSettings).where(sql`${userSettings.anthropicKeyEnc} is not null`).all().map((r) => r.userId));
   return rows.map((u) => {

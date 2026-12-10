@@ -208,6 +208,10 @@ public surface; detail in `docs/web-app.md`.
   client's own Anthropic key pays first. Deleting a client revokes its keys, nulls its results and
   erases its key; the documents' metadata stays, and so does it when a manager's account is deleted.
   Nobody's pages ever show a client's result.
+- Reports (`lib/reports.ts`): per owner, client and payer over an inclusive UTC-day period, from
+  document metadata only. An owner reads their own (`/api/reports*`); the admin alone reads every
+  owner's, read-only (`/api/admin/reports*`), including a deleted manager's group. A document that
+  carries no cost is "unpriced" only when it succeeded — never fold failed rows into a cost gap.
 - Roles: `admin` (exactly one, never granted or revoked in the UI), `manager` (a key policy
   `server` | `own`, set by the admin, kept through a demotion) and `user`. The admin and a
   server-key manager always pay with the server's key, even with a saved key of their own

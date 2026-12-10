@@ -432,7 +432,7 @@ it pending). Clerk is reached through `ClerkAdminPort` (`lib/clerk-admin.ts`), i
 `deps.clerkAdmin`; log lines carry Clerk's status and error code, never an address. The
 `Users` nav link and `/app/users` exist for admins only (a plain user gets 404).
 
-`/app/clients` (`ClientsPanel`: the list and a "New client" dialog) and `/app/clients/:id`
+`/app/clients` (`ClientsPanel`: the list and a "New client" dialog, then `ClientsReport`, the owner's full report) and `/app/clients/:id`
 (`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the shown-once token or unsaved edits; name and note, the client's Anthropic key, its API keys with `KeyReveal`, delete)
 and their `Clients` nav link exist for the admin and managers (anyone else gets 404). The
 `PayerChip` names who pays for a client's extractions (`client` key, the owner's key, the server's
@@ -470,6 +470,28 @@ CLIENT_KEY_FORBIDDEN` from `/api/v1/settings`: it works under the owner's settin
 or changes them. `prepareExtract` re-reads the client (a deletion between authentication and the
 engine call is `401`), and `completeExtract` stores no result for a client deleted while the
 engine worked. No log line carries a client's name or key.
+
+Reports (`lib/reports.ts`, handlers `lib/reports-handlers.ts`): every route takes `from` / `to`
+(inclusive UTC days; absent = this month, malformed or reversed = `400 INVALID_PERIOD`).
+`GET /api/reports` (owner-only) is the owner's own line, each client and the total;
+`/api/reports/documents?client=<id>|own&page=` pages one scope's metadata (a client that is not the
+caller's is `404`). The admin's `GET /api/admin/reports` is the overview (admin, managers, users who
+own clients, a deleted manager's group), `/api/admin/reports/:ownerId[/documents]` one owner read-only,
+also for an id with no `users` row. `/app/reports` (admin nav) and `/app/reports/:ownerId` render them
+(the page is a 404 for an id that is neither a user nor a deleted manager with clients or client documents).
+The owner reads the same `ReportTable` under the client list on `/app/clients` (`linkClients`: a live client's
+name opens its page; a deleted client stays listed while it has documents in the period, so the lines add up to
+the total), and a client's page shows that client's line. The UI's period is the viewer's local days (this month
+by default), sent as UTC days; the API's default is the UTC month. Rows are bucketed per (owner,
+client, payer) and folded in code: `ok` is status 200, `pending` 102, `failed` every other status;
+tokens sum over every row, cost over the priced ones only (null when none is). `unpriced` counts
+only 200 rows without a cost (a local or unknown model) — failed and pending rows never carry one,
+so they do not read as unpriced; `byPayer` has an `unknown` bucket for rows with no recorded
+`key_source`. The document lists are metadata only (`result_enc` is never selected), 20 a page,
+and a client's report outlives its deletion. Cost is always displayed through `formatCost` with
+an "n unpriced" hint, and the payer split carries each payer's documents and cost (the Cost header says it is
+every payer's together); a report's document rows carry no latency; the admin users list counts own documents only (`client_id IS NULL`),
+client totals live here.
 
 `/app/users` is `AdminUsers` (`components/AdminUsers.tsx`): in clerk mode two `LineTabs`, Users
 and Invitations, picked by `?tab=`; in none mode there is only the Users tab (rendered without

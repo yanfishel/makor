@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import en from "@/messages/en.json";
 import he from "@/messages/he.json";
-import { ClientsTable, type ClientListItem } from "@/components/clients/ClientsPanel";
+import { ClientsReport, ClientsTable, type ClientListItem } from "@/components/clients/ClientsPanel";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { PayerChip } from "@/components/clients/PayerChip";
 
 const wrap = (el: ReactElement, locale: "en" | "he" = "en") =>
@@ -45,5 +46,22 @@ describe("ClientsTable", () => {
   });
   it("renders in Hebrew", () => {
     expect(wrap(<ClientsTable clients={[client({ payer: "none" })]} ownerLast4={null} />, "he")).toContain(he.clients.payer.none);
+  });
+});
+
+describe("LTR islands", () => {
+  it("gives the creation date's LTR island lang=en", () => {
+    const html = wrap(<ClientsTable clients={[client({})]} ownerLast4={null} />, "he");
+    const bare = (html.match(/<[^>]*dir="ltr"[^>]*>/g) ?? []).filter((tag) => !tag.includes('lang="en"'));
+    expect(html).toContain('dir="ltr"');
+    expect(bare).toEqual([]);
+  });
+});
+
+describe("ClientsReport", () => {
+  it("puts the owner's full report, with its period, under the client list", () => {
+    const html = renderToStaticMarkup(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC"><TooltipProvider><ClientsReport locale="en" /></TooltipProvider></NextIntlClientProvider>);
+    expect(html).toContain(en.clients.reportTitle);
+    expect(html).toContain(en.reports.period);
   });
 });

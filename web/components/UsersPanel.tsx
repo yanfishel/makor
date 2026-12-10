@@ -1,5 +1,5 @@
 "use client";
-import { BarChart3, KeyRound, MoreHorizontal, UserCog, UserRound, Trash2 } from "lucide-react";
+import { BarChart3, FileBarChart, KeyRound, MoreHorizontal, UserCog, UserRound, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { BarList } from "@/components/BarList";
 import { DocumentsTable } from "@/components/DocumentsTable";
 import { Pagination } from "@/components/Pagination";
+import { Link } from "@/i18n/routing";
 import { StatTiles } from "@/components/StatTiles";
 import type { AuthMode } from "@/lib/config";
 import { ApiError, api, jsonBody } from "@/lib/client-api";
@@ -122,6 +123,7 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
                     <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" disabled={busy} aria-label={t("actions")}><MoreHorizontal /></Button></DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
                       <DropdownMenuItem onClick={() => openStats(u)}><BarChart3 />{t("stats")}</DropdownMenuItem>
+                      {u.role === "manager" && <DropdownMenuItem asChild><Link href={`/app/reports/${encodeURIComponent(u.userId)}`}><FileBarChart />{t("report")}</Link></DropdownMenuItem>}
                       {actions.role && <DropdownMenuItem onClick={() => setRoleChange({ u, role: actions.role! })}>{actions.role === "manager" ? <UserCog /> : <UserRound />}{t(actions.role === "manager" ? "makeManager" : "makeUser")}</DropdownMenuItem>}
                       {actions.keyPolicies.map((k) => <DropdownMenuItem key={k} disabled={u.keyPolicy === k} onClick={() => setKeyPolicy(u, k)}><KeyRound />{t(`keyPolicy.${k}`)}</DropdownMenuItem>)}
                       {authMode === "clerk" && u.userId !== selfId && (
