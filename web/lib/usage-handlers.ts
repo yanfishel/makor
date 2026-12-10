@@ -5,10 +5,10 @@ import type { Db } from "@/lib/db";
 import { deleteAllResults, deleteDocumentResult, getDocumentResult, listDocuments, pendingWindowMs, trialUsed, usageSummary } from "@/lib/documents";
 import { apiError, json } from "@/lib/http";
 import type { ClerkAdminPort } from "@/lib/invitations";
-import { decideMode } from "@/lib/mode";
+import { chooseKey, ownKeyInput } from "@/lib/mode";
 import type { RegistriesDb } from "@/lib/registries/db";
 import { getSettings } from "@/lib/settings";
-import { getUser, isUnlimited } from "@/lib/users";
+import { getUser } from "@/lib/users";
 import type { RateLimiter } from "@/lib/rate-limit";
 
 export interface ReadDeps { db: Db; config: Config; masterKey: Buffer; principal: (req: Request) => Promise<Principal>; now?: () => Date;
@@ -50,16 +50,18 @@ export function currentMode(deps: ReadDeps, userId: string) {
   const now = (deps.now ?? (() => new Date()))();
   const settings = getSettings(deps.db, userId);
   const used = trialUsed(deps.db, userId, now, pendingWindowMs(deps.config.engineTimeoutMs));
-  const unlimited = isUnlimited(getUser(deps.db, userId));
-  const decided = decideMode({ authMode: deps.config.authMode, hasByokKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: deps.config.trialDocs, unlimited });
-  const mode = decided === "exhausted" ? "trial" : decided;
-  return { settings, used, mode, unlimited, remaining: mode === "trial" && !unlimited ? Math.max(deps.config.trialDocs - used, 0) : null, now };
+  const choice = chooseKey(ownKeyInput({ authMode: deps.config.authMode, user: getUser(deps.db, userId), ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: deps.config.trialDocs }));
+  const remaining = choice.ok && choice.keySource === "trial" ? Math.max(deps.config.trialDocs - used, 0) : null;
+  return { settings, used, choice, remaining, now };
 }
 
 export const handleUsage = (request: Request, deps: ReadDeps) => withApiPrincipal(request, deps, "api", (p) => {
-  const { settings, used, mode, unlimited, remaining, now } = currentMode(deps, p.userId);
+  const { used, choice, remaining, now } = currentMode(deps, p.userId);
   const s = usageSummary(deps.db, { userId: p.userId, clientId: null }, pendingWindowMs(deps.config.engineTimeoutMs), now);
-  return json(200, { mode, trial_docs: deps.config.trialDocs, trial_used: used, trial_remaining: remaining, unlimited, byok: Boolean(settings.anthropicKeyEnc),
+  // A refusal (spent trial, an own-key manager without a key) is still reported as "trial": the next call would not be paid by any key.
+  const mode = choice.ok ? choice.mode : "trial";
+  const source = choice.ok ? choice.keySource : null;
+  return json(200, { mode, trial_docs: deps.config.trialDocs, trial_used: used, trial_remaining: remaining, unlimited: source === "server", byok: source === "owner" || source === "client",
     month: s.month, docs_this_month: s.docsThisMonth, ok_this_month: s.okThisMonth, failed_this_month: s.failedThisMonth, total: s.total });
 });
 

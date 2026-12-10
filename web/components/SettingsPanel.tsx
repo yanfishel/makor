@@ -210,13 +210,13 @@ export function SettingsPanel({ authMode, isAdmin, locale }: { authMode: AuthMod
       <LineTabs defaultValue={initialTab} className="gap-6">
         <SettingsTabsList tabs={TABS} />
         <LineTabsContent value="key" className="space-y-8">
-      <Section icon={KeyRound} title={t("keySection")} description={t("keyIntro")}>
+      <Section icon={KeyRound} title={t("keySection")} description={settings.key_editable ? t("keyIntro") : t("keyServerNote")}>
         {settings.has_anthropic_key ? (
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge value={t("keySaved", { last4: settings.anthropic_key_last4 ?? "" })} tone="success" className="font-sans" />
             {confirmDialog(<Button type="button" variant="ghost" size="sm" className="text-destructive" disabled={busy}>{t("remove")}</Button>, t("remove"), t("confirmRemoveKey"), removeKey)}
           </div>
-        ) : (
+        ) : !settings.key_editable ? null : (
           <div className="flex flex-wrap items-center gap-2">
             <Input type="password" value={keyInput} onChange={(e) => { setKeyInput(e.target.value); setVerdict(null); }} placeholder={t("keyPlaceholder")} dir="ltr" autoComplete="off" className="w-72 font-mono" />
             <Button type="button" variant="outline" onClick={verifyKey} disabled={busy || !keyInput.trim()}>{t("verify")}</Button>

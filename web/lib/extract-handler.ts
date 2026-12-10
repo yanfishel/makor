@@ -4,11 +4,11 @@ import { finishDocument, newDocumentId, pendingWindowMs, recordDocument, reserve
 import { EngineTimeout, EngineUnavailable, extractWithEngine, type EngineOverrides, type EngineUsage } from "@/lib/engine";
 import { costUsd } from "@/lib/pricing";
 import { apiError, json } from "@/lib/http";
-import { decideMode } from "@/lib/mode";
+import { chooseKey, ownKeyInput, type KeyChoice, type KeySource } from "@/lib/mode";
 import { engineChoice } from "@/lib/engine-label";
 import { checkRegistries, REGISTRIES_UNAVAILABLE, summarizeCheck, type RegistriesResult } from "@/lib/registries/check";
 import { getSettings } from "@/lib/settings";
-import { getUser, isUnlimited } from "@/lib/users";
+import { getUser } from "@/lib/users";
 import { rateLimited, type ReadDeps } from "@/lib/usage-handlers";
 
 // `settings.ts` exports no `Settings` type, only the row shape via `getSettings`'s return.
@@ -21,7 +21,9 @@ export const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 export const ACCEPTED_TYPES = /^(image\/|application\/pdf$)/;
 
 export interface Prepared {
-  principal: Principal; settings: Settings; mode: string; unlimited: boolean;
+  principal: Principal; settings: Settings; mode: string;
+  /** Whose key pays; `reserveTrial` rows are reserved already, and `trial_remaining` is reported only for `keySource` "trial". */
+  choice: Extract<KeyChoice, { ok: true }>;
   file: Blob; filename: string; overrides: EngineOverrides; documentId: string;
   windowMs: number; now: () => Date;
   /** Whether this request runs the registries check: the request's own `check_registries` field, else the owner's setting. */
@@ -50,7 +52,7 @@ export async function prepareExtract(request: Request, deps: ReadDeps): Promise<
   }
 
   /** A pre-engine rejection: records a `documents` row (no filename/size/hash) and returns the error body. */
-  const reject = (status: number, code: string, detail: string | undefined, mode: string, extra: Record<string, unknown> = {}): Preparation => {
+  const reject = (status: number, code: string, detail: string | undefined, mode: string, keySource: KeySource | null, extra: Record<string, unknown> = {}): Preparation => {
     recordDocument(deps.db, {
       id: newDocumentId(),
       userId: principal.userId,
@@ -58,75 +60,76 @@ export async function prepareExtract(request: Request, deps: ReadDeps): Promise<
       status,
       errorCode: code,
       mode,
+      keySource,
       source: principal.via === "api" ? "api" : "ui",
       apiKeyId: principal.apiKeyId,
       latencyMs: Date.now() - started,
     });
     return { reject: apiError(status, code, detail, extra) };
   };
+  const exhausted = () => reject(402, "TRIAL_EXHAUSTED", undefined, "trial", null, { trial_docs: deps.config.trialDocs, hint: "Add your Anthropic API key in settings to continue" });
 
   const settings = getSettings(deps.db, principal.userId);
-  const hasByokKey = Boolean(settings.anthropicKeyEnc);
-  const used = deps.config.authMode === "clerk" && !hasByokKey ? trialUsed(deps.db, principal.userId, now(), windowMs) : 0;
-  // Admins (and users an admin exempted) run on the server's own Anthropic key with no cap:
-  // still `mode: "trial"` for accounting, but no reservation and no remaining count.
-  const unlimited = isUnlimited(getUser(deps.db, principal.userId));
-  const mode = decideMode({ authMode: deps.config.authMode, hasByokKey, trialUsed: used, trialDocs: deps.config.trialDocs, unlimited });
-  if (mode === "exhausted") {
-    return reject(402, "TRIAL_EXHAUSTED", undefined, "trial", { trial_docs: deps.config.trialDocs, hint: "Add your Anthropic API key in settings to continue" });
+  const used = deps.config.authMode === "clerk" ? trialUsed(deps.db, principal.userId, now(), windowMs) : 0;
+  // The one decision of whose Anthropic key pays (lib/mode.ts); everything below follows it.
+  const decided = chooseKey(ownKeyInput({ authMode: deps.config.authMode, user: getUser(deps.db, principal.userId), ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: deps.config.trialDocs }));
+  if (!decided.ok) {
+    if (decided.refuse === "TRIAL_EXHAUSTED") return exhausted();
+    return reject(402, "ANTHROPIC_KEY_REQUIRED", "Your key policy is your own Anthropic key; add it in settings", "byok", null);
   }
+  const choice = decided;
+  const { mode, keySource } = choice;
 
   let form: FormData;
   try {
     form = await request.formData();
   } catch {
-    return reject(400, "NO_FILE", "multipart body with a `file` part expected", mode);
+    return reject(400, "NO_FILE", "multipart body with a `file` part expected", mode, keySource);
   }
   const file = form.get("file");
-  if (!(file instanceof Blob) || file.size === 0) return reject(400, "NO_FILE", "`file` part missing", mode);
-  if (file.size > MAX_UPLOAD_BYTES) return reject(413, "TOO_LARGE", "File too large (max 30 MB)", mode);
-  if (file.type && !ACCEPTED_TYPES.test(file.type)) return reject(400, "NOT_IMAGE", "File is not an image or a PDF", mode);
+  if (!(file instanceof Blob) || file.size === 0) return reject(400, "NO_FILE", "`file` part missing", mode, keySource);
+  if (file.size > MAX_UPLOAD_BYTES) return reject(413, "TOO_LARGE", "File too large (max 30 MB)", mode, keySource);
+  if (file.type && !ACCEPTED_TYPES.test(file.type)) return reject(400, "NOT_IMAGE", "File is not an image or a PDF", mode, keySource);
   const filename = file instanceof File ? file.name : "upload";
 
   // The request's own flag outranks the owner's setting in both directions; absent, the setting decides.
   const flag = form.get("check_registries");
-  if (flag !== null && flag !== "true" && flag !== "false") return reject(400, "INVALID_BODY", "check_registries must be true or false", mode);
+  if (flag !== null && flag !== "true" && flag !== "false") return reject(400, "INVALID_BODY", "check_registries must be true or false", mode, keySource);
   const checkRegistries = flag === null ? settings.checkRegistries : flag === "true";
 
   // The same choice the extract page prints under its heading (lib/engine-label.ts): what
   // reads the document and what the user was told would read it cannot be two decisions.
   const overrides: EngineOverrides = {};
-  const choice = engineChoice(settings, deps.config.authMode);
-  const resolvedBackend = choice.backend ?? undefined;
+  const engine = engineChoice(settings, deps.config.authMode);
+  const resolvedBackend = engine.backend ?? undefined;
   if (resolvedBackend) overrides.backend = resolvedBackend;
-  if (choice.model) overrides.model = choice.model;
+  if (engine.model) overrides.model = engine.model;
   // The key only ever helps the anthropic backend. In none mode with no backend chosen,
   // the engine's own default is unknown to us, so the key still travels (it may go unused).
+  // Only the choice's `send` names a stored key to forward: the server's own is never sent.
   const keyMayBeUsed = resolvedBackend !== "ollama";
-  if (keyMayBeUsed && settings.anthropicKeyEnc && (mode === "byok" || mode === "local")) {
+  if (keyMayBeUsed && settings.anthropicKeyEnc && choice.send === "owner") {
     try {
       overrides.anthropicKey = decrypt(settings.anthropicKeyEnc, deps.masterKey);
     } catch {
-      return reject(500, "KEY_DECRYPT_FAILED", "Stored Anthropic key cannot be decrypted — the master key changed; remove and re-enter the key in settings", mode);
+      return reject(500, "KEY_DECRYPT_FAILED", "Stored Anthropic key cannot be decrypted — the master key changed; remove and re-enter the key in settings", mode, keySource);
     }
   }
 
   const documentId = newDocumentId();
   const base = {
-    id: documentId, userId: principal.userId, createdAt: now().toISOString(), mode,
+    id: documentId, userId: principal.userId, createdAt: now().toISOString(), mode, keySource,
     source: principal.via === "api" ? ("api" as const) : ("ui" as const), apiKeyId: principal.apiKeyId,
     backend: overrides.backend ?? null, model: overrides.model ?? null,
   };
-  if (mode === "trial" && !unlimited) {
-    if (!reserveTrial(deps.db, principal.userId, deps.config.trialDocs, base, now(), windowMs)) {
-      return reject(402, "TRIAL_EXHAUSTED", undefined, "trial", { trial_docs: deps.config.trialDocs, hint: "Add your Anthropic API key in settings to continue" });
-    }
+  if (choice.reserveTrial) {
+    if (!reserveTrial(deps.db, principal.userId, deps.config.trialDocs, base, now(), windowMs)) return exhausted();
   } else {
     startDocument(deps.db, base);
   }
   const finish = (status: number, extra: Record<string, unknown>) =>
     finishDocument(deps.db, documentId, { status, latencyMs: Date.now() - started, ...extra });
-  return { prep: { principal, settings, checkRegistries, mode, unlimited, file, filename, overrides, documentId, windowMs, now, finish } };
+  return { prep: { principal, settings, checkRegistries, mode, choice, file, filename, overrides, documentId, windowMs, now, finish } };
 }
 
 /** A non-200 engine answer → the client's error, the row finished. */
@@ -176,7 +179,7 @@ export function completeExtract(deps: ReadDeps, prep: Prepared, body: Record<str
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const p = payload as Record<string, any>;
-    const remaining = prep.mode === "trial" && !prep.unlimited ? Math.max(deps.config.trialDocs - trialUsed(deps.db, prep.principal.userId, prep.now(), prep.windowMs), 0) : null;
+    const remaining = prep.choice.keySource === "trial" ? Math.max(deps.config.trialDocs - trialUsed(deps.db, prep.principal.userId, prep.now(), prep.windowMs), 0) : null;
 
     // The registries check is the owner's opt-in (or this request's flag) and never costs an
     // extraction: any failure becomes REGISTRIES_UNAVAILABLE and one log line with the document

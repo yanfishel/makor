@@ -3,17 +3,6 @@ import type { KeyPolicy, Role } from "@/lib/users";
 
 export type Mode = "local" | "byok" | "trial";
 
-/**
- * Spec §2: none → local; key → byok; trial left → trial; otherwise exhausted.
- * `unlimited` (an admin, or a user an admin exempted) keeps the trial open on the server's key.
- */
-export function decideMode(input: { authMode: AuthMode; hasByokKey: boolean; trialUsed: number; trialDocs: number; unlimited?: boolean }): Mode | "exhausted" {
-  if (input.authMode === "none") return "local";
-  if (input.hasByokKey) return "byok";
-  if (input.unlimited) return "trial";
-  return input.trialUsed < input.trialDocs ? "trial" : "exhausted";
-}
-
 /** Whose Anthropic key paid, stored on the document row when it is reserved. */
 export type KeySource = "trial" | "server" | "owner" | "client" | "local";
 
@@ -34,6 +23,14 @@ export type KeyChoice =
 
 const paid = (mode: Mode, keySource: KeySource, send: "owner" | "client" | null = null, reserveTrial = false): KeyChoice =>
   ({ ok: true, mode, keySource, send, reserveTrial });
+
+/** The KeyInput of the account itself extracting (no client): role and policy from its users row, a missing row counting as a plain user. */
+export function ownKeyInput(i: { authMode: AuthMode; user: { role: string; keyPolicy: string | null } | undefined; ownerHasKey: boolean; trialUsed: number; trialDocs: number }): KeyInput {
+  return {
+    authMode: i.authMode, role: (i.user?.role ?? "user") as Role, keyPolicy: (i.user?.keyPolicy ?? null) as KeyPolicy | null,
+    ownerHasKey: i.ownerHasKey, viaClient: false, clientHasKey: false, trialUsed: i.trialUsed, trialDocs: i.trialDocs,
+  };
+}
 
 /**
  * Which key pays for an extraction — the one place that decides (spec, "Which key pays").

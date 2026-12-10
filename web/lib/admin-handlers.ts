@@ -40,7 +40,7 @@ export const handlePatchUser = (request: Request, id: string, deps: ReadDeps) =>
   const patch: { role?: "manager" | "user"; keyPolicy?: KeyPolicy } = {};
   if (body.role !== undefined) {
     if (body.role !== "manager" && body.role !== "user") return apiError(400, "INVALID_BODY", "role must be manager or user");
-    if (id === p.userId) return apiError(409, "SELF_DEMOTE", "Ask another admin to change your role");
+    if (id === p.userId) return apiError(409, "SELF_DEMOTE", "The admin's role cannot be changed");
     patch.role = body.role;
   }
   if (body.key_policy !== undefined) {

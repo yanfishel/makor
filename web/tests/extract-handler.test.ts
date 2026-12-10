@@ -11,7 +11,7 @@ import { handleExtract, type HandlerDeps } from "@/lib/extract-handler";
 import { startDocument } from "@/lib/documents";
 import type { EngineResult } from "@/lib/engine";
 import { AuthError, type Principal } from "@/lib/auth";
-import { ensureUser } from "@/lib/users";
+import { ensureUser, updateUser } from "@/lib/users";
 import { openRegistriesDb, type RegistriesDb } from "@/lib/registries/db";
 import { refreshSource } from "@/lib/registries/refresh";
 import { SOURCES } from "@/lib/registries/sources";
@@ -310,6 +310,87 @@ describe("handleExtract — unlimited users (admin)", () => {
     }
     expect(calls.every((c) => c.overrides.anthropicKey === undefined)).toBe(true);
     expect(db.select().from(documents).all().filter((r) => r.status === 200 && r.mode === "trial")).toHaveLength(3);
+  });
+});
+
+describe("handleExtract — which key pays", () => {
+  const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+  /** user_1 with the given role; a first registered "boss" holds the admin seat. */
+  function clerkAs(role: "admin" | "manager-server" | "manager-own" | "user", extra: { trialDocs?: number; key?: boolean } = {}) {
+    const s = setup({ authMode: "clerk", principal: p, trialDocs: extra.trialDocs ?? 5 });
+    if (role !== "admin") ensureUser(s.db, "boss", s.deps.now!());
+    ensureUser(s.db, "user_1", s.deps.now!());
+    if (role === "manager-server") updateUser(s.db, "user_1", { role: "manager", keyPolicy: "server" });
+    if (role === "manager-own") updateUser(s.db, "user_1", { role: "manager", keyPolicy: "own" });
+    if (extra.key) s.db.insert(userSettings).values({ userId: "user_1", anthropicKeyEnc: encrypt("sk-ant-u", masterKey), updatedAt: "x" }).run();
+    return s;
+  }
+  const rows = (db: ReturnType<typeof setup>["db"]) => db.select().from(documents).all();
+
+  it("an admin with a saved key is still paid by the server: no key sent, trial/server row, no remaining", async () => {
+    const { db, deps, calls } = clerkAs("admin", { key: true });
+    const res = await handleExtract(request(), deps);
+    expect(res.status).toBe(200);
+    expect((await res.json()).meta).toMatchObject({ mode: "trial", trial_remaining: null });
+    expect(calls[0].overrides.anthropicKey).toBeUndefined();
+    expect(rows(db)[0]).toMatchObject({ status: 200, mode: "trial", keySource: "server" });
+  });
+  it("a server-key manager is paid by the server", async () => {
+    const { db, deps, calls } = clerkAs("manager-server", { key: true });
+    expect((await handleExtract(request(), deps)).status).toBe(200);
+    expect(calls[0].overrides.anthropicKey).toBeUndefined();
+    expect(rows(db)[0]).toMatchObject({ mode: "trial", keySource: "server" });
+  });
+  it("an own-key manager without a key is refused 402 ANTHROPIC_KEY_REQUIRED: one row, no key source, engine untouched", async () => {
+    const { db, deps, calls } = clerkAs("manager-own");
+    const res = await handleExtract(request(), deps);
+    expect(res.status).toBe(402);
+    expect(await res.json()).toMatchObject({ error: "ANTHROPIC_KEY_REQUIRED", detail: "Your key policy is your own Anthropic key; add it in settings" });
+    expect(calls).toHaveLength(0);
+    expect(rows(db)).toHaveLength(1);
+    expect(rows(db)[0]).toMatchObject({ status: 402, errorCode: "ANTHROPIC_KEY_REQUIRED", mode: "byok", keySource: null });
+  });
+  it("an own-key manager with a key sends it: byok/owner", async () => {
+    const { db, deps, calls } = clerkAs("manager-own", { key: true });
+    expect((await handleExtract(request(), deps)).status).toBe(200);
+    expect(calls[0].overrides.anthropicKey).toBe("sk-ant-u");
+    expect(rows(db)[0]).toMatchObject({ mode: "byok", keySource: "owner" });
+  });
+  it("a user with trial left is on the trial: row key_source trial, remaining counted", async () => {
+    const { db, deps } = clerkAs("user");
+    const res = await handleExtract(request(), deps);
+    expect((await res.json()).meta).toMatchObject({ mode: "trial", trial_remaining: 4 });
+    expect(rows(db)[0]).toMatchObject({ mode: "trial", keySource: "trial" });
+  });
+  it("a user with a key of their own: byok/owner", async () => {
+    const { db, deps } = clerkAs("user", { key: true });
+    expect((await (await handleExtract(request(), deps)).json()).meta).toMatchObject({ mode: "byok", trial_remaining: null });
+    expect(rows(db)[0]).toMatchObject({ mode: "byok", keySource: "owner" });
+  });
+  it("a spent trial is refused as before, the refusal row without a key source", async () => {
+    const { db, deps, calls } = clerkAs("user", { trialDocs: 0 });
+    const res = await handleExtract(request(), deps);
+    expect(res.status).toBe(402);
+    expect((await res.json()).error).toBe("TRIAL_EXHAUSTED");
+    expect(calls).toHaveLength(0);
+    expect(rows(db)[0]).toMatchObject({ status: 402, errorCode: "TRIAL_EXHAUSTED", mode: "trial", keySource: null });
+  });
+  it("pre-engine rejects after the decision record its key source", async () => {
+    const { db, deps } = clerkAs("admin");
+    expect((await handleExtract(request(null), deps)).status).toBe(400);
+    expect(rows(db)[0]).toMatchObject({ errorCode: "NO_FILE", keySource: "server" });
+  });
+  it("a refusal is recorded before the body is read", async () => {
+    const { db, deps } = clerkAs("manager-own");
+    expect((await handleExtract(new Request("http://x/api/v1/extract", { method: "POST", body: "not a form" }), deps)).status).toBe(402);
+    expect(rows(db)[0]).toMatchObject({ errorCode: "ANTHROPIC_KEY_REQUIRED" });
+  });
+  it("none mode: local row, key source local, the saved key still travels", async () => {
+    const { db, deps, calls } = setup();
+    db.insert(userSettings).values({ userId: "local", model: "claude-opus-4-1", anthropicKeyEnc: encrypt("sk-ant-u", masterKey), updatedAt: "x" }).run();
+    expect((await handleExtract(request(), deps)).status).toBe(200);
+    expect(calls[0].overrides.anthropicKey).toBe("sk-ant-u");
+    expect(rows(db)[0]).toMatchObject({ mode: "local", keySource: "local" });
   });
 });
 

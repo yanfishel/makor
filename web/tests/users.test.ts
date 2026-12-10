@@ -6,7 +6,7 @@ import { openDb } from "@/lib/db";
 import { apiKeys, documents, invitations, userSettings } from "@/lib/db/schema";
 import { recordDocument } from "@/lib/documents";
 import { getInvitation, recordInvitation } from "@/lib/invitations";
-import { adminCount, isOwnerRole, deleteUserData, ensureUser, getUser, isUnlimited, listUsers, registerSessionUser, setUserEmail, updateUser, userByEmail, userDetail } from "@/lib/users";
+import { adminCount, isOwnerRole, deleteUserData, ensureUser, getUser, listUsers, registerSessionUser, setUserEmail, updateUser, userByEmail, userDetail } from "@/lib/users";
 
 const fresh = () => openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-users-")), "t.sqlite3"));
 const T0 = new Date("2026-09-06T12:00:00Z");
@@ -35,21 +35,18 @@ describe("ensureUser", () => {
   });
 });
 
-describe("updateUser / isUnlimited", () => {
+describe("updateUser", () => {
   it("sets role and key policy; unknown ids return undefined", () => {
     const db = fresh();
     ensureUser(db, "user_a", T0);
     ensureUser(db, "user_b", T0);
-    expect(isUnlimited(getUser(db, "user_a"))).toBe(true);
-    expect(isUnlimited(getUser(db, "user_b"))).toBe(false);
+    expect(getUser(db, "user_a")?.role).toBe("admin");
     expect(updateUser(db, "user_b", { role: "manager" })).toMatchObject({ role: "manager", keyPolicy: "server" });
-    expect(isUnlimited(getUser(db, "user_b"))).toBe(false);
     expect(updateUser(db, "user_b", { keyPolicy: "own" })).toMatchObject({ role: "manager", keyPolicy: "own" });
     expect(updateUser(db, "user_b", { role: "user" })).toMatchObject({ role: "user", keyPolicy: "own" });
     expect(updateUser(db, "user_b", { role: "manager" })).toMatchObject({ role: "manager", keyPolicy: "own" });
     expect(isOwnerRole("manager") && isOwnerRole("admin") && !isOwnerRole("user")).toBe(true);
     expect(updateUser(db, "ghost", { role: "manager" })).toBeUndefined();
-    expect(isUnlimited(undefined)).toBe(false);
   });
 });
 
@@ -66,8 +63,8 @@ describe("listUsers / userDetail", () => {
     const { users: list, total } = listUsers(db, T0, 60_000);
     expect(total).toBe(2);
     expect(list.map((u) => u.userId)).toEqual(["user_b", "user_a"]);
-    expect(list[0]).toMatchObject({ email: "b@example.com", role: "user", unlimited: false, hasAnthropicKey: true, docsTotal: 3, docsOk: 2, docsThisMonth: 2, trialUsed: 2, lastDocumentAt: "2026-09-05T00:00:00Z" });
-    expect(list[1]).toMatchObject({ role: "admin", unlimited: true, hasAnthropicKey: false, docsTotal: 0, trialUsed: 0, lastDocumentAt: null });
+    expect(list[0]).toMatchObject({ email: "b@example.com", role: "user", hasAnthropicKey: true, docsTotal: 3, docsOk: 2, docsThisMonth: 2, trialUsed: 2, lastDocumentAt: "2026-09-05T00:00:00Z" });
+    expect(list[1]).toMatchObject({ role: "admin", hasAnthropicKey: false, docsTotal: 0, trialUsed: 0, lastDocumentAt: null });
     const detail = userDetail(db, "user_b", T0, 60_000)!;
     expect(detail.usage).toMatchObject({ month: "2026-09", docsThisMonth: 2, okThisMonth: 2, total: 3 });
     expect(detail.stats.total).toBe(3);

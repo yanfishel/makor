@@ -1,30 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseKey, decideMode, type KeyChoice, type KeyInput } from "@/lib/mode";
-
-describe("decideMode", () => {
-  it("none mode is always local, key or not", () => {
-    expect(decideMode({ authMode: "none", hasByokKey: false, trialUsed: 99, trialDocs: 5 })).toBe("local");
-    expect(decideMode({ authMode: "none", hasByokKey: true, trialUsed: 0, trialDocs: 5 })).toBe("local");
-  });
-  it("clerk mode with a key is byok regardless of trial", () => {
-    expect(decideMode({ authMode: "clerk", hasByokKey: true, trialUsed: 5, trialDocs: 5 })).toBe("byok");
-  });
-  it("clerk mode without a key runs the trial until exhausted", () => {
-    expect(decideMode({ authMode: "clerk", hasByokKey: false, trialUsed: 4, trialDocs: 5 })).toBe("trial");
-    expect(decideMode({ authMode: "clerk", hasByokKey: false, trialUsed: 5, trialDocs: 5 })).toBe("exhausted");
-    expect(decideMode({ authMode: "clerk", hasByokKey: false, trialUsed: 0, trialDocs: 0 })).toBe("exhausted");
-  });
-});
-
-describe("decideMode — unlimited users", () => {
-  it("an unlimited user without a key stays on trial past the cap", () => {
-    expect(decideMode({ authMode: "clerk", hasByokKey: false, trialUsed: 99, trialDocs: 5, unlimited: true })).toBe("trial");
-    expect(decideMode({ authMode: "clerk", hasByokKey: false, trialUsed: 0, trialDocs: 0, unlimited: true })).toBe("trial");
-  });
-  it("a key still wins over the exemption", () => {
-    expect(decideMode({ authMode: "clerk", hasByokKey: true, trialUsed: 0, trialDocs: 5, unlimited: true })).toBe("byok");
-  });
-});
+import { chooseKey, type KeyChoice, type KeyInput } from "@/lib/mode";
 
 const base: KeyInput = {
   authMode: "clerk", role: "user", keyPolicy: null, ownerHasKey: false,
@@ -85,6 +60,10 @@ describe("chooseKey — the rules that matter", () => {
   it("an own-key manager's client without a key falls to the manager's key", () => {
     expect(chooseKey({ ...base, ...WHO["manager-own"], ownerHasKey: true, viaClient: true })).toEqual(OWNER);
   });
+  it("a manager with no key policy yet is treated as on their own key", () => {
+    expect(chooseKey({ ...base, role: "manager", keyPolicy: null })).toEqual(KEY_REQUIRED);
+    expect(chooseKey({ ...base, role: "manager", keyPolicy: null, ownerHasKey: true })).toEqual(OWNER);
+  });
   it("a zero trial allowance is exhausted at once", () => {
     expect(chooseKey({ ...base, trialUsed: 0, trialDocs: 0 })).toEqual(EXHAUSTED);
   });
@@ -101,6 +80,10 @@ describe("chooseKey — none mode", () => {
   it("sends the client's key before the owner's", () => {
     expect(chooseKey({ ...none, ownerHasKey: true, viaClient: true, clientHasKey: true }))
       .toEqual({ ok: true, mode: "local", keySource: "local", send: "client", reserveTrial: false });
+  });
+  it("a client without a key falls to the owner's key", () => {
+    expect(chooseKey({ ...none, ownerHasKey: true, viaClient: true, clientHasKey: false }))
+      .toEqual({ ok: true, mode: "local", keySource: "local", send: "owner", reserveTrial: false });
   });
   it("ignores role, policy and a spent trial", () => {
     expect(chooseKey({ ...none, ...WHO["manager-own"], trialUsed: 99 })).toMatchObject({ ok: true, mode: "local" });

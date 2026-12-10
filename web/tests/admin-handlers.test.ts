@@ -91,7 +91,9 @@ describe("admin handlers", () => {
     const res = await handlePatchUser(patch("/x", { key_policy: "own" }), "user_plain", deps);
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("NOT_A_MANAGER");
-    expect((await handlePatchUser(patch("/x", { role: "manager", key_policy: "own" }), "user_plain", deps)).status).toBe(200);
+    const both = await handlePatchUser(patch("/x", { role: "manager", key_policy: "own" }), "user_plain", deps);
+    expect(both.status).toBe(200);
+    expect(await both.json()).toMatchObject({ role: "manager", keyPolicy: "own" });
     expect((await (await handlePatchUser(patch("/x", { role: "user" }), "user_admin", deps)).json()).error).toBe("SELF_DEMOTE");
     expect((await (await handlePatchUser(patch("/x", { role: "manager" }), "user_admin", deps)).json()).error).toBe("SELF_DEMOTE");
   });

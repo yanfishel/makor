@@ -18,6 +18,7 @@ export const ERROR_CODES = [
   { status: 401, code: "TOKEN_INVALID", key: "TOKEN_INVALID" },
   { status: 401, code: "UNAUTHENTICATED", key: "UNAUTHENTICATED" },
   { status: 402, code: "TRIAL_EXHAUSTED", key: "TRIAL_EXHAUSTED" },
+  { status: 402, code: "ANTHROPIC_KEY_REQUIRED", key: "ANTHROPIC_KEY_REQUIRED" },
   { status: 400, code: "NO_FILE", key: "NO_FILE" },
   { status: 400, code: "NOT_IMAGE", key: "NOT_IMAGE" },
   { status: 400, code: "INVALID_BODY", key: "INVALID_BODY" },

@@ -15,6 +15,7 @@ import { docFamily, familyBarClass } from "@/lib/doc-types";
 import { DOCUMENTS_PATH } from "@/lib/document-filters";
 import { dashboardStats, ownScope, listDocuments, pendingWindowMs, trialUsed } from "@/lib/documents";
 import { formatCost, formatMs } from "@/lib/format";
+import { chooseKey, ownKeyInput } from "@/lib/mode";
 import { modeSummary } from "@/lib/mode-summary";
 import { getSettings } from "@/lib/settings";
 
@@ -30,16 +31,19 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
   const ta = await getTranslations("app");
   const label = (ns: "docTypes" | "verdicts", key: string) => (tl.has(`${ns}.${key}`) ? tl(`${ns}.${key}`) : key);
   const cfg = getConfig();
-  const { userId, role } = await currentUser();
-  const unlimited = role === "admin";
+  const user = await currentUser();
+  const { userId } = user;
   const db = getDb();
   const stats = dashboardStats(db, ownScope(userId));
   const { items } = listDocuments(db, ownScope(userId), { limit: RECENT_LIMIT });
   const settings = getSettings(db, userId);
-  const mode = modeSummary({ authMode: cfg.authMode, hasKey: Boolean(settings.anthropicKeyEnc), unlimited, trialDocs: cfg.trialDocs, trialUsed: trialUsed(db, userId, new Date(), pendingWindowMs(cfg.engineTimeoutMs)) });
+  const used = trialUsed(db, userId, new Date(), pendingWindowMs(cfg.engineTimeoutMs));
+  const choice = chooseKey(ownKeyInput({ authMode: cfg.authMode, user, ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: cfg.trialDocs }));
+  const mode = modeSummary({ choice, trialDocs: cfg.trialDocs, trialUsed: used });
   const modeTile = mode.kind === "local" ? { label: t("mode"), value: t("localMode"), hint: t("localHint"), text: true }
     : mode.kind === "byok" ? { label: t("mode"), value: t("byokActive"), hint: t("byokHint"), text: true }
     : mode.kind === "unlimited" ? { label: t("mode"), value: t("unlimited"), hint: t("unlimitedHint"), text: true }
+    : mode.kind === "keyRequired" ? { label: t("mode"), value: t("keyRequired"), hint: t("keyRequiredHint"), text: true }
     : { label: t("trialLeft"), value: String(mode.left), hint: t("ofN", { n: mode.total }) };
   const cta = <ExtractCta label={t("extractCta")} short={ta("extract")} />;
   return (

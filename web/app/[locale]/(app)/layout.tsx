@@ -9,6 +9,7 @@ import { getConfig } from "@/lib/config";
 import { currentUser } from "@/lib/current-user";
 import { getDb } from "@/lib/db";
 import { pendingWindowMs, trialUsed } from "@/lib/documents";
+import { chooseKey, ownKeyInput } from "@/lib/mode";
 import { modeSummary } from "@/lib/mode-summary";
 import { NOINDEX } from "@/lib/seo";
 import { getSettings } from "@/lib/settings";
@@ -22,10 +23,9 @@ export default async function AppLayout({ children, params }: { children: ReactN
   const user = await currentUser();
   const db = getDb();
   const settings = getSettings(db, user.userId);
-  const mode = modeSummary({
-    authMode: cfg.authMode, hasKey: Boolean(settings.anthropicKeyEnc), unlimited: user.role === "admin", trialDocs: cfg.trialDocs,
-    trialUsed: trialUsed(db, user.userId, new Date(), pendingWindowMs(cfg.engineTimeoutMs)),
-  });
+  const used = trialUsed(db, user.userId, new Date(), pendingWindowMs(cfg.engineTimeoutMs));
+  const choice = chooseKey(ownKeyInput({ authMode: cfg.authMode, user, ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: cfg.trialDocs }));
+  const mode = modeSummary({ choice, trialDocs: cfg.trialDocs, trialUsed: used });
   const t = await getTranslations({ locale, namespace: "app" });
   const td = await getTranslations({ locale, namespace: "document" });
   const items: NavItem[] = [
@@ -38,7 +38,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
     ...(user.role === "admin" ? [{ href: "/app/users", label: t("users"), icon: "users" } as NavItem] : []),
   ];
   const theme = { toggle: t("theme.toggle"), light: t("theme.light"), dark: t("theme.dark"), system: t("theme.system") };
-  const modeLabels = { local: t("mode.local"), localHint: t("mode.localHint"), byok: t("mode.byok"), byokHint: t("mode.byokHint"), unlimited: t("mode.unlimited"), unlimitedHint: t("mode.unlimitedHint"), trial: t("mode.trial"),
+  const modeLabels = { local: t("mode.local"), localHint: t("mode.localHint"), byok: t("mode.byok"), byokHint: t("mode.byokHint"), unlimited: t("mode.unlimited"), unlimitedHint: t("mode.unlimitedHint"), keyRequired: t("mode.keyRequired"), keyRequiredHint: t("mode.keyRequiredHint"), trial: t("mode.trial"),
     trialLeft: mode.kind === "trial" ? t("mode.trialLeft", { left: mode.left, total: mode.total }) : "" };
   const userCard = { authMode: cfg.authMode, role: user.role, email: user.email, mode,
     labels: { mode: modeLabels, localUser: t("localUser"), admin: t("user.admin"), menu: t("user.menu"), manageAccount: t("user.manageAccount"), signOut: t("user.signOut"), apiReference: t("docs"), about: t("about") } };

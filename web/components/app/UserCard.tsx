@@ -13,7 +13,7 @@ import type { ModeSummary } from "@/lib/mode-summary";
 import type { Role } from "@/lib/users";
 import { cn } from "@/lib/utils";
 
-export interface ModeLabels { local: string; localHint: string; byok: string; byokHint: string; unlimited: string; unlimitedHint: string; trial: string; trialLeft: string }
+export interface ModeLabels { local: string; localHint: string; byok: string; byokHint: string; unlimited: string; unlimitedHint: string; keyRequired: string; keyRequiredHint: string; trial: string; trialLeft: string }
 export interface UserCardLabels { mode: ModeLabels; localUser: string; admin: string; menu: string; manageAccount: string; signOut: string; apiReference: string; about: string }
 export interface UserCardProps { authMode: AuthMode; role: Role; email: string | null; mode: ModeSummary; labels: UserCardLabels }
 
@@ -62,6 +62,7 @@ const MODE = {
   local: { Icon: Zap, tone: "text-muted-foreground" },
   byok: { Icon: KeyRound, tone: "text-success" },
   unlimited: { Icon: Sparkles, tone: "text-primary" },
+  keyRequired: { Icon: KeyRound, tone: "text-warning" },
   trial: { Icon: Wallet, tone: "text-warning" },
 } as const;
 
@@ -70,6 +71,7 @@ const MODE_INK_TONE = {
   local: "text-sidebar-foreground/60",
   byok: "text-success",
   unlimited: "text-highlight",
+  keyRequired: "text-warning",
   trial: "text-warning",
 } as const;
 

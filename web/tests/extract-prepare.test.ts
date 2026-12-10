@@ -33,6 +33,7 @@ describe("prepareExtract", () => {
     const prep = p.prep!;
     expect(prep.filename).toBe("doc.png");
     expect(prep.mode).toBe("local");
+    expect(prep.choice).toMatchObject({ ok: true, keySource: "local", send: null });
     expect(prep.overrides).toEqual({});
     expect(d.db.select().from(documents).all()[0]).toMatchObject({ id: prep.documentId, status: 102 });
   });

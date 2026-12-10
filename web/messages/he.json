@@ -5,7 +5,7 @@
     "copy": "העתקה", "copied": "הועתק", "cancel": "ביטול", "openApp": "לאפליקציה", "menu": "תפריט", "language": "שפה",
     "theme": { "toggle": "ערכת נושא", "light": "בהיר", "dark": "כהה", "system": "לפי המערכת" },
     "localUser": "משתמש מקומי",
-    "mode": { "local": "מצב מקומי", "localHint": "ללא חשבון, ללא מגבלות", "byok": "מפתח Anthropic שלך", "byokHint": "החיוב דרך Anthropic", "unlimited": "ללא הגבלה", "unlimitedHint": "על מפתח השרת", "trial": "ניסיון חינם", "trialLeft": "נותרו {left} מתוך {total} מסמכים" },
+    "mode": { "local": "מצב מקומי", "localHint": "ללא חשבון, ללא מגבלות", "byok": "מפתח Anthropic שלך", "byokHint": "החיוב דרך Anthropic", "unlimited": "ללא הגבלה", "unlimitedHint": "על מפתח השרת", "keyRequired": "נדרש מפתח", "keyRequiredHint": "הוסיפו מפתח Anthropic בהגדרות", "trial": "ניסיון חינם", "trialLeft": "נותרו {left} מתוך {total} מסמכים" },
     "user": { "admin": "מנהל", "menu": "תפריט חשבון", "manageAccount": "ניהול חשבון", "signOut": "יציאה" }
   },
   "dashboard": {
@@ -14,6 +14,7 @@
     "byType": "לפי סוג מסמך", "byVerdict": "לפי תוצאת אימות", "recent": "מסמכים אחרונים", "empty": "אין עדיין מסמכים.",
     "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colRegistries": "מאגרים", "colStatus": "סטטוס", "colBackend": "מנוע", "colSource": "מקור", "colLatency": "זמן תגובה", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
     "unlimited": "ללא הגבלה", "unlimitedHint": "על מפתח ה-Anthropic של השרת",
+    "keyRequired": "נדרש מפתח", "keyRequiredHint": "הוסיפו מפתח Anthropic בהגדרות",
     "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}", "allDocuments": "כל המסמכים"
   },
   "extract": {
@@ -38,6 +39,7 @@
     "goToSettings": "פתיחת ההגדרות",
     "errors": {
       "TRIAL_EXHAUSTED": "המסמכים החינמיים נוצלו. הוסיפו מפתח Anthropic משלכם בהגדרות כדי להמשיך.",
+      "ANTHROPIC_KEY_REQUIRED": "מדיניות המפתח שלכם היא מפתח Anthropic משלכם. הוסיפו אותו בהגדרות כדי להמשיך.",
       "ANTHROPIC_KEY_INVALID": "Anthropic דחתה את מפתח ה-API שנשמר בהגדרות.",
       "ANTHROPIC_UNREACHABLE": "לא ניתן היה להגיע ל-Anthropic כדי לבדוק את המפתח.",
       "KEY_DECRYPT_FAILED": "לא ניתן לפענח את המפתח השמור — הסירו אותו והזינו אותו מחדש בהגדרות.",
@@ -161,6 +163,7 @@
     "saved": "נשמר",
     "tabs": { "key": "מפתח Anthropic", "engine": "מנוע", "storage": "אחסון", "registries": "מאגרים" },
     "keySection": "מפתח API של Anthropic",
+    "keyServerNote": "מפתח ה-Anthropic שלכם נקבע על ידי המנהל.",
     "keyIntro": "מפתח משלכם: החילוץ ירוץ על חשבון ה-Anthropic שלכם במקום על מכסת הניסיון החינמית.",
     "keyPlaceholder": "sk-ant-…",
     "keySaved": "נשמר מפתח שמסתיים ב-{last4}",
@@ -200,6 +203,7 @@
       "UNAUTHENTICATED": "פג תוקף החיבור, היכנסו שוב.",
       "ANTHROPIC_KEY_INVALID": "Anthropic דחתה את המפתח הזה.",
       "ANTHROPIC_UNREACHABLE": "לא ניתן היה להגיע ל-Anthropic כדי לבדוק את המפתח.",
+      "KEY_POLICY_SERVER": "מפתח ה-Anthropic שלכם נקבע על ידי המנהל.",
       "generic": "משהו השתבש, נסו שוב."
     },
     "registries": {
@@ -345,7 +349,7 @@
     "endpointsTitle": "נקודות קצה", "colMethod": "שיטה", "colPath": "נתיב", "colDescription": "תיאור",
     "endpoints": {
       "extract": "שדה multipart בשם `file` (תמונה או PDF, עד 30 MB; מ-PDF נקרא העמוד הראשון, עמודים נוספים מדווחים ב-`warnings`; עמודים מוקטנים בקליטה לצלע ארוכה של A4 ב-300 dpi) → שדות עם רמת ביטחון לכל שדה, דוח אימות, אזהרות, אזורים שזוהו, ו-`meta` (`document_id`, `mode`, `trial_remaining`, `backend`, `model`). המתינו עד ENGINE_TIMEOUT_MS (10 דקות כברירת מחדל) — בקשות עומדות בתור זו אחר זו. סרקו ב-150 dpi ומעלה (ראו *דרישות מהתמונה*). שדה multipart אופציונלי `check_registries` — אך ורק `true` / `false` באותיות קטנות (למשל `True` בפייתון אינו באותיות קטנות ומחזיר `400 INVALID_BODY`) — מריץ או מדלג על הבדיקה במאגרים לבקשה זו, בלי קשר להגדרות.",
-      "usage": "מצב (`local` / `trial` / `byok`), מוני ניסיון (`trial_remaining` הוא null ו-`unlimited` הוא true לחשבונות שמנהל פטר מהמכסה), מסמכים החודש, סך הכול.",
+      "usage": "מצב (`local` / `trial` / `byok`), מוני ניסיון (`trial_remaining` הוא null ו-`unlimited` הוא true כשמפתח השרת משלם, ללא מכסת ניסיון), מסמכים החודש, סך הכול.",
       "settingsGet": "ההגדרות של בעל המפתח: `store_results`, `check_registries`, `backend`, `model`, `local_model`, וגם `model_choices` ו-`default_model`. מפתח Anthropic לעולם אינו מוצג.",
       "settingsPatch": "JSON עם כל אחד מהשדות `store_results`, `check_registries` (בוליאניים), `model`, `backend`, `local_model` → אותו גוף כמו GET. חלים כללי דף ההגדרות: בענן `model` חייב להיות אחד מ-`model_choices`; `backend` ו-`local_model` חלים רק על התקנה עצמית. מפתח יכול לכבות את `store_results` אך לא להפעיל אותו (`403 SESSION_REQUIRED`, דבר לא מוחל; שליחת `true` כשהשמירה כבר פעילה מותרת): שמירת תוצאות מופעלת רק מהממשק המחובר, כך שמפתח שדלף אינו יכול להתחיל לשמור מסמכים; גם מפתח Anthropic ומפתחות ה-API נשארים זמינים מהסשן בלבד.",
       "registriesSearch": "חיפוש במאגרים שהורדו כמו בדף המאגרים: השדות שמולאו מצטרפים (AND), מילות שם מותאמות כתחילית, עד 50 שורות לכל מקור עם `total` אמיתי. → `groups[]` (מקורות עם תוצאות קודם: `source`, `loaded`, `data_date`, `fetched_at`, `total`, `name_only`, `rows`) — `name_only` מסמן שורה של רשימת הכרזות (המטה ללוחמה בטרור או נשק להשמדה המונית) שהותאמה לפי שם בלבד, בלי מספר זהות, ולכן יש לאמת אותה — ו-`skipped[]` (`source`, `missing`: השדות שמולאו שאותו מקור אינו נושא). לא נספר כשימוש.",
@@ -363,6 +367,7 @@
       "TOKEN_INVALID": "מפתח לא מוכר, פגום או מבוטל.",
       "UNAUTHENTICATED": "ללא פרטי הזדהות (מצב ענן).",
       "TRIAL_EXHAUSTED": "המסמכים החינמיים נוצלו — הוסיפו מפתח Anthropic בהגדרות.",
+      "ANTHROPIC_KEY_REQUIRED": "מדיניות המפתח של מנהל היא מפתח Anthropic משלו ואין שמור מפתח — יש להוסיף אותו בהגדרות.",
       "NO_FILE": "אין חלק `file` בבקשה.",
       "NOT_IMAGE": "הקובץ אינו תמונה או PDF.",
       "INVALID_BODY": "לשדה יש סוג או ערך שגוי (למשל `check_registries` שאינו true/false).",

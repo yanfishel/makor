@@ -46,6 +46,17 @@ describe("trialUsed", () => {
   });
 });
 
+describe("trialUsed — fresh pending rows", () => {
+  it("a pending row paid by the server key is not counted, a pending trial row is", () => {
+    const d = db();
+    const now = new Date("2026-09-06T12:00:00Z");
+    startDocument(d, { ...base, id: "s", mode: "trial", keySource: "server", createdAt: now.toISOString() });
+    expect(trialUsed(d, "u1", now, WINDOW_MS)).toBe(0);
+    startDocument(d, { ...base, id: "t", mode: "trial", keySource: "trial", createdAt: now.toISOString() });
+    expect(trialUsed(d, "u1", now, WINDOW_MS)).toBe(1);
+  });
+});
+
 describe("recordDocument", () => {
   it("never throws on a bad row", () => {
     const d = db();

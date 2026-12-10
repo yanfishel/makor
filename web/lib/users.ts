@@ -104,11 +104,6 @@ export function isOwnerRole(role: string): boolean {
   return role === "admin" || role === "manager";
 }
 
-/** The admin runs on the server's key without a trial cap. Task 5 replaces this with the key policy. */
-export function isUnlimited(user: Pick<UserRow, "role"> | undefined): boolean {
-  return user?.role === "admin";
-}
-
 /**
  * Sets a user's role (never admin: the admin is the first registered user) and a manager's key
  * policy. Becoming a manager with no policy yet sets "server"; demotion keeps the policy so a
@@ -130,7 +125,6 @@ export interface AdminUserSummary {
   email: string | null;
   role: Role;
   keyPolicy: KeyPolicy | null;
-  unlimited: boolean;
   hasAnthropicKey: boolean;
   createdAt: string;
   lastSeenAt: string;
@@ -165,7 +159,7 @@ function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number): AdminU
   return rows.map((u) => {
     const a = byUser.get(u.userId);
     return {
-      userId: u.userId, email: u.email, role: u.role as Role, keyPolicy: u.keyPolicy as KeyPolicy | null, unlimited: isUnlimited(u),
+      userId: u.userId, email: u.email, role: u.role as Role, keyPolicy: u.keyPolicy as KeyPolicy | null,
       hasAnthropicKey: keys.has(u.userId), createdAt: u.createdAt, lastSeenAt: u.lastSeenAt,
       docsTotal: a?.total ?? 0, docsOk: Number(a?.ok ?? 0), docsThisMonth: Number(a?.month ?? 0),
       trialUsed: trialUsed(db, u.userId, now, windowMs), lastDocumentAt: a?.last ?? null,

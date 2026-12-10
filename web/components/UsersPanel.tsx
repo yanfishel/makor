@@ -99,7 +99,9 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
         <Table>
           <TableHeader><TableRow>{[t("colUser"), t("colRole"), t("colTrial"), t("colDocs"), t("colMonth"), t("colLastSeen")].map((h) => <TableHead key={h}>{h}</TableHead>)}<TableHead className="text-end">{t("actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
-            {users.map((u) => (
+            {users.map((u) => {
+              const actions = rowActions(u);
+              return (
               <TableRow key={u.userId}>
                 <TableCell>
                   <span dir="ltr">{displayName(u)}</span>
@@ -119,13 +121,8 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
                     <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" disabled={busy} aria-label={t("actions")}><MoreHorizontal /></Button></DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
                       <DropdownMenuItem onClick={() => openStats(u)}><BarChart3 />{t("stats")}</DropdownMenuItem>
-                      {(() => {
-                        const actions = rowActions(u);
-                        return <>
-                          {actions.role && <DropdownMenuItem onClick={() => setRoleChange({ u, role: actions.role! })}>{actions.role === "manager" ? <UserCog /> : <UserRound />}{t(actions.role === "manager" ? "makeManager" : "makeUser")}</DropdownMenuItem>}
-                          {actions.keyPolicies.map((k) => <DropdownMenuItem key={k} disabled={u.keyPolicy === k} onClick={() => setKeyPolicy(u, k)}><KeyRound />{t(`keyPolicy.${k}`)}</DropdownMenuItem>)}
-                        </>;
-                      })()}
+                      {actions.role && <DropdownMenuItem onClick={() => setRoleChange({ u, role: actions.role! })}>{actions.role === "manager" ? <UserCog /> : <UserRound />}{t(actions.role === "manager" ? "makeManager" : "makeUser")}</DropdownMenuItem>}
+                      {actions.keyPolicies.map((k) => <DropdownMenuItem key={k} disabled={u.keyPolicy === k} onClick={() => setKeyPolicy(u, k)}><KeyRound />{t(`keyPolicy.${k}`)}</DropdownMenuItem>)}
                       {authMode === "clerk" && u.userId !== selfId && (
                         <DropdownMenuItem variant="destructive" onClick={() => setDeleting(u)}><Trash2 />{t("deleteUser")}</DropdownMenuItem>
                       )}
@@ -133,7 +130,8 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
                   </DropdownMenu>
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </Table>
       </div>
