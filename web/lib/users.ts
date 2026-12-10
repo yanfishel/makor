@@ -36,7 +36,7 @@ export function ensureUser(db: Db, userId: string, now: Date = new Date()): { us
       return { user: existing, created: false };
     }
     const role: Role = adminCount(t) === 0 ? "admin" : "user";
-    const row: UserRow = { userId, role, trialUnlimited: false, email: null, createdAt: iso, lastSeenAt: iso };
+    const row: UserRow = { userId, role, trialUnlimited: false, keyPolicy: null, email: null, createdAt: iso, lastSeenAt: iso };
     t.insert(users).values(row).run();
     return { user: row, created: true };
   }, { behavior: "immediate" });

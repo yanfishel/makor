@@ -26,6 +26,27 @@ describe("openDb", () => {
     openDb(file);
     expect(() => openDb(file)).not.toThrow();
   });
+  it("migration 0006 adds clients and the client/payer columns", () => {
+    const db = tmpDb();
+    const cols = (table: string) =>
+      (db.$client.pragma(`table_info(${table})`) as { name: string }[]).map((c) => c.name);
+    expect(cols("users")).toEqual(expect.arrayContaining(["key_policy", "trial_unlimited"]));
+    expect(cols("api_keys")).toContain("client_id");
+    expect(cols("documents")).toEqual(expect.arrayContaining(["client_id", "key_source"]));
+    expect(cols("clients")).toEqual(
+      expect.arrayContaining([
+        "id",
+        "owner_id",
+        "name",
+        "note",
+        "anthropic_key_enc",
+        "anthropic_key_last4",
+        "created_at",
+        "updated_at",
+        "deleted_at",
+      ]),
+    );
+  });
   it("openDb leaves rows alone; the sweep is getDb's job", () => {
     const db = openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-db-")), "t.sqlite3"));
     startDocument(db, { id: "a", userId: "u", mode: "local", source: "ui", createdAt: "2020-01-01T00:00:00.000Z" });

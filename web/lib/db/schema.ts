@@ -22,6 +22,7 @@ export const apiKeys = sqliteTable("api_keys", {
   createdAt: text("created_at").notNull(),
   lastUsedAt: text("last_used_at"),
   revokedAt: text("revoked_at"),
+  clientId: text("client_id"), // the client this key works for; null = the owner's own
 });
 
 export const documents = sqliteTable(
@@ -47,8 +48,14 @@ export const documents = sqliteTable(
     errorCode: text("error_code"),
     resultEnc: text("result_enc"),
     registries: text("registries"), // JSON summary of the registries check (sources, kinds, counts — no values); null when no check ran
+    clientId: text("client_id"), // the client the document was extracted for; null = the owner's own
+    keySource: text("key_source"), // whose Anthropic key paid: server | own | client; null on older rows
   },
-  (t) => [index("documents_user_created").on(t.userId, t.createdAt), index("documents_user_mode_status").on(t.userId, t.mode, t.status)],
+  (t) => [
+    index("documents_user_created").on(t.userId, t.createdAt),
+    index("documents_user_mode_status").on(t.userId, t.mode, t.status),
+    index("documents_user_client_created").on(t.userId, t.clientId, t.createdAt),
+  ],
 );
 
 export type DocumentRow = typeof documents.$inferInsert;
@@ -59,12 +66,32 @@ export const users = sqliteTable("users", {
   userId: text("user_id").primaryKey(),
   role: text("role").notNull().default("user"), // user | admin
   trialUnlimited: integer("trial_unlimited", { mode: "boolean" }).notNull().default(false),
+  keyPolicy: text("key_policy"), // server | own: whose Anthropic key a manager's documents use; null = not decided
   email: text("email"),
   createdAt: text("created_at").notNull(),
   lastSeenAt: text("last_seen_at").notNull(),
 });
 
 export type UserRow = typeof users.$inferSelect;
+
+/** A manager's client: a named holder of documents, API keys and optionally its own Anthropic key. Soft-deleted. */
+export const clients = sqliteTable(
+  "clients",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id").notNull(),
+    name: text("name").notNull(),
+    note: text("note"),
+    anthropicKeyEnc: text("anthropic_key_enc"),
+    anthropicKeyLast4: text("anthropic_key_last4"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+    deletedAt: text("deleted_at"),
+  },
+  (t) => [index("clients_owner").on(t.ownerId)],
+);
+
+export type ClientRow = typeof clients.$inferSelect;
 
 /** Invite-only registration (clerk mode): one row per invitation Clerk e-mailed for an admin or the bootstrap. */
 export const invitations = sqliteTable(

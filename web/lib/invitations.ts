@@ -116,7 +116,7 @@ export function admitSessionUser(db: Db, userId: string, emails: AccountEmail[],
       .orderBy(desc(invitations.createdAt)).get();
     if (!asAdmin && !invite) return null;
     const email = asAdmin ? adminEmail : invite!.email;
-    const row: UserRow = { userId, role: asAdmin ? "admin" : "user", trialUnlimited: false, email, createdAt: iso, lastSeenAt: iso };
+    const row: UserRow = { userId, role: asAdmin ? "admin" : "user", trialUnlimited: false, keyPolicy: null, email, createdAt: iso, lastSeenAt: iso };
     t.insert(users).values(row).run();
     // The bootstrap admin accepts their own invitation when there is one; an invited user accepts the one that let them in.
     const accepted = asAdmin ? t.select().from(invitations).where(and(eq(invitations.email, adminEmail), eq(invitations.status, "pending"))).get() : invite;
