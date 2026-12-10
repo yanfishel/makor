@@ -412,7 +412,7 @@ stays allowed.
 `requireAdmin` (session + admin row, else `403 ADMIN_REQUIRED`) serves `/api/admin/users` and
 `/api/admin/users/:id` (GET stats + recent metadata of the user's own documents, never a
 stored result; PATCH `role` (`manager` | `user`) / `key_policy` (`server` | `own`): any other value,
-`role: "admin"` and the retired `trial_unlimited` are `400 INVALID_BODY`, one's own role `409
+`role: "admin"` and the retired `trial_unlimited` (its column stays in the table, unread, so a rollback finds it) are `400 INVALID_BODY`, one's own role `409
 SELF_DEMOTE`, a policy for someone who is not (or not becoming) a manager `409 NOT_A_MANAGER`; a
 policy survives a demotion; DELETE, clerk mode only: `409
 SELF_DELETE` is checked before any Clerk call, then the Clerk account — `502

@@ -12,7 +12,8 @@ import { Tip } from "@/components/Tip";
 import { PayerChip, type ReportPayer } from "@/components/clients/PayerChip";
 import { api } from "@/lib/client-api";
 import { engineChipClass } from "@/lib/chip-tone";
-import { formatCost, formatTokens, statusLabel } from "@/lib/format";
+import { formatCost, statusLabel } from "@/lib/format";
+import { TokensTriple } from "@/components/reports/ReportTable";
 import { PAGE_SIZE } from "@/lib/paging";
 import type { ReportDocument } from "@/lib/reports";
 import { cn } from "@/lib/utils";
@@ -51,7 +52,7 @@ export function ReportDocumentsTable({ items, locale, perspective }: { items: Re
                     {r.keyName && <span className="text-xs text-muted-foreground">{r.keyName}</span>}
                   </div>
                 </TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr" lang="en">{formatTokens(r.tokensIn, r.tokensOut, locale, r.tokensCached)}</TableCell>
+                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground"><TokensTriple tokensIn={r.tokensIn} tokensOut={r.tokensOut} tokensCached={r.tokensCached} locale={locale} /></TableCell>
                 <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr" lang="en">{formatCost(r.costUsd)}</TableCell>
               </TableRow>
             );

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -143,5 +143,58 @@ test("local mode: extract → dashboard → key → API → revoke", async ({ pa
   await expect(row).toHaveClass(/line-through/);
 
   const after = await request.get("/api/v1/usage", { headers: { Authorization: `Bearer ${token}` } });
+  expect(after.status()).toBe(401);
+});
+
+// The clients surface in AUTH_MODE=none (the implicit local user is the admin): client -> its key ->
+// extract as that client -> settings refused -> the client's page counts the document, the owner's list
+// does not -> deleting the client kills the key. The client name is unique per run and every count is
+// compared before/after, because the SQLite file survives between runs.
+test("local mode: client → client key → extract → report", async ({ page, request }) => {
+  const clientName = `e2e-client-${Date.now()}`;
+  const ownTotal = async () => ((await (await page.request.get("/api/v1/documents?limit=1")).json()) as { total: number }).total;
+  const before = await ownTotal();
+
+  await page.goto("/app/clients");
+  await page.getByRole("button", { name: /new client/i }).click();
+  await page.getByRole("dialog").getByPlaceholder(/client name/i).fill(clientName);
+  await page.getByRole("dialog").getByRole("button", { name: /create client/i }).click();
+  await expect(page).toHaveURL(/\/app\/clients\/[^/]+$/);
+  const clientId = page.url().split("/").pop()!;
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(clientName);
+
+  // The shown-once token sits in KeyReveal's <code>.
+  await page.getByPlaceholder(/key name/i).fill("e2e client key");
+  await page.getByRole("button", { name: /create/i }).last().click();
+  const token = (await page.locator("code").first().textContent())!.trim();
+  expect(token.startsWith("ak_")).toBe(true);
+  const auth = { Authorization: `Bearer ${token}` };
+
+  // The key extracts as the client: the same image the first test uploads.
+  const ext = path.extname(SAMPLE!).toLowerCase().slice(1);
+  const extract = await request.post("/api/v1/extract", {
+    headers: auth, timeout: 150_000,
+    multipart: { file: { name: `doc.${ext}`, mimeType: `image/${ext === "jpg" ? "jpeg" : ext}`, buffer: readFileSync(SAMPLE!) } },
+  });
+  expect(extract.status()).toBe(200);
+
+  const settings = await request.get("/api/v1/settings", { headers: auth });
+  expect(settings.status()).toBe(403);
+  expect((await settings.json()).error).toBe("CLIENT_KEY_FORBIDDEN");
+
+  // The client's page reports exactly one document (the client is new, so the count is its own)...
+  await page.goto(`/app/clients/${clientId}`);
+  const docsCell = page.locator("tbody tr").filter({ hasText: clientName }).locator("td").nth(1);
+  await expect(docsCell).toHaveText("1");
+  // ...and the owner's own documents did not grow.
+  expect(await ownTotal()).toBe(before);
+  await page.goto("/app/documents");
+  await expect(page.getByText(clientName)).toHaveCount(0);
+
+  await page.goto(`/app/clients/${clientId}`);
+  await page.getByRole("button", { name: /delete client/i }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /delete client/i }).click();
+  await expect(page).toHaveURL(/\/app\/clients$/);
+  const after = await request.get("/api/v1/usage", { headers: auth });
   expect(after.status()).toBe(401);
 });

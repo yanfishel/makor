@@ -65,7 +65,7 @@ export type UserSettingsRow = typeof userSettings.$inferSelect;
 export const users = sqliteTable("users", {
   userId: text("user_id").primaryKey(),
   role: text("role").notNull().default("user"), // user | manager | admin
-  trialUnlimited: integer("trial_unlimited", { mode: "boolean" }).notNull().default(false),
+  trialUnlimited: integer("trial_unlimited", { mode: "boolean" }).notNull().default(false), // retired, never read; the column stays so a rollback finds it
   keyPolicy: text("key_policy"), // server | own: whose Anthropic key a manager's documents use; null = not decided
   email: text("email"),
   createdAt: text("created_at").notNull(),

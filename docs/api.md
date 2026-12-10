@@ -32,7 +32,7 @@ Authorization: Bearer ak_…
 On a self-hosted instance (`AUTH_MODE=none`) a request without a key is the instance's one
 local user.
 
-Key management (`/api/keys*`), client management (`/api/clients*`), the settings page's own routes (`/api/settings*`, including the
+Key management (`/api/keys*`), client management (`/api/clients*`), reports (`/api/reports*`), the settings page's own routes (`/api/settings*`, including the
 Anthropic key) and the registries status (`/api/registries`) are UI-only: they accept the
 browser session and answer `403 SESSION_REQUIRED` to a bearer key. A key reads and changes
 its owner's settings through `/api/v1/settings`.
@@ -84,14 +84,14 @@ with these differences:
 
 | Endpoint | Client key | The account's own key |
 |---|---|---|
-| `POST /api/v1/extract` | Yes; the document is the client's. The client's Anthropic key pays when one is saved, else the key that pays for the manager's own documents (the server's, or the manager's own). | Yes; the account's own document. |
+| `POST /api/v1/extract` | Yes; the document is the client's. The client's Anthropic key pays when one is saved, else the key that pays for the account's own documents (the server's, or the owner's own). | Yes; the account's own document. |
 | `GET /api/v1/registries/search` | Yes. | Yes. |
 | `GET /api/v1/documents`, `GET`/`DELETE /api/v1/documents/:id`, `DELETE /api/v1/documents` | Only this client's documents, including their stored results. | Only the account's own documents — never its clients'. |
-| `GET /api/v1/usage` | This client's counts; the `trial_*` fields are null, `unlimited` is true when the server's key pays, `byok` when the manager's or the client's key does. | The account's own counts. |
+| `GET /api/v1/usage` | This client's counts; the `trial_*` fields are null, `unlimited` is true when the server's key pays, `byok` when the account owner's or the client's key does. | The account's own counts. |
 | `GET`/`PATCH /api/v1/settings` | `403 CLIENT_KEY_FORBIDDEN`. | As above. |
 | session-only routes | `403 SESSION_REQUIRED`. | `403 SESSION_REQUIRED`. |
 
-The settings are the manager's: a client key works under them — `store_results`,
+The settings are the account owner's: a client key works under them — `store_results`,
 `check_registries`, the model — but never reads or changes them; an extraction picks its model
 with the `model` field instead. A client key answers `401 TOKEN_INVALID` everywhere once it is
 revoked, once its client is deleted, and while the account that issued it is no longer a manager or the admin

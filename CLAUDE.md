@@ -268,7 +268,7 @@ public surface; detail in `docs/web-app.md`.
   prevails): a change to what is stored, logged, sent to Anthropic/Clerk or set as a cookie
   edits both languages and bumps `LEGAL_DATE` (`lib/legal.ts`) in the same commit. Never write
   a privacy claim the code does not keep — the cloud sends every document to Anthropic.
-- Tests: unit in `web/tests/`; e2e `e2e/local.spec.ts` (extract → key → API) and
+- Tests: unit in `web/tests/`; e2e `e2e/local.spec.ts` (extract → key → API; client → client key → extract → report) and
   `e2e/registries.spec.ts` (never refreshes).
 
 ## Domain rules

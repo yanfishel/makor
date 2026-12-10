@@ -223,6 +223,18 @@ curl -si https://$MAKOR_DOMAIN/api/v1/usage   # 401 (clerk) or 200 (none) = the 
   `DEPLOY_KNOWN_HOSTS` and the variable `MAKOR_DOMAIN`. **Roll back** by running the workflow by
   hand on an earlier release's tag (*Actions → Test and deploy → Run workflow*, `gh workflow run
   deploy.yml --ref v1.1.0`); run on a branch it only tests.
+- **Rolling back past the clients release.** The release that adds clients also adds `client_id` to
+  `api_keys` and `documents` (and keeps the retired `users.trial_unlimited` column); an older
+  release ignores those columns, so it starts on the same database, but it would treat a client's
+  key as its manager's own full-access key and list the client's documents among the manager's
+  own. Before redeploying the old tag, on the server and in this order:
+  1. back up `makor.sqlite3` (stop the web container, or use `sqlite3 … ".backup …"`);
+  2. revoke every client key: `UPDATE api_keys SET revoked_at = <now, ISO 8601 UTC> WHERE client_id IS NOT NULL AND revoked_at IS NULL;`
+  3. drop the clients' stored results: `UPDATE documents SET result_enc = NULL WHERE client_id IS NOT NULL;`
+  4. redeploy the old tag: `gh workflow run deploy.yml --ref v0.2.4`.
+
+  The clients, their documents' metadata and the reports stay in the database for the next
+  release to pick up.
 - **A server for the deploy workflow** needs, once: Docker with Compose v2; a `deploy` user in the
   `docker` group whose `authorized_keys` holds the public half of `DEPLOY_SSH_KEY`;
   `/srv/makor/.env` written by hand (the workflow never sends secrets); a swapfile on a small

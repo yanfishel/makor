@@ -24,7 +24,7 @@ describe("ReportTable", () => {
     expect(html).toContain(en.reports.total);
     expect(html).toContain("$0.058");
     expect(html).not.toContain("0.05790000000000001");
-    expect(html).toContain("1,200 / 300");
+    expect(html).toContain('<bdi lang="en">1,200</bdi> / <bdi lang="en">300</bdi>');
   });
   it("links a client row to its page only when asked, and marks a deleted client", () => {
     const linked = wrap(<ReportTable rows={[row()]} locale="en" perspective="self" linkClients />);
@@ -102,10 +102,29 @@ describe("the selected scope", () => {
 describe("cached tokens", () => {
   it("shows in / out / cached in a report line and a document row, and names all three in the header", () => {
     const html = wrap(<ReportTable rows={[row({ totals: totals({ tokensCached: 450 }) })]} locale="en" perspective="self" />);
-    expect(html).toContain("1,200 / 300 / 450");
+    expect(html).toContain('<bdi lang="en">1,200</bdi> / <bdi lang="en">300</bdi> / <bdi lang="en">450</bdi>');
     expect(html).toContain("Tokens in / out / cached");
     expect(wrap(<ReportTable rows={[row()]} locale="he" perspective="self" />, "he")).toContain(he.reports.colTokens);
     expect(he.reports.own).toBe("מסמכים אישיים");
+  });
+
+  it("renders the triple in the page's direction, each number its own LTR run, so the first number sits under the first header word", () => {
+    const triple = '<bdi lang="en">1,200</bdi> / <bdi lang="en">300</bdi> / <bdi lang="en">450</bdi>';
+    for (const locale of ["en", "he"] as const) {
+      const html = wrap(<ReportTable rows={[row({ totals: totals({ tokensCached: 450 }) })]} locale="en" perspective="self" />, locale);
+      expect(html).toContain(triple);
+      expect(html).not.toMatch(/<td[^>]*dir="ltr"[^>]*>\s*<bdi/);
+    }
+  });
+
+  it("states 'No clients yet.' once: the report's note is for a report with no embedding list", () => {
+    const only = (props: { linkClients?: boolean }) => wrap(<ReportTable rows={[row({ clientId: null, name: null })]} total={totals()} locale="en" perspective="self" {...props} />);
+    expect(only({})).toContain("No clients yet.");
+    expect(only({ linkClients: true })).not.toContain("No clients yet.");
+  });
+
+  it("quotes with plain quotation marks in Hebrew", () => {
+    expect(he.reports.costHint + he.clients.reportIntro).not.toMatch(/[„“]/);
   });
 });
 
@@ -119,7 +138,7 @@ describe("ReportDocumentsTable", () => {
     const html = wrap(<ReportDocumentsTable items={[rdoc(), rdoc({ id: "d2", verdict: null })]} locale="en" perspective="self" />);
     expect(html).toContain(">Verdict<");
     expect(html).toContain(en.labels.verdicts.verified);
-    expect(html).toContain("1,000 / 100 / 700");
+    expect(html).toContain('<bdi lang="en">1,000</bdi> / <bdi lang="en">100</bdi> / <bdi lang="en">700</bdi>');
   });
   it("carries no latency: the report's columns are the spec's metadata, and the cost cell is the cost alone", () => {
     const html = wrap(<ReportDocumentsTable items={[rdoc({ latencyMs: 8000, costUsd: 0.046 })]} locale="en" perspective="self" />);
