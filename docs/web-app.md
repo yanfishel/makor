@@ -478,9 +478,15 @@ Reports (`lib/reports.ts`, handlers `lib/reports-handlers.ts`): every route take
 caller's is `404`). The admin's `GET /api/admin/reports` is the overview (admin, managers, users who
 own clients, a deleted manager's group), `/api/admin/reports/:ownerId[/documents]` one owner read-only,
 also for an id with no `users` row. `/app/reports` (admin nav) and `/app/reports/:ownerId` render them;
-`/app/clients` and a client's page show the owner's own figures. Cost is always displayed through
-`formatCost` and carries an "n unpriced" hint; the admin users list counts own documents only
-(`client_id IS NULL`), client totals live here.
+`/app/clients` and a client's page show the owner's own figures. Rows are bucketed per (owner,
+client, payer) and folded in code: `ok` is status 200, `pending` 102, `failed` every other status;
+tokens sum over every row, cost over the priced ones only (null when none is). `unpriced` counts
+only 200 rows without a cost (a local or unknown model) — failed and pending rows never carry one,
+so they do not read as unpriced; `byPayer` has an `unknown` bucket for rows with no recorded
+`key_source`. The document lists are metadata only (`result_enc` is never selected), 20 a page,
+and a client's report outlives its deletion. Cost is always displayed through `formatCost` with
+an "n unpriced" hint; the admin users list counts own documents only (`client_id IS NULL`),
+client totals live here.
 
 `/app/users` is `AdminUsers` (`components/AdminUsers.tsx`): in clerk mode two `LineTabs`, Users
 and Invitations, picked by `?tab=`; in none mode there is only the Users tab (rendered without
