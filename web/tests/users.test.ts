@@ -51,6 +51,14 @@ describe("updateUser", () => {
 });
 
 describe("listUsers / userDetail", () => {
+  it("counts a user's own documents only: client documents live in the reports", () => {
+    const db = fresh();
+    ensureUser(db, "user_m", T0);
+    recordDocument(db, { id: "o1", userId: "user_m", createdAt: "2026-09-01T00:00:00Z", status: 200, mode: "byok", source: "ui" });
+    recordDocument(db, { id: "k1", userId: "user_m", clientId: "cl1", createdAt: "2026-09-02T00:00:00Z", status: 200, mode: "byok", source: "api" });
+    const { users: list } = listUsers(db, T0, 60_000);
+    expect(list[0]).toMatchObject({ docsTotal: 1, docsOk: 1, docsThisMonth: 1, lastDocumentAt: "2026-09-01T00:00:00Z" });
+  });
   it("aggregates documents per user and never leaks stored results", () => {
     const db = fresh();
     ensureUser(db, "user_a", T0);

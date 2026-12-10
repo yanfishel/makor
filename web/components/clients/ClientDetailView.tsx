@@ -1,5 +1,6 @@
 "use client";
 import { KeyRound, Plus } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -15,6 +16,8 @@ import { cn } from "@/lib/utils";
 
 export interface ClientDetailViewProps {
   client: Detail; ownerLast4: string | null;
+  /** The client's report card, between the details and the keys (it fetches on its own). */
+  report?: ReactNode;
   name: string; note: string; keyInput: string; keyName: string; fresh: string | null; error: string | null; busy: boolean;
   onName: (v: string) => void; onNote: (v: string) => void; onKeyInput: (v: string) => void; onKeyName: (v: string) => void;
   onSave: () => void; onSetKey: () => void; onRemoveKey: () => void; onCreateKey: () => void; onRevoke: (keyId: string) => void; onDelete: () => void;
@@ -39,6 +42,8 @@ export function ClientDetailView(p: ClientDetailViewProps) {
           <Button type="submit" disabled={busy || !name.trim() || !dirty}>{t("save")}</Button>
         </form>
       </CardContent></Card>
+
+      {p.report}
 
       <Card size="sm"><CardHeader><CardTitle className="flex flex-wrap items-center gap-2">{t("anthropicKey")}<PayerChip payer={client.payer} clientLast4={client.keyLast4} ownerLast4={ownerLast4} /></CardTitle></CardHeader><CardContent className="space-y-3">
         <p className="text-[13px] text-muted-foreground">{t(client.keyLast4 ? "keyIntroSet" : "keyIntro")}</p>

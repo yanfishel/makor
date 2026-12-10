@@ -30,6 +30,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
   const t = await getTranslations({ locale, namespace: "app" });
   const td = await getTranslations({ locale, namespace: "document" });
   const tc = await getTranslations({ locale, namespace: "clients" });
+  const tp = await getTranslations({ locale, namespace: "reports" });
   const items: NavItem[] = [
     { href: "/app", label: t("dashboard"), icon: "dashboard" },
     { href: "/app/extract", label: t("extract"), icon: "extract" },
@@ -38,7 +39,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
     { href: "/app/keys", label: t("keys"), icon: "keys" },
     { href: "/app/settings", label: t("settings"), icon: "settings" },
     ...(isOwnerRole(user.role) ? [{ href: "/app/clients", label: t("clients"), icon: "clients" } as NavItem] : []),
-    ...(user.role === "admin" ? [{ href: "/app/users", label: t("users"), icon: "users" } as NavItem] : []),
+    ...(user.role === "admin" ? [{ href: "/app/reports", label: t("reports"), icon: "reports" } as NavItem, { href: "/app/users", label: t("users"), icon: "users" } as NavItem] : []),
   ];
   const theme = { toggle: t("theme.toggle"), light: t("theme.light"), dark: t("theme.dark"), system: t("theme.system") };
   const modeLabels = { local: t("mode.local"), localHint: t("mode.localHint"), byok: t("mode.byok"), byokHint: t("mode.byokHint"), unlimited: t("mode.unlimited"), unlimitedHint: t("mode.unlimitedHint"), keyRequired: t("mode.keyRequired"), keyRequiredHint: t("mode.keyRequiredHint"), trial: t("mode.trial"),
@@ -53,7 +54,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
       {/* min-w-0: a flex item's automatic minimum is its content's min width, so a wide table would push
           the page past the viewport instead of scrolling inside its own overflow-x-auto wrapper. */}
       <SidebarInset className="min-w-0">
-        <AppTopbar items={items} labels={{ language: t("language"), theme, documentTitle: td("title"), clientTitle: tc("detailTitle") }} />
+        <AppTopbar items={items} labels={{ language: t("language"), theme, documentTitle: td("title"), clientTitle: tc("detailTitle"), reportTitle: tp("reportCrumb") }} />
         <div className="mx-auto w-full min-w-0 max-w-6xl p-4 sm:p-6">{children}</div>
         <Signature labels={signature} locale={locale} className="mt-auto" />
       </SidebarInset>

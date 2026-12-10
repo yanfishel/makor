@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "Makor", "extract": "חילוץ", "dashboard": "לוח בקרה", "keys": "מפתחות API", "settings": "הגדרות", "signIn": "כניסה", "localMode": "מצב מקומי",
-    "extractCta": "חילוץ נתונים ממסמך", "docs": "תיעוד ה-API", "about": "אודות", "users": "משתמשים", "clients": "לקוחות", "documents": "מסמכים", "registries": "מאגרים",
+    "extractCta": "חילוץ נתונים ממסמך", "docs": "תיעוד ה-API", "about": "אודות", "users": "משתמשים", "clients": "לקוחות", "reports": "דוחות", "documents": "מסמכים", "registries": "מאגרים",
     "copy": "העתקה", "copied": "הועתק", "cancel": "ביטול", "openApp": "לאפליקציה", "menu": "תפריט", "language": "שפה",
     "theme": { "toggle": "ערכת נושא", "light": "בהיר", "dark": "כהה", "system": "לפי המערכת" },
     "localUser": "משתמש מקומי",
@@ -231,7 +231,7 @@
     "new": "לקוח חדש", "newText": "ללקוח יש מפתחות API משלו. אפשר להוסיף לו מפתח Anthropic אחר כך.",
     "namePlaceholder": "שם הלקוח", "notePlaceholder": "הערה (לא חובה)", "nameLabel": "שם", "noteLabel": "הערה", "create": "יצירת לקוח", "createFailed": "לא ניתן היה ליצור את הלקוח, נסו שוב.",
     "colName": "לקוח", "colPayer": "משלם", "colKeys": "מפתחות פעילים", "colCreated": "נוצר",
-    "payer": { "client": "מפתח הלקוח", "owner": "המפתח שלכם", "server": "מפתח השרת", "none": "אין מפתח", "local": "מנוע מקומי" },
+    "payer": { "client": "מפתח הלקוח", "owner": "המפתח שלכם", "server": "מפתח השרת", "none": "אין מפתח", "local": "מנוע מקומי", "trial": "ניסיון", "unknown": "לא ידוע", "ownerOther": "מפתח הבעלים" },
     "detailTitle": "לקוח", "detailIntro": "שם, מפתח Anthropic ומפתחות API של לקוח אחד.",
     "details": "פרטים", "save": "שמירה", "saved": "נשמר", "saveFailed": "לא ניתן היה לשמור, נסו שוב.",
     "anthropicKey": "מפתח Anthropic",
@@ -248,13 +248,25 @@
       "ANTHROPIC_KEY_INVALID": "Anthropic דחתה את המפתח.", "ANTHROPIC_UNREACHABLE": "לא ניתן היה להגיע ל-Anthropic כדי לאמת את המפתח — נסו שוב."
     }
   },
+  "reports": {
+    "title": "דוחות", "intro": "מסמכים, טוקנים ועלות של כל מנהל לקוחות ושל הלקוחות של מנהל המערכת, לתקופה. לחצו על בעלים כדי לקרוא את הדוח שלו.",
+    "ownerTitle": "דוח", "ownerIntro": "הדוח של בעלים אחד, לקריאה בלבד: מסמכים עצמיים, כל לקוח וסך הכול.",
+    "clientReportTitle": "דוח", "reportCrumb": "דוח",
+    "loadFailed": "לא ניתן היה לטעון את הדוח.", "period": "תקופה",
+    "own": "מסמכים עצמיים", "total": "סך הכול", "deletedClient": "נמחק", "deletedManager": "מנהל לקוחות שנמחק", "noClients": "אין עדיין לקוחות.",
+    "colOwner": "בעלים", "colRole": "תפקיד", "colClients": "לקוחות", "colName": "שם", "colDocs": "מסמכים", "colTokens": "טוקנים נכנסים / יוצאים", "colCost": "עלות", "colPayers": "מי שילם", "colLast": "מסמך אחרון",
+    "docsDetail": "{ok} הצליחו · {failed} נכשלו · {pending} בעיבוד",
+    "unpriced": "{n} ללא מחיר", "unpricedHint": "מסמכים שהצליחו בלי מחיר (מודל מקומי, או מודל שאינו בטבלת המחירים) אינם נכללים בעלות.",
+    "documents": "מסמכים", "documentsTitle": "מסמכים", "documentsEmpty": "אין מסמכים בתקופה הזו.", "documentsFailed": "לא ניתן היה לטעון את המסמכים.",
+    "colDate": "תאריך", "colType": "סוג", "colStatus": "סטטוס", "colEngine": "מנוע", "colKey": "מפתח", "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}"
+  },
   "users": {
     "title": "משתמשים", "loading": "טוען משתמשים…", "loadFailed": "לא ניתן היה לטעון את המשתמשים.",
     "intro": "כל מי שנכנס למערכת. מכסת הניסיון היא {n} מסמכים; מנהל המערכת וכל מנהל לקוחות שרץ על מפתח ה-Anthropic של השרת פועלים ללא הגבלה.",
     "colUser": "משתמש", "colRole": "תפקיד", "colTrial": "ניסיון", "colDocs": "מסמכים", "colMonth": "החודש", "colLastSeen": "נראה לאחרונה",
     "role": { "admin": "מנהל מערכת", "manager": "מנהל לקוחות", "user": "משתמש" }, "keyPolicy": { "server": "מפתח השרת", "own": "מפתח אישי" },
     "you": "את/ה", "unlimited": "ללא הגבלה", "keyRequired": "נדרש מפתח", "ofN": "{used} מתוך {n}", "byok": "מפתח משלו",
-    "stats": "סטטיסטיקה", "makeManager": "הפוך למנהל לקוחות", "makeUser": "הפוך למשתמש",
+    "report": "דוח", "stats": "סטטיסטיקה", "makeManager": "הפוך למנהל לקוחות", "makeUser": "הפוך למשתמש",
     "confirmMakeManager": "להפוך את {user} למנהל לקוחות? מנהל לקוחות יכול להוסיף לקוחות ולהריץ את המסמכים שלהם.",
     "confirmMakeUser": "להפוך את {user} למשתמש רגיל? מדיניות המפתח של המנהל נשמרת לקידום עתידי.",
     "updateFailed": "העדכון נכשל.", "selfDemote": "אי אפשר לשנות את התפקיד של עצמך.",

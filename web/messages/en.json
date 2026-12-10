@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "Makor", "extract": "Extract", "dashboard": "Dashboard", "keys": "API keys", "settings": "Settings", "signIn": "Sign in", "localMode": "Local mode",
-    "extractCta": "Extract a document", "docs": "API reference", "about": "About", "users": "Users", "clients": "Clients", "documents": "Documents", "registries": "Registries",
+    "extractCta": "Extract a document", "docs": "API reference", "about": "About", "users": "Users", "clients": "Clients", "reports": "Reports", "documents": "Documents", "registries": "Registries",
     "copy": "Copy", "copied": "Copied", "cancel": "Cancel", "openApp": "Open app", "menu": "Menu", "language": "Language",
     "theme": { "toggle": "Theme", "light": "Light", "dark": "Dark", "system": "System" },
     "localUser": "Local user",
@@ -231,7 +231,7 @@
     "new": "New client", "newText": "A client gets its own API keys. You can add an Anthropic key for it afterwards.",
     "namePlaceholder": "Client name", "notePlaceholder": "Note (optional)", "nameLabel": "Name", "noteLabel": "Note", "create": "Create client", "createFailed": "Could not create the client, try again.",
     "colName": "Client", "colPayer": "Paid by", "colKeys": "Active keys", "colCreated": "Created",
-    "payer": { "client": "Client key", "owner": "Your key", "server": "Server key", "none": "No key", "local": "Local engine" },
+    "payer": { "client": "Client key", "owner": "Your key", "server": "Server key", "none": "No key", "local": "Local engine", "trial": "Trial", "unknown": "Unknown", "ownerOther": "Owner's key" },
     "detailTitle": "Client", "detailIntro": "Name, Anthropic key and API keys of one client.",
     "details": "Details", "save": "Save", "saved": "Saved", "saveFailed": "Could not save, try again.",
     "anthropicKey": "Anthropic key",
@@ -248,13 +248,25 @@
       "ANTHROPIC_KEY_INVALID": "Anthropic rejected this key.", "ANTHROPIC_UNREACHABLE": "Could not reach Anthropic to verify the key — try again."
     }
   },
+  "reports": {
+    "title": "Reports", "intro": "Documents, tokens and cost for every manager and the admin's own clients, for a period. Click an owner to read their report.",
+    "ownerTitle": "Report", "ownerIntro": "One owner's report, read-only: own documents, each client and the total.",
+    "clientReportTitle": "Report", "reportCrumb": "Report",
+    "loadFailed": "The report could not be loaded.", "period": "Period",
+    "own": "Own documents", "total": "Total", "deletedClient": "Deleted", "deletedManager": "Deleted manager", "noClients": "No clients yet.",
+    "colOwner": "Owner", "colRole": "Role", "colClients": "Clients", "colName": "Name", "colDocs": "Documents", "colTokens": "Tokens in / out", "colCost": "Cost", "colPayers": "Paid by", "colLast": "Last document",
+    "docsDetail": "{ok} succeeded · {failed} failed · {pending} pending",
+    "unpriced": "{n} unpriced", "unpricedHint": "Documents that succeeded without a price (a local model, or a model missing from the price table) are not in the cost.",
+    "documents": "Documents", "documentsTitle": "Documents", "documentsEmpty": "No documents in this period.", "documentsFailed": "The documents could not be loaded.",
+    "colDate": "Date", "colType": "Type", "colStatus": "Status", "colEngine": "Engine", "colKey": "Key", "prev": "Previous", "next": "Next", "pageOf": "Page {page} of {pages}"
+  },
   "users": {
     "title": "Users", "loading": "Loading users…", "loadFailed": "Could not load users.",
     "intro": "Everyone who has signed in. The trial cap is {n} documents; the admin, and any manager on the server's Anthropic key, run without a cap.",
     "colUser": "User", "colRole": "Role", "colTrial": "Trial", "colDocs": "Documents", "colMonth": "This month", "colLastSeen": "Last seen",
     "role": { "admin": "Admin", "manager": "Manager", "user": "User" }, "keyPolicy": { "server": "Server key", "own": "Own key" },
     "you": "you", "unlimited": "unlimited", "keyRequired": "key required", "ofN": "{used} of {n}", "byok": "own key",
-    "stats": "Stats", "makeManager": "Make manager", "makeUser": "Make user",
+    "report": "Report", "stats": "Stats", "makeManager": "Make manager", "makeUser": "Make user",
     "confirmMakeManager": "Make {user} a manager? A manager can add clients and run their documents.",
     "confirmMakeUser": "Make {user} a plain user? The manager's key policy is kept for a later promotion.",
     "updateFailed": "Update failed.", "selfDemote": "You cannot change your own role.",

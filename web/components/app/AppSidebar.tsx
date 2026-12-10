@@ -1,12 +1,12 @@
 "use client";
-import { Briefcase, FileText, KeyRound, Landmark, LayoutDashboard, ScanText, Settings, Users } from "lucide-react";
+import { BarChart3, Briefcase, FileText, KeyRound, Landmark, LayoutDashboard, ScanText, Settings, Users } from "lucide-react";
 import { Link, usePathname } from "@/i18n/routing";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar } from "@/components/ui/sidebar";
 import { Logo } from "@/components/Logo";
 import { UserCard, type UserCardProps } from "@/components/app/UserCard";
 
-export const NAV_ICONS = { dashboard: LayoutDashboard, extract: ScanText, documents: FileText, registries: Landmark, keys: KeyRound, settings: Settings, users: Users, clients: Briefcase } as const;
-export interface NavItem { href: "/app" | "/app/extract" | "/app/documents" | "/app/registries" | "/app/keys" | "/app/settings" | "/app/users" | "/app/clients"; label: string; icon: keyof typeof NAV_ICONS }
+export const NAV_ICONS = { dashboard: LayoutDashboard, extract: ScanText, documents: FileText, registries: Landmark, keys: KeyRound, settings: Settings, users: Users, clients: Briefcase, reports: BarChart3 } as const;
+export interface NavItem { href: "/app" | "/app/extract" | "/app/documents" | "/app/registries" | "/app/keys" | "/app/settings" | "/app/users" | "/app/clients" | "/app/reports"; label: string; icon: keyof typeof NAV_ICONS }
 
 export function AppSidebar({ items, locale, user }: { items: NavItem[]; locale: string; user: UserCardProps }) {
   const pathname = usePathname();
