@@ -41,12 +41,17 @@ export function finishDocument(db: Db, id: string, patch: Partial<DocumentRow>):
   }
 }
 
-/** Counts successful trial documents plus still-fresh pending reservations (mode=trial only). */
+/**
+ * Counts successful trial documents plus still-fresh pending reservations. Only rows the trial itself
+ * paid for (key_source "trial", or null on rows older than the column): a demoted manager's clients'
+ * server-key documents must not spend the trial.
+ */
 export function trialUsed(db: Db, userId: string, now: Date = new Date(), pendingWindowMs: number): number {
   const since = new Date(now.getTime() - pendingWindowMs).toISOString();
   const row = db.select({ n: count() }).from(documents).where(and(
     eq(documents.userId, userId),
     eq(documents.mode, "trial"),
+    or(isNull(documents.keySource), eq(documents.keySource, "trial")),
     or(eq(documents.status, 200), and(eq(documents.status, PENDING_STATUS), gt(documents.createdAt, since))),
   )).get();
   return row?.n ?? 0;

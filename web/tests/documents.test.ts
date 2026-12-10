@@ -38,6 +38,12 @@ describe("trialUsed", () => {
     expect(trialUsed(d, "u1", new Date(), WINDOW_MS)).toBe(1);
     expect(trialUsed(d, "nobody", new Date(), WINDOW_MS)).toBe(0);
   });
+  it("counts only rows paid by the trial, or older rows without a key source", () => {
+    const d = db();
+    const row = (keySource: string | null) => recordDocument(d, { ...base, id: newDocumentId(), status: 200, mode: "trial", keySource });
+    row("server"); row("server"); row("server"); row("trial"); row(null);
+    expect(trialUsed(d, "u1", new Date(), WINDOW_MS)).toBe(2);
+  });
 });
 
 describe("recordDocument", () => {
