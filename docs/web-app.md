@@ -433,7 +433,7 @@ it pending). Clerk is reached through `ClerkAdminPort` (`lib/clerk-admin.ts`), i
 `Users` nav link and `/app/users` exist for admins only (a plain user gets 404).
 
 `/app/clients` (`ClientsPanel`: the list and a "New client" dialog) and `/app/clients/:id`
-(`ClientDetail`: name and note, the client's Anthropic key, its API keys with `KeyReveal`, delete)
+(`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the shown-once token or unsaved edits; name and note, the client's Anthropic key, its API keys with `KeyReveal`, delete)
 and their `Clients` nav link exist for the admin and managers (anyone else gets 404). The
 `PayerChip` names who pays for a client's extractions (`client` key, the owner's key, the server's
 key, or `none`, the destructive tone); its colours are `payerChipClass` in `lib/chip-tone.ts`.
@@ -448,13 +448,13 @@ owner's or a deleted client is `404 NOT_FOUND`:
 | Route | Does |
 |---|---|
 | `GET /api/clients` | `{ clients, owner_key_last4 }`; each client is its meta plus `payer` (`clientPayer`, the same `chooseKey` the extraction runs) and `activeKeys` |
-| `POST /api/clients` | `{ name, note? }` → `201` the client; `400 INVALID_NAME` / `INVALID_NOTE` |
-| `GET /api/clients/:id` | the client plus `keys` (its API keys' metadata) |
-| `PATCH /api/clients/:id` | `{ name?, note? }` (`note: ""` or null clears it) |
+| `POST /api/clients` | `{ name, note? }` (both trimmed, a blank note is none) → `201` the client; `400 INVALID_NAME` / `INVALID_NOTE` |
+| `GET /api/clients/:id` | the client plus `keys` (its API keys' metadata) and `owner_key_last4` (what the page's payer chip needs) |
+| `PATCH /api/clients/:id` | `{ name?, note? }` (`note`: blank or null clears it); neither field is `400 INVALID_BODY` and changes nothing |
 | `DELETE /api/clients/:id` | `204`: its active keys revoked, its documents' `result_enc` nulled (metadata stays), its Anthropic key erased, `deleted_at` set — no restore |
 | `PUT /api/clients/:id/anthropic-key` | `{ key }` verified first: `400 ANTHROPIC_KEY_INVALID`, `502 ANTHROPIC_UNREACHABLE` |
 | `DELETE /api/clients/:id/anthropic-key` | removes it; the client falls back to its owner's payer |
-| `POST /api/clients/:id/keys` | `{ name }` → `201` `{ token, key }`, the token shown once; `409 KEY_LIMIT` at 20 active |
+| `POST /api/clients/:id/keys` | `{ name }` → `201` `{ token, key }`, the token shown once; `409 KEY_LIMIT` at 20 active; a bad name is `400 INVALID_NAME`, the code `/api/keys` uses too |
 | `DELETE /api/clients/:id/keys/:keyId` | `204`; a key of the owner's own or of another client is `404` |
 
 A client key (`api_keys.client_id`) authenticates as its owner with `Principal.clientId` set, and

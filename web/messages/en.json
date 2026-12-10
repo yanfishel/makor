@@ -229,9 +229,9 @@
     "loading": "Loading clients…", "loadFailed": "Could not load clients.",
     "empty": "No clients yet.", "emptyText": "Add a client to give it API keys and run its documents.",
     "new": "New client", "newText": "A client gets its own API keys. You can add an Anthropic key for it afterwards.",
-    "namePlaceholder": "Client name", "notePlaceholder": "Note (optional)", "create": "Create client", "createFailed": "Could not create the client, try again.",
+    "namePlaceholder": "Client name", "notePlaceholder": "Note (optional)", "nameLabel": "Name", "noteLabel": "Note", "create": "Create client", "createFailed": "Could not create the client, try again.",
     "colName": "Client", "colPayer": "Paid by", "colKeys": "Active keys", "colCreated": "Created",
-    "payer": { "client": "Client key …{last4}", "owner": "Your key …{last4}", "server": "Server key", "none": "No key", "local": "Local engine" },
+    "payer": { "client": "Client key", "owner": "Your key", "server": "Server key", "none": "No key", "local": "Local engine" },
     "detailTitle": "Client", "detailIntro": "Name, Anthropic key and API keys of one client.",
     "details": "Details", "save": "Save", "saved": "Saved", "saveFailed": "Could not save, try again.",
     "anthropicKey": "Anthropic key",
@@ -267,6 +267,7 @@
     "tabs": { "users": "Users", "invitations": "Invitations" },
     "deleteUser": "Delete user",
     "confirmDelete": "This permanently deletes the account {user}, its {n} documents with their stored results, its API keys and settings. It cannot be undone.",
+    "confirmDeleteOwn": "This permanently deletes the account {user}, its own documents with their stored results, its API keys and settings. It cannot be undone.",
     "confirmDeleteManager": "Their clients are deleted too: the clients' API keys stop working and their stored results are erased. Their clients' document history is kept in reports.",
     "deleted": "{user} deleted.",
     "selfDelete": "You cannot delete your own account.",
@@ -391,7 +392,7 @@
     "errorsTitle": "Errors", "errorsText": "Every error carries a machine-readable code; extra fields depend on the code.",
     "colStatus": "Status", "colCode": "Code",
     "errors": {
-      "TOKEN_INVALID": "Unknown, malformed or revoked key — or a client key whose client was deleted, or whose issuer is no longer a manager.",
+      "TOKEN_INVALID": "Unknown, malformed or revoked key — or a client key whose client was deleted, or whose issuer is no longer a manager or the admin.",
       "UNAUTHENTICATED": "No credentials (cloud mode).",
       "TRIAL_EXHAUSTED": "Free documents used up — add an Anthropic key in settings.",
       "ANTHROPIC_KEY_REQUIRED": "A manager whose key policy is their own Anthropic key has none saved — add it in settings. Through a client key with no Anthropic key of its own, the manager must add theirs.",
@@ -403,7 +404,7 @@
       "RATE_LIMITED": "Over the key's request budget: 30 requests a minute on /api/v1/*, and a separate 20 for the registries search, by default. Retry after the `Retry-After` seconds (also `retry_after` in the body).",
       "ANTHROPIC_KEY_INVALID": "Anthropic rejected the key saved in settings, or the client's key.",
       "SESSION_REQUIRED": "A session-only route was called with an API key.",
-      "CLIENT_KEY_FORBIDDEN": "A client key called `/api/v1/settings`: the settings belong to the manager who issued it.",
+      "CLIENT_KEY_FORBIDDEN": "A client key called `/api/v1/settings`: the settings belong to the admin or manager who issued it.",
       "NOT_FOUND": "No such document for this key: the account's own documents, or with a client key that client's.",
       "NOT_STORED": "The document exists but its result was not stored.",
       "TOO_LARGE": "Over 30 MB.",
@@ -441,7 +442,7 @@
           "items": [
             "Makor reads photos and PDFs of Israeli identity documents, foreign passports and bank cheques and returns the fields it reads as structured data, with local check-digit validation and an optional check against public registries.",
             "The service is free of charge and access is by invitation only. For a user, a limited number of documents runs on our Anthropic account; after that you may add your own Anthropic API key, and Anthropic bills you directly under its own terms. A manager we appoint runs on our account or on their own key, as we decide for that manager. There is no payment relationship between you and us.",
-            "A manager, and the admin, may register clients — people or organisations whose documents they send to the service — and issue each client its own API keys. A client has no account in the service: a client's key reads and extracts only that client's documents and works under the settings of the manager who issued it. The manager may save the client's own Anthropic key for it; that client's documents are then read on that key, and Anthropic bills its holder.",
+            "A manager, and the admin, may register clients — people or organisations whose documents they send to the service — and issue each client its own API keys. A client has no account in the service: a client's key reads and extracts only that client's documents and works under the settings of the admin or manager who issued it. The manager may save the client's own Anthropic key for it; that client's documents are then read on that key, and Anthropic bills its holder.",
             "The source code is open under the MIT licence. A copy you install and run yourself (self-hosted) is not the service and is not covered by these terms; we have no access to it or to its data."
           ]
         },
@@ -529,7 +530,7 @@
             "An uploaded image or PDF is used only to extract its fields. It is not stored: it is held in memory while the request runs and discarded when the result is returned. An upload larger than 1 MB is buffered in a temporary file on the server for the duration of the request and deleted when the request ends.",
             "The image, its file name and its size are never recorded, and uploads are never logged.",
             "Extracted values are returned to you. They are saved only if you turn on *Store extraction results* in the settings; the full result is then kept encrypted until you delete it — one document at a time or all at once.",
-            "A document sent with a client's key belongs to that client. Its result is stored only if *Store extraction results* is on in the settings of the manager who issued the key, and it can be read only with that client's keys, which can also delete it — not on the manager's or the admin's pages, and not with any other key.",
+            "A document sent with a client's key belongs to that client. Its result is stored only if *Store extraction results* is on in the settings of the admin or manager who issued the key, and it can be read only with that client's keys, which can also delete it — not on the manager's or the admin's pages, and not with any other key.",
             "Documents contain data of special sensitivity, such as identity numbers, dates of birth and bank accounts. When you upload someone else's document, you are responsible for having a lawful basis to do so (see the [Terms of Use]({terms}))."
           ]
         },

@@ -94,7 +94,7 @@ with these differences:
 The settings are the manager's: a client key works under them — `store_results`,
 `check_registries`, the model — but never reads or changes them; an extraction picks its model
 with the `model` field instead. A client key answers `401 TOKEN_INVALID` everywhere once it is
-revoked, once its client is deleted, and while the account that issued it is no longer a manager
+revoked, once its client is deleted, and while the account that issued it is no longer a manager or the admin
 (it works again if that account is made a manager again; a revoked key never does). Each client
 key has its own request budget, like any key.
 
@@ -304,15 +304,15 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 400 | `NO_FILE` | No `file` part in the request. |
 | 400 | `NOT_IMAGE` | The file is not an image or a PDF. |
 | 400 | `INVALID_BODY` | A field has the wrong type or value (e.g. `check_registries` is not `true`/`false`). |
-| 400 | `INVALID_MODEL` | `model` is not accepted. `PATCH /api/v1/settings` answers the detail `choose a model from model_choices`. An extraction's `model` field answers `choose one of: <ids>` for a value outside the model choices, and `a model can be chosen only on the anthropic backend; choose one of: <ids>` when the request would not run on the anthropic backend — `<ids>` being the choices, comma-separated (today `claude-opus-5, claude-sonnet-5-5, claude-sonnet-5, claude-haiku-4-5`). |
+| 400 | `INVALID_MODEL` | `model` is not accepted. `PATCH /api/v1/settings` answers the detail `choose a model from model_choices`. An extraction's `model` field answers `choose one of: <ids>` for a value outside the model choices, and `a model can be chosen only on the anthropic backend; choose one of: <ids>` when the request would not run on the anthropic backend — `<ids>` being the choices listed under `POST /api/v1/extract`, comma-separated. |
 | 400 | `INVALID_QUERY` | A registries search needs a number, an account or two letters of a name. |
 | 400 | `ANTHROPIC_KEY_INVALID` | Anthropic rejected the key saved in settings (`Anthropic rejected the API key saved in settings`), or a client's key (`Anthropic rejected the client's API key`). |
-| 401 | `TOKEN_INVALID` | Unknown, malformed or revoked key — or a client key whose client was deleted, or whose issuing account is no longer a manager. |
+| 401 | `TOKEN_INVALID` | Unknown, malformed or revoked key — or a client key whose client was deleted, or whose issuing account is no longer a manager or the admin. |
 | 401 | `UNAUTHENTICATED` | No credentials (cloud mode). |
 | 402 | `TRIAL_EXHAUSTED` | Free documents used up — add an Anthropic key in settings. |
 | 402 | `ANTHROPIC_KEY_REQUIRED` | A manager whose key policy is their own Anthropic key has none saved — add it in settings. Through a client key with no Anthropic key of its own the detail is `The account owner must add an Anthropic key before this client key can be used`. |
 | 403 | `SESSION_REQUIRED` | A session-only route was called with an API key. |
-| 403 | `CLIENT_KEY_FORBIDDEN` | A client key called `/api/v1/settings`: the settings belong to the manager who issued it. |
+| 403 | `CLIENT_KEY_FORBIDDEN` | A client key called `/api/v1/settings`: the settings belong to the admin or manager who issued it. |
 | 403 | `INVITE_REQUIRED` | A signed-in account with no invitation (cloud sign-up is invite-only). |
 | 404 | `NOT_FOUND` | No such document for this key: the account's own documents, or with a client key that client's. |
 | 404 | `NOT_STORED` | The document exists but its result was not stored. |

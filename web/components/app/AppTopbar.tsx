@@ -9,13 +9,14 @@ import type { NavItem } from "@/components/app/AppSidebar";
 
 /**
  * The bar above every app page. It names the page only where the sidebar cannot (narrow
- * screens) or where there is a real trail to climb — a stored result under Documents; the
+ * screens) or where there is a real trail to climb — a stored result under Documents, a client under Clients; the
  * sidebar's logo is the home link, so there is no "Makor" root crumb.
  */
-export function AppTopbar({ items, labels }: { items: NavItem[]; labels: { language: string; theme: ThemeLabels; documentTitle: string } }) {
+export function AppTopbar({ items, labels }: { items: NavItem[]; labels: { language: string; theme: ThemeLabels; documentTitle: string; clientTitle: string } }) {
   const pathname = usePathname();
   const section = items.find((it) => (it.href === "/app" ? pathname === "/app" : pathname.startsWith(it.href)));
-  const nested = pathname.startsWith("/app/documents/") && section ? { parent: section, title: labels.documentTitle } : null;
+  const leaf = pathname.startsWith("/app/documents/") ? labels.documentTitle : pathname.startsWith("/app/clients/") ? labels.clientTitle : null;
+  const nested = leaf && section ? { parent: section, title: leaf } : null;
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
       <SidebarTrigger />

@@ -62,7 +62,7 @@ export function ClientsPanel() {
   async function create() {
     setError(null); setBusy(true);
     try {
-      const made = await api<ClientMeta>("/api/clients", jsonBody("POST", { name, ...(note.trim() ? { note } : {}) }));
+      const made = await api<ClientMeta>("/api/clients", jsonBody("POST", { name: name.trim(), ...(note.trim() ? { note: note.trim() } : {}) }));
       router.push(`/app/clients/${made.id}`);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;

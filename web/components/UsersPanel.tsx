@@ -154,7 +154,7 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("deleteUser")}</AlertDialogTitle>
-            <AlertDialogDescription>{deleting && t("confirmDelete", { user: displayName(deleting), n: deleting.docsTotal })}{deleting?.role === "manager" && ` ${t("confirmDeleteManager")}`}</AlertDialogDescription>
+            <AlertDialogDescription>{deleting && (deleting.role === "manager" ? t("confirmDeleteOwn", { user: displayName(deleting) }) : t("confirmDelete", { user: displayName(deleting), n: deleting.docsTotal }))}{deleting?.role === "manager" && ` ${t("confirmDeleteManager")}`}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{ta("cancel")}</AlertDialogCancel>

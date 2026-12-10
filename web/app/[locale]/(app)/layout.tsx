@@ -29,6 +29,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
   const mode = modeSummary({ choice, trialDocs: cfg.trialDocs, trialUsed: used });
   const t = await getTranslations({ locale, namespace: "app" });
   const td = await getTranslations({ locale, namespace: "document" });
+  const tc = await getTranslations({ locale, namespace: "clients" });
   const items: NavItem[] = [
     { href: "/app", label: t("dashboard"), icon: "dashboard" },
     { href: "/app/extract", label: t("extract"), icon: "extract" },
@@ -52,7 +53,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
       {/* min-w-0: a flex item's automatic minimum is its content's min width, so a wide table would push
           the page past the viewport instead of scrolling inside its own overflow-x-auto wrapper. */}
       <SidebarInset className="min-w-0">
-        <AppTopbar items={items} labels={{ language: t("language"), theme, documentTitle: td("title") }} />
+        <AppTopbar items={items} labels={{ language: t("language"), theme, documentTitle: td("title"), clientTitle: tc("detailTitle") }} />
         <div className="mx-auto w-full min-w-0 max-w-6xl p-4 sm:p-6">{children}</div>
         <Signature labels={signature} locale={locale} className="mt-auto" />
       </SidebarInset>

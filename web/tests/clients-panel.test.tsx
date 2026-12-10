@@ -16,8 +16,8 @@ const client = (over: Partial<ClientListItem>): ClientListItem => ({
 
 describe("PayerChip", () => {
   it("names who pays, with the last four digits of the key where there is one", () => {
-    expect(wrap(<PayerChip payer="client" clientLast4="1234" ownerLast4={null} />)).toContain("Client key …1234");
-    expect(wrap(<PayerChip payer="owner" clientLast4={null} ownerLast4="abcd" />)).toContain("Your key …abcd");
+    expect(wrap(<PayerChip payer="client" clientLast4="1234" ownerLast4={null} />)).toMatch(/Client key <bdi[^>]*>…1234<\/bdi>/);
+    expect(wrap(<PayerChip payer="owner" clientLast4={null} ownerLast4="abcd" />)).toMatch(/Your key <bdi[^>]*>…abcd<\/bdi>/);
     expect(wrap(<PayerChip payer="server" clientLast4={null} ownerLast4={null} />)).toContain("Server key");
     expect(wrap(<PayerChip payer="none" clientLast4={null} ownerLast4={null} />)).toContain("No key");
     expect(wrap(<PayerChip payer="local" clientLast4={null} ownerLast4={null} />)).toContain("Local engine");
@@ -34,7 +34,7 @@ describe("ClientsTable", () => {
     expect(html).toContain("Acme Ltd");
     expect(html).toContain("Beta");
     expect(html).toContain("/app/clients/c1");
-    expect(html).toContain("Client key …9876");
+    expect(html).toMatch(/Client key <bdi[^>]*>…9876<\/bdi>/);
     expect(html).toContain("2026-12-01");
   });
   it("shows the No key state", () => {

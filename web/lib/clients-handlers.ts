@@ -41,17 +41,26 @@ function parseName(v: unknown): string | null {
   return name && name.length <= NAME_MAX ? name : null;
 }
 
+/** The note as stored: trimmed, blank = none; `undefined` is a value that is not a valid note. */
+function parseNote(v: unknown): string | null | undefined {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== "string") return undefined;
+  const note = v.trim();
+  return note.length > NOTE_MAX ? undefined : note || null;
+}
+
 export const handleCreateClient = (request: Request, deps: ReadDeps) => requireOwner(request, deps, async (p) => {
   const body = await readJson<{ name?: unknown; note?: unknown }>(request);
   const name = parseName(body?.name);
   if (!name) return apiError(400, "INVALID_NAME", `name must be 1–${NAME_MAX} characters`);
-  if (body?.note != null && (typeof body.note !== "string" || body.note.length > NOTE_MAX)) return apiError(400, "INVALID_NOTE", `note must be at most ${NOTE_MAX} characters`);
-  return json(201, createClient(deps.db, p.userId, { name, note: typeof body?.note === "string" && body.note ? body.note : null }, now(deps)));
+  const note = parseNote(body?.note);
+  if (note === undefined) return apiError(400, "INVALID_NOTE", `note must be at most ${NOTE_MAX} characters`);
+  return json(201, createClient(deps.db, p.userId, { name, note }, now(deps)));
 });
 
 export const handleGetClient = (request: Request, id: string, deps: ReadDeps) => requireOwner(request, deps, (p) => {
   const meta = metaOf(deps, p.userId, id);
-  return meta ? json(200, { ...item(deps, p.userId, meta), keys: listApiKeys(deps.db, p.userId, id) }) : notFound();
+  return meta ? json(200, { ...item(deps, p.userId, meta), keys: listApiKeys(deps.db, p.userId, id), owner_key_last4: getSettings(deps.db, p.userId).anthropicKeyLast4 ?? null }) : notFound();
 });
 
 export const handlePatchClient = (request: Request, id: string, deps: ReadDeps) => requireOwner(request, deps, async (p) => {
@@ -63,9 +72,11 @@ export const handlePatchClient = (request: Request, id: string, deps: ReadDeps) 
     patch.name = name;
   }
   if (body?.note !== undefined) {
-    if (body.note !== null && (typeof body.note !== "string" || body.note.length > NOTE_MAX)) return apiError(400, "INVALID_NOTE", `note must be at most ${NOTE_MAX} characters`);
-    patch.note = body.note === "" ? null : body.note;
+    const note = parseNote(body.note);
+    if (note === undefined) return apiError(400, "INVALID_NOTE", `note must be at most ${NOTE_MAX} characters`);
+    patch.note = note;
   }
+  if (!("name" in patch) && !("note" in patch)) return apiError(400, "INVALID_BODY", "send a name or a note");
   const meta = updateClient(deps.db, p.userId, id, patch, now(deps));
   return meta ? json(200, item(deps, p.userId, meta)) : notFound();
 });

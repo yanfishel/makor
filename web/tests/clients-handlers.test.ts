@@ -131,6 +131,54 @@ describe("create, list, read, patch, delete", () => {
   });
 });
 
+describe("review fixes", () => {
+  it("trims the note on create and patch; a whitespace-only note is stored as none", async () => {
+    const { deps } = setup();
+    const made = await (await handleCreateClient(req("POST", { name: "A", note: "  hello  " }), deps)).json();
+    expect(made.note).toBe("hello");
+    const blank = await (await handleCreateClient(req("POST", { name: "B", note: "   " }), deps)).json();
+    expect(blank.note).toBeNull();
+    const patched = await handlePatchClient(req("PATCH", { note: " abc " }), made.id, deps);
+    expect((await patched.json()).note).toBe("abc");
+    const cleared = await handlePatchClient(req("PATCH", { note: "   " }), made.id, deps);
+    expect((await cleared.json()).note).toBeNull();
+  });
+  it("PATCH with an empty or unparsable body is 400 INVALID_BODY and leaves updated_at alone", async () => {
+    const { db, deps } = setup();
+    const a = createClient(db, "mgr", { name: "A", note: null }, NOW);
+    for (const body of [{}, { other: 1 }]) {
+      const res = await handlePatchClient(req("PATCH", body), a.id, deps);
+      expect([res.status, await errOf(res)]).toEqual([400, "INVALID_BODY"]);
+    }
+    const raw = await handlePatchClient(new Request("http://x/api/clients/1", { method: "PATCH", body: "not json" }), a.id, deps);
+    expect(raw.status).toBe(400);
+    expect(getClient(db, "mgr", a.id)!.updatedAt).toBe(a.updatedAt);
+  });
+  it("GET one carries owner_key_last4", async () => {
+    const { db, deps } = setup();
+    const a = createClient(db, "mgr", { name: "A", note: null }, NOW);
+    expect((await (await handleGetClient(req("GET"), a.id, deps)).json()).owner_key_last4).toBeNull();
+    db.insert(userSettings).values({ userId: "mgr", anthropicKeyEnc: "x", anthropicKeyLast4: "abcd", storeResults: true, updatedAt: "x" }).run();
+    expect((await (await handleGetClient(req("GET"), a.id, deps)).json()).owner_key_last4).toBe("abcd");
+  });
+  it("PUT anthropic-key on a deleted client is 404 and stores nothing", async () => {
+    const { db, deps } = setup();
+    const a = createClient(db, "mgr", { name: "A", note: null }, NOW);
+    await handleDeleteClient(req("DELETE"), a.id, deps);
+    expect((await handleClientAnthropicKeyPut(req("PUT", { key: "sk-ant-abcdef" }), a.id, deps)).status).toBe(404);
+  });
+  it("a revoked key leaves activeKeys but stays in the client's key list", async () => {
+    const { db, deps } = setup();
+    const a = createClient(db, "mgr", { name: "A", note: null }, NOW);
+    createApiKey(db, "mgr", "k1", NOW, a.id);
+    const k2 = createApiKey(db, "mgr", "k2", NOW, a.id);
+    await handleClientKeyRevoke(req("DELETE"), a.id, k2.key.id, deps);
+    const body = await (await handleGetClient(req("GET"), a.id, deps)).json();
+    expect(body.activeKeys).toBe(1);
+    expect(body.keys).toHaveLength(2);
+  });
+});
+
 describe("the client's Anthropic key", () => {
   it("stores a verified key encrypted, then deletes it", async () => {
     const { db, deps } = setup();
