@@ -6,7 +6,7 @@ import { openDb } from "@/lib/db";
 import { apiKeys, documents, invitations, userSettings } from "@/lib/db/schema";
 import { recordDocument } from "@/lib/documents";
 import { getInvitation, recordInvitation } from "@/lib/invitations";
-import { adminCount, deleteUserData, ensureUser, getUser, isUnlimited, listUsers, registerSessionUser, setUserEmail, updateUser, userByEmail, userDetail } from "@/lib/users";
+import { adminCount, isOwnerRole, deleteUserData, ensureUser, getUser, isUnlimited, listUsers, registerSessionUser, setUserEmail, updateUser, userByEmail, userDetail } from "@/lib/users";
 
 const fresh = () => openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-users-")), "t.sqlite3"));
 const T0 = new Date("2026-09-06T12:00:00Z");
@@ -14,7 +14,7 @@ const T0 = new Date("2026-09-06T12:00:00Z");
 describe("ensureUser", () => {
   it("the first user becomes admin, the second a plain user", () => {
     const db = fresh();
-    expect(ensureUser(db, "user_a", T0)).toMatchObject({ created: true, user: { userId: "user_a", role: "admin", trialUnlimited: false } });
+    expect(ensureUser(db, "user_a", T0)).toMatchObject({ created: true, user: { userId: "user_a", role: "admin", keyPolicy: null } });
     expect(ensureUser(db, "user_b", T0)).toMatchObject({ created: true, user: { role: "user" } });
     expect(adminCount(db)).toBe(1);
   });
@@ -36,16 +36,19 @@ describe("ensureUser", () => {
 });
 
 describe("updateUser / isUnlimited", () => {
-  it("toggles role and the trial exemption; unknown ids return undefined", () => {
+  it("sets role and key policy; unknown ids return undefined", () => {
     const db = fresh();
     ensureUser(db, "user_a", T0);
     ensureUser(db, "user_b", T0);
     expect(isUnlimited(getUser(db, "user_a"))).toBe(true);
     expect(isUnlimited(getUser(db, "user_b"))).toBe(false);
-    expect(updateUser(db, "user_b", { trialUnlimited: true })).toMatchObject({ trialUnlimited: true, role: "user" });
-    expect(isUnlimited(getUser(db, "user_b"))).toBe(true);
-    expect(updateUser(db, "user_b", { role: "admin", trialUnlimited: false })).toMatchObject({ role: "admin", trialUnlimited: false });
-    expect(updateUser(db, "ghost", { role: "admin" })).toBeUndefined();
+    expect(updateUser(db, "user_b", { role: "manager" })).toMatchObject({ role: "manager", keyPolicy: "server" });
+    expect(isUnlimited(getUser(db, "user_b"))).toBe(false);
+    expect(updateUser(db, "user_b", { keyPolicy: "own" })).toMatchObject({ role: "manager", keyPolicy: "own" });
+    expect(updateUser(db, "user_b", { role: "user" })).toMatchObject({ role: "user", keyPolicy: "own" });
+    expect(updateUser(db, "user_b", { role: "manager" })).toMatchObject({ role: "manager", keyPolicy: "own" });
+    expect(isOwnerRole("manager") && isOwnerRole("admin") && !isOwnerRole("user")).toBe(true);
+    expect(updateUser(db, "ghost", { role: "manager" })).toBeUndefined();
     expect(isUnlimited(undefined)).toBe(false);
   });
 });

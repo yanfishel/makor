@@ -5,7 +5,9 @@ import { PAGE_SIZE, clampPage } from "@/lib/paging";
 import { apiKeys, documents, invitations, userSettings, users, type UserRow } from "@/lib/db/schema";
 import { dashboardStats, ownScope, listDocuments, trialUsed, usageSummary, type DashboardStats, type DocumentMeta, type UsageSummary } from "@/lib/documents";
 
-export type Role = "admin" | "user";
+export type Role = "admin" | "manager" | "user";
+/** Whose Anthropic key a manager's clients run on: the server's, or the manager's own. */
+export type KeyPolicy = "server" | "own";
 
 /** `last_seen_at` is rewritten at most this often — every session request calls ensureUser. */
 const SEEN_REFRESH_MS = 60_000;
@@ -97,14 +99,29 @@ export function deleteUserData(db: Db, userId: string): boolean {
   }, { behavior: "immediate" });
 }
 
-/** Admins and users flagged by an admin run trial-mode requests on the server's own key without a cap. */
-export function isUnlimited(user: Pick<UserRow, "role" | "trialUnlimited"> | undefined): boolean {
-  return Boolean(user && (user.role === "admin" || user.trialUnlimited));
+/** Admins and managers own clients; a plain user never does. */
+export function isOwnerRole(role: string): boolean {
+  return role === "admin" || role === "manager";
 }
 
-export function updateUser(db: Db, userId: string, patch: { role?: Role; trialUnlimited?: boolean }): UserRow | undefined {
-  if (!getUser(db, userId)) return undefined;
-  if (patch.role !== undefined || patch.trialUnlimited !== undefined) db.update(users).set(patch).where(eq(users.userId, userId)).run();
+/** The admin runs on the server's key without a trial cap. Task 5 replaces this with the key policy. */
+export function isUnlimited(user: Pick<UserRow, "role"> | undefined): boolean {
+  return user?.role === "admin";
+}
+
+/**
+ * Sets a user's role (never admin: the admin is the first registered user) and a manager's key
+ * policy. Becoming a manager with no policy yet sets "server"; demotion keeps the policy so a
+ * later promotion restores it.
+ */
+export function updateUser(db: Db, userId: string, patch: { role?: "manager" | "user"; keyPolicy?: KeyPolicy }): UserRow | undefined {
+  const row = getUser(db, userId);
+  if (!row) return undefined;
+  const set: Partial<Pick<UserRow, "role" | "keyPolicy">> = {};
+  if (patch.role !== undefined) set.role = patch.role;
+  if (patch.keyPolicy !== undefined) set.keyPolicy = patch.keyPolicy;
+  else if (patch.role === "manager" && row.keyPolicy === null) set.keyPolicy = "server";
+  if (Object.keys(set).length > 0) db.update(users).set(set).where(eq(users.userId, userId)).run();
   return getUser(db, userId);
 }
 
@@ -112,7 +129,7 @@ export interface AdminUserSummary {
   userId: string;
   email: string | null;
   role: Role;
-  trialUnlimited: boolean;
+  keyPolicy: KeyPolicy | null;
   unlimited: boolean;
   hasAnthropicKey: boolean;
   createdAt: string;
@@ -148,7 +165,7 @@ function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number): AdminU
   return rows.map((u) => {
     const a = byUser.get(u.userId);
     return {
-      userId: u.userId, email: u.email, role: u.role as Role, trialUnlimited: u.trialUnlimited, unlimited: isUnlimited(u),
+      userId: u.userId, email: u.email, role: u.role as Role, keyPolicy: u.keyPolicy as KeyPolicy | null, unlimited: isUnlimited(u),
       hasAnthropicKey: keys.has(u.userId), createdAt: u.createdAt, lastSeenAt: u.lastSeenAt,
       docsTotal: a?.total ?? 0, docsOk: Number(a?.ok ?? 0), docsThisMonth: Number(a?.month ?? 0),
       trialUsed: trialUsed(db, u.userId, now, windowMs), lastDocumentAt: a?.last ?? null,

@@ -66,18 +66,34 @@ describe("admin handlers", () => {
     expect((await (await handleGetUser(get("/x?page=99"), "user_plain", deps)).json()).recentPage).toBe(3);
     expect((await (await handleGetUser(get("/x?page=abc"), "user_plain", deps)).json()).recentPage).toBe(1);
   });
-  it("patches role and trial exemption, validates the body, refuses self-demotion", async () => {
+  it("makes a manager on the server key, switches the policy, keeps it across demotion", async () => {
+    const { deps } = setup(admin);
+    let res = await handlePatchUser(patch("/x", { role: "manager" }), "user_plain", deps);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ role: "manager", keyPolicy: "server" });
+    res = await handlePatchUser(patch("/x", { key_policy: "own" }), "user_plain", deps);
+    expect(await res.json()).toMatchObject({ role: "manager", keyPolicy: "own" });
+    expect(await (await handlePatchUser(patch("/x", { role: "user" }), "user_plain", deps)).json()).toMatchObject({ role: "user", keyPolicy: "own" });
+    expect(await (await handlePatchUser(patch("/x", { role: "manager" }), "user_plain", deps)).json()).toMatchObject({ role: "manager", keyPolicy: "own" });
+  });
+  it("never grants admin, drops the unlimited flag, validates the body", async () => {
     const { db, deps } = setup(admin);
-    let res = await handlePatchUser(patch("/x", { trial_unlimited: true }), "user_plain", deps);
-    expect(await res.json()).toMatchObject({ trialUnlimited: true, unlimited: true, role: "user" });
-    res = await handlePatchUser(patch("/x", { role: "admin", trial_unlimited: false }), "user_plain", deps);
-    expect(await res.json()).toMatchObject({ role: "admin", trialUnlimited: false, unlimited: true });
-    expect(getUser(db, "user_plain")?.role).toBe("admin");
+    expect((await handlePatchUser(patch("/x", { role: "admin" }), "user_plain", deps)).status).toBe(400);
+    expect((await handlePatchUser(patch("/x", { trial_unlimited: true }), "user_plain", deps)).status).toBe(400);
     expect((await handlePatchUser(patch("/x", { role: "owner" }), "user_plain", deps)).status).toBe(400);
-    expect((await handlePatchUser(patch("/x", { trial_unlimited: "yes" }), "user_plain", deps)).status).toBe(400);
+    expect((await handlePatchUser(patch("/x", { key_policy: "both" }), "user_plain", deps)).status).toBe(400);
     expect((await handlePatchUser(new Request("http://x", { method: "PATCH", body: "{" }), "user_plain", deps)).status).toBe(400);
+    expect(getUser(db, "user_plain")?.role).toBe("user");
+    expect((await handlePatchUser(patch("/x", { role: "manager" }), "nobody", deps)).status).toBe(404);
+  });
+  it("a key policy needs a manager; an admin cannot change their own role", async () => {
+    const { deps } = setup(admin);
+    const res = await handlePatchUser(patch("/x", { key_policy: "own" }), "user_plain", deps);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("NOT_A_MANAGER");
+    expect((await handlePatchUser(patch("/x", { role: "manager", key_policy: "own" }), "user_plain", deps)).status).toBe(200);
     expect((await (await handlePatchUser(patch("/x", { role: "user" }), "user_admin", deps)).json()).error).toBe("SELF_DEMOTE");
-    expect((await handlePatchUser(patch("/x", { role: "user" }), "nobody", deps)).status).toBe(404);
+    expect((await (await handlePatchUser(patch("/x", { role: "manager" }), "user_admin", deps)).json()).error).toBe("SELF_DEMOTE");
   });
   it("a plain user cannot patch anyone, including themselves", async () => {
     const { deps } = setup(plain);

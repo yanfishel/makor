@@ -30,7 +30,8 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
   const ta = await getTranslations("app");
   const label = (ns: "docTypes" | "verdicts", key: string) => (tl.has(`${ns}.${key}`) ? tl(`${ns}.${key}`) : key);
   const cfg = getConfig();
-  const { userId, unlimited } = await currentUser();
+  const { userId, role } = await currentUser();
+  const unlimited = role === "admin";
   const db = getDb();
   const stats = dashboardStats(db, ownScope(userId));
   const { items } = listDocuments(db, ownScope(userId), { limit: RECENT_LIMIT });

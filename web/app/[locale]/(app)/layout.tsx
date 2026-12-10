@@ -23,7 +23,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
   const db = getDb();
   const settings = getSettings(db, user.userId);
   const mode = modeSummary({
-    authMode: cfg.authMode, hasKey: Boolean(settings.anthropicKeyEnc), unlimited: user.unlimited, trialDocs: cfg.trialDocs,
+    authMode: cfg.authMode, hasKey: Boolean(settings.anthropicKeyEnc), unlimited: user.role === "admin", trialDocs: cfg.trialDocs,
     trialUsed: trialUsed(db, user.userId, new Date(), pendingWindowMs(cfg.engineTimeoutMs)),
   });
   const t = await getTranslations({ locale, namespace: "app" });

@@ -11,7 +11,7 @@ import { handleExtract, type HandlerDeps } from "@/lib/extract-handler";
 import { startDocument } from "@/lib/documents";
 import type { EngineResult } from "@/lib/engine";
 import { AuthError, type Principal } from "@/lib/auth";
-import { ensureUser, updateUser } from "@/lib/users";
+import { ensureUser } from "@/lib/users";
 import { openRegistriesDb, type RegistriesDb } from "@/lib/registries/db";
 import { refreshSource } from "@/lib/registries/refresh";
 import { SOURCES } from "@/lib/registries/sources";
@@ -298,7 +298,7 @@ describe("handleExtract — pending window follows the engine timeout", () => {
   });
 });
 
-describe("handleExtract — unlimited users (admin / exempted)", () => {
+describe("handleExtract — unlimited users (admin)", () => {
   it("an admin past the cap is served on the server key: no reservation, no remaining, no X-Anthropic-Key", async () => {
     const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
     const { db, deps, calls } = setup({ authMode: "clerk", principal: p, trialDocs: 1 });
@@ -310,15 +310,6 @@ describe("handleExtract — unlimited users (admin / exempted)", () => {
     }
     expect(calls.every((c) => c.overrides.anthropicKey === undefined)).toBe(true);
     expect(db.select().from(documents).all().filter((r) => r.status === 200 && r.mode === "trial")).toHaveLength(3);
-  });
-  it("a plain user flagged trial_unlimited by an admin gets the same treatment", async () => {
-    const p: Principal = { userId: "user_2", apiKeyId: null, via: "session" };
-    const { db, deps } = setup({ authMode: "clerk", principal: p, trialDocs: 0 });
-    ensureUser(db, "user_1", deps.now!());
-    ensureUser(db, "user_2", deps.now!());
-    expect((await handleExtract(request(), deps)).status).toBe(402);
-    updateUser(db, "user_2", { trialUnlimited: true });
-    expect((await handleExtract(request(), deps)).status).toBe(200);
   });
 });
 
