@@ -1,11 +1,16 @@
+import type { AuthMode } from "@/lib/config";
 import { count, desc, eq, max, sql } from "drizzle-orm";
+import { chooseKey, ownKeyInput } from "@/lib/mode";
+import { modeSummary, type ModeSummary } from "@/lib/mode-summary";
 import type { Db } from "@/lib/db";
 import { admitSessionUser, normalizeEmail, type AccountEmail } from "@/lib/invitations";
 import { PAGE_SIZE, clampPage } from "@/lib/paging";
 import { apiKeys, documents, invitations, userSettings, users, type UserRow } from "@/lib/db/schema";
-import { dashboardStats, listDocuments, trialUsed, usageSummary, type DashboardStats, type DocumentMeta, type UsageSummary } from "@/lib/documents";
+import { dashboardStats, ownScope, listDocuments, trialUsed, usageSummary, type DashboardStats, type DocumentMeta, type UsageSummary } from "@/lib/documents";
 
-export type Role = "admin" | "user";
+export type Role = "admin" | "manager" | "user";
+/** Whose Anthropic key a manager's clients run on: the server's, or the manager's own. */
+export type KeyPolicy = "server" | "own";
 
 /** `last_seen_at` is rewritten at most this often — every session request calls ensureUser. */
 const SEEN_REFRESH_MS = 60_000;
@@ -36,7 +41,7 @@ export function ensureUser(db: Db, userId: string, now: Date = new Date()): { us
       return { user: existing, created: false };
     }
     const role: Role = adminCount(t) === 0 ? "admin" : "user";
-    const row: UserRow = { userId, role, trialUnlimited: false, email: null, createdAt: iso, lastSeenAt: iso };
+    const row: UserRow = { userId, role, trialUnlimited: false, keyPolicy: null, email: null, createdAt: iso, lastSeenAt: iso };
     t.insert(users).values(row).run();
     return { user: row, created: true };
   }, { behavior: "immediate" });
@@ -97,14 +102,24 @@ export function deleteUserData(db: Db, userId: string): boolean {
   }, { behavior: "immediate" });
 }
 
-/** Admins and users flagged by an admin run trial-mode requests on the server's own key without a cap. */
-export function isUnlimited(user: Pick<UserRow, "role" | "trialUnlimited"> | undefined): boolean {
-  return Boolean(user && (user.role === "admin" || user.trialUnlimited));
+/** Admins and managers own clients; a plain user never does. */
+export function isOwnerRole(role: string): boolean {
+  return role === "admin" || role === "manager";
 }
 
-export function updateUser(db: Db, userId: string, patch: { role?: Role; trialUnlimited?: boolean }): UserRow | undefined {
-  if (!getUser(db, userId)) return undefined;
-  if (patch.role !== undefined || patch.trialUnlimited !== undefined) db.update(users).set(patch).where(eq(users.userId, userId)).run();
+/**
+ * Sets a user's role (never admin: the admin is the first registered user) and a manager's key
+ * policy. Becoming a manager with no policy yet sets "server"; demotion keeps the policy so a
+ * later promotion restores it.
+ */
+export function updateUser(db: Db, userId: string, patch: { role?: "manager" | "user"; keyPolicy?: KeyPolicy }): UserRow | undefined {
+  const row = getUser(db, userId);
+  if (!row) return undefined;
+  const set: Partial<Pick<UserRow, "role" | "keyPolicy">> = {};
+  if (patch.role !== undefined) set.role = patch.role;
+  if (patch.keyPolicy !== undefined) set.keyPolicy = patch.keyPolicy;
+  else if (patch.role === "manager" && row.keyPolicy === null) set.keyPolicy = "server";
+  if (Object.keys(set).length > 0) db.update(users).set(set).where(eq(users.userId, userId)).run();
   return getUser(db, userId);
 }
 
@@ -112,9 +127,10 @@ export interface AdminUserSummary {
   userId: string;
   email: string | null;
   role: Role;
-  trialUnlimited: boolean;
-  unlimited: boolean;
+  keyPolicy: KeyPolicy | null;
   hasAnthropicKey: boolean;
+  /** Whose key would pay this account's next document, from `chooseKey` (clerk rules, trial cap ignored: `trialUsed` shows the counter). */
+  payer: ModeSummary["kind"];
   createdAt: string;
   lastSeenAt: string;
   docsTotal: number;
@@ -125,15 +141,20 @@ export interface AdminUserSummary {
 }
 
 /** One page of registered users (newest sign-in first) with per-user document counts, plus the total. */
-export function listUsers(db: Db, now: Date, windowMs: number, opts: { limit?: number; offset?: number } = {}): { users: AdminUserSummary[]; total: number } {
+export function listUsers(db: Db, now: Date, windowMs: number, opts: { limit?: number; offset?: number; authMode?: AuthMode } = {}): { users: AdminUserSummary[]; total: number } {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   const offset = Math.max(opts.offset ?? 0, 0);
   const rows = db.select().from(users).orderBy(desc(users.createdAt), desc(users.userId)).limit(limit).offset(offset).all();
   const total = db.select({ n: count() }).from(users).get()?.n ?? 0;
-  return { users: summarize(db, rows, now, windowMs), total };
+  return { users: summarize(db, rows, now, windowMs, opts.authMode), total };
 }
 
-function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number): AdminUserSummary[] {
+function payerOf(u: UserRow, ownerHasKey: boolean, authMode: AuthMode): ModeSummary["kind"] {
+  const choice = chooseKey(ownKeyInput({ authMode, user: u, ownerHasKey, trialUsed: 0, trialDocs: Infinity }));
+  return modeSummary({ choice, trialDocs: 0, trialUsed: 0 }).kind;
+}
+
+function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number, authMode: AuthMode = "clerk"): AdminUserSummary[] {
   const month = now.toISOString().slice(0, 7);
   const monthStart = `${month}-01T00:00:00.000Z`;
   const agg = db.select({
@@ -148,8 +169,8 @@ function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number): AdminU
   return rows.map((u) => {
     const a = byUser.get(u.userId);
     return {
-      userId: u.userId, email: u.email, role: u.role as Role, trialUnlimited: u.trialUnlimited, unlimited: isUnlimited(u),
-      hasAnthropicKey: keys.has(u.userId), createdAt: u.createdAt, lastSeenAt: u.lastSeenAt,
+      userId: u.userId, email: u.email, role: u.role as Role, keyPolicy: u.keyPolicy as KeyPolicy | null,
+      hasAnthropicKey: keys.has(u.userId), payer: payerOf(u, keys.has(u.userId), authMode), createdAt: u.createdAt, lastSeenAt: u.lastSeenAt,
       docsTotal: a?.total ?? 0, docsOk: Number(a?.ok ?? 0), docsThisMonth: Number(a?.month ?? 0),
       trialUsed: trialUsed(db, u.userId, now, windowMs), lastDocumentAt: a?.last ?? null,
     };
@@ -167,18 +188,18 @@ export interface AdminUserDetail extends AdminUserSummary {
 }
 
 /** One user's dashboard as the admin sees it: metadata and counts only, never a stored result. */
-export function userDetail(db: Db, userId: string, now: Date, windowMs: number, opts: { page?: number; pageSize?: number } = {}): AdminUserDetail | undefined {
+export function userDetail(db: Db, userId: string, now: Date, windowMs: number, opts: { page?: number; pageSize?: number; authMode?: AuthMode } = {}): AdminUserDetail | undefined {
   const row = getUser(db, userId);
   if (!row) return undefined;
-  const [summary] = summarize(db, [row], now, windowMs);
+  const [summary] = summarize(db, [row], now, windowMs, opts.authMode);
   const pageSize = opts.pageSize ?? PAGE_SIZE;
-  const stats = dashboardStats(db, userId, now);
+  const stats = dashboardStats(db, ownScope(userId), now);
   const recentPage = clampPage(opts.page ?? 1, stats.total, pageSize);
-  const recent = listDocuments(db, userId, { limit: pageSize, offset: (recentPage - 1) * pageSize });
+  const recent = listDocuments(db, ownScope(userId), { limit: pageSize, offset: (recentPage - 1) * pageSize });
   const settings = db.select({ storeResults: userSettings.storeResults, model: userSettings.model }).from(userSettings).where(eq(userSettings.userId, userId)).get();
   return {
     ...summary,
-    usage: usageSummary(db, userId, windowMs, now),
+    usage: usageSummary(db, ownScope(userId), windowMs, now),
     stats,
     recent: recent.items,
     recentPage,

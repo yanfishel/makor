@@ -58,7 +58,7 @@ its owner's settings through `/api/v1/settings`.
 | `GET` | `/api/v1/documents/:id` | The stored result, decrypted — only if *store results* was on for that request (`404 NOT_STORED` otherwise). |
 | `DELETE` | `/api/v1/documents/:id` | Deletes that stored result → `204`. |
 | `DELETE` | `/api/v1/documents` | Deletes every stored result → `{ "deleted": n }`. |
-| `GET` | `/api/v1/usage` | Mode (`local` / `trial` / `byok`), trial counters (`trial_remaining` is null and `unlimited` true for accounts an admin exempted), documents this month, lifetime total. |
+| `GET` | `/api/v1/usage` | Mode (`local` / `trial` / `byok`), trial counters (`trial_remaining` is null and `unlimited` true when the server's key pays, with no trial cap), documents this month, lifetime total. |
 
 ### Registries search
 
@@ -285,6 +285,7 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 401 | `TOKEN_INVALID` | Unknown, malformed or revoked key. |
 | 401 | `UNAUTHENTICATED` | No credentials (cloud mode). |
 | 402 | `TRIAL_EXHAUSTED` | Free documents used up — add an Anthropic key in settings. |
+| 402 | `ANTHROPIC_KEY_REQUIRED` | A manager whose key policy is their own Anthropic key has none saved — add it in settings. |
 | 403 | `SESSION_REQUIRED` | A session-only route was called with an API key. |
 | 403 | `INVITE_REQUIRED` | A signed-in account with no invitation (cloud sign-up is invite-only). |
 | 404 | `NOT_FOUND` | No such document for this account. |

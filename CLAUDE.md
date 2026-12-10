@@ -187,8 +187,8 @@ public surface; detail in `docs/web-app.md`.
   id) wired by a thin `route.ts`** (`lib/*-handler(s).ts`; `lib/read-deps.ts` builds the deps). Pages are server components
   calling `lib/` directly.
 - `handleExtract` is one chain: principal (`lib/auth.ts` — `Bearer ak_…` first, then the Clerk
-  session, then the implicit `local` user in none mode) → request budget → mode (`lib/mode.ts` — `local` /
-  `byok` / `trial` / exhausted → 402) → upload checks (≤ 30 MB, `image/*` or
+  session, then the implicit `local` user in none mode) → request budget → mode (`lib/mode.ts` — `chooseKey`, the one
+  place that decides who pays: local, the server's key, the owner's, the trial, or a 402) → upload checks (≤ 30 MB, `image/*` or
   `application/pdf`) → row reserved → engine call (`lib/engine.ts`) → `finishDocument`.
   **Every path finishes the row exactly once.** `handleExtractStream` shares those steps and
   keeps draining the engine when the browser leaves, so the row closes with its true status.
@@ -197,7 +197,14 @@ public surface; detail in `docs/web-app.md`.
   `check_registries`, `backend`, `model`, `local_model`) through `/api/v1/settings`, validated
   by the same `settingsPatch`, and may turn `store_results` off, never on. Every `/api/v1`
   handler spends the principal's request budget (`lib/rate-limit.ts`, in memory) after
-  authentication. `requireAdmin` guards `/api/admin/*`.
+  authentication. `requireAdmin` guards `/api/admin/*` (the admin only, never a manager).
+- Roles: `admin` (exactly one, never granted or revoked in the UI), `manager` (a key policy
+  `server` | `own`, set by the admin, kept through a demotion) and `user`. The admin and a
+  server-key manager always pay with the server's key, even with a saved key of their own
+  (`PUT /api/settings/anthropic-key` → `409 KEY_POLICY_SERVER`); a manager on `own` without a
+  key gets `402 ANTHROPIC_KEY_REQUIRED`. `documents.key_source` records who paid, and the trial
+  counts only rows without one or marked `trial`. Own pages and own API keys see only the
+  documents with `client_id IS NULL`.
 - Admins: in none mode the first user registered while no admin exists becomes admin
   (`ensureUser`, one transaction). Clerk mode is invite-only: a first-sight session user is
   admitted only with a verified address holding a pending invitation, or as

@@ -3,14 +3,18 @@ import { encrypt } from "@/lib/crypto";
 import type { EngineModels } from "@/lib/engine";
 import { apiError, json, readJson } from "@/lib/http";
 import { requireSession } from "@/lib/keys-handlers";
-import { apiSettings, clearAnthropicKey, getSettings, isAllowedCloudModel, publicSettings, setAnthropicKey, updateSettings, verifyAnthropicKey } from "@/lib/settings";
+import { getUser } from "@/lib/users";
+import { anthropicKeyEditable, apiSettings, clearAnthropicKey, getSettings, isAllowedCloudModel, publicSettings, setAnthropicKey, updateSettings, verifyAnthropicKey } from "@/lib/settings";
 import { withApiPrincipal, type ReadDeps } from "@/lib/usage-handlers";
 
 export interface SettingsDeps extends ReadDeps { fetchImpl?: typeof fetch }
 const now = (d: ReadDeps) => (d.now ?? (() => new Date()))();
+/** The signed-in account's settings as the settings page shows them, `key_editable` by its role and key policy. */
+const publicFor = (deps: ReadDeps, userId: string, row = getSettings(deps.db, userId)) =>
+  publicSettings(row, deps.config.authMode, anthropicKeyEditable(deps.config.authMode, getUser(deps.db, userId)));
 
 export const handleGetSettings = (request: Request, deps: SettingsDeps) => requireSession(request, deps, (p) =>
-  json(200, publicSettings(getSettings(deps.db, p.userId), deps.config.authMode)));
+  json(200, publicFor(deps, p.userId)));
 
 export type SettingsPatch = Parameters<typeof updateSettings>[2];
 
@@ -50,7 +54,7 @@ export function settingsPatch(body: unknown, authMode: AuthMode): { patch: Setti
 export const handlePutSettings = (request: Request, deps: SettingsDeps) => requireSession(request, deps, async (p) => {
   const parsed = settingsPatch(await readJson(request), deps.config.authMode);
   if (parsed.error) return parsed.error;
-  return json(200, publicSettings(updateSettings(deps.db, p.userId, parsed.patch, now(deps)), deps.config.authMode));
+  return json(200, publicFor(deps, p.userId, updateSettings(deps.db, p.userId, parsed.patch, now(deps))));
 });
 
 /** GET /api/v1/settings — the five user settings and the model choices, for a key or a session. */
@@ -71,6 +75,7 @@ export const handleApiPatchSettings = (request: Request, deps: SettingsDeps) => 
 });
 
 export const handlePutAnthropicKey = (request: Request, deps: SettingsDeps) => requireSession(request, deps, async (p) => {
+  if (!anthropicKeyEditable(deps.config.authMode, getUser(deps.db, p.userId))) return apiError(409, "KEY_POLICY_SERVER", "Your Anthropic key is chosen by the admin");
   const body = await readJson<{ key?: unknown }>(request);
   const key = typeof body?.key === "string" ? body.key.trim() : "";
   if (!key) return apiError(400, "INVALID_BODY", "key required");
@@ -78,12 +83,12 @@ export const handlePutAnthropicKey = (request: Request, deps: SettingsDeps) => r
   if (verdict === "invalid") return apiError(400, "ANTHROPIC_KEY_INVALID", "Anthropic rejected this key");
   if (verdict === "unreachable") return apiError(502, "ANTHROPIC_UNREACHABLE", "Could not reach the Anthropic API to verify the key");
   setAnthropicKey(deps.db, p.userId, encrypt(key, deps.masterKey), key.slice(-4), now(deps));
-  return json(200, publicSettings(getSettings(deps.db, p.userId), deps.config.authMode));
+  return json(200, publicFor(deps, p.userId));
 });
 
 export const handleDeleteAnthropicKey = (request: Request, deps: SettingsDeps) => requireSession(request, deps, (p) => {
   clearAnthropicKey(deps.db, p.userId, now(deps));
-  return json(200, publicSettings(getSettings(deps.db, p.userId), deps.config.authMode));
+  return json(200, publicFor(deps, p.userId));
 });
 
 export const handleVerifyAnthropicKey = (request: Request, deps: SettingsDeps) => requireSession(request, deps, async () => {

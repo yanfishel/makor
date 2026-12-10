@@ -6,7 +6,7 @@ import { ResultView } from "@/components/ResultView";
 import { decrypt, getMasterKey } from "@/lib/crypto";
 import { currentUserId } from "@/lib/current-user";
 import { getDb } from "@/lib/db";
-import { getDocumentResult } from "@/lib/documents";
+import { getDocumentResult, ownScope } from "@/lib/documents";
 import type { ExtractResponse } from "@/lib/result-types";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const t = await getTranslations("document");
   const userId = await currentUserId();
-  const { found, resultEnc } = getDocumentResult(getDb(), userId, id);
+  const { found, resultEnc } = getDocumentResult(getDb(), ownScope(userId), id);
   if (!found) notFound();
   if (!resultEnc) return <p className="text-muted-foreground">{t("notStored")}</p>;
   let result: ExtractResponse;

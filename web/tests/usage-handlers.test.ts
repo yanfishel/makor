@@ -8,7 +8,7 @@ import { documents, userSettings } from "@/lib/db/schema";
 import { encrypt } from "@/lib/crypto";
 import { getConfig } from "@/lib/config";
 import { recordDocument, startDocument } from "@/lib/documents";
-import { ensureUser } from "@/lib/users";
+import { ensureUser, updateUser } from "@/lib/users";
 import { AuthError, type Principal } from "@/lib/auth";
 import { handleDeleteAllResults, handleDeleteDocument, handleGetDocument, handleListDocuments, handleUsage, type ReadDeps } from "@/lib/usage-handlers";
 import { RateLimiter } from "@/lib/rate-limit";
@@ -97,6 +97,38 @@ describe("handleUsage — unlimited users", () => {
     recordDocument(db, { ...base, userId: "user_1", id: "a", status: 200, mode: "trial" });
     recordDocument(db, { ...base, userId: "user_1", id: "b", status: 200, mode: "trial" });
     expect(await (await handleUsage(req("/api/v1/usage"), deps)).json()).toMatchObject({ mode: "trial", trial_used: 2, trial_remaining: null, unlimited: true });
+  });
+});
+
+describe("handleUsage — the key that pays", () => {
+  it("a plain user whose trial is spent still reports trial_remaining 0", async () => {
+    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const { db, deps } = setup("clerk", p, 1);
+    ensureUser(db, "boss", deps.now!());
+    ensureUser(db, "user_1", deps.now!());
+    recordDocument(db, { ...base, userId: "user_1", id: "a", status: 200, mode: "trial" });
+    expect(await (await handleUsage(req("/api/v1/usage"), deps)).json()).toMatchObject({ mode: "trial", trial_used: 1, trial_remaining: 0, unlimited: false, byok: false });
+  });
+  it("none mode with a saved key still reports byok", async () => {
+    const { db, deps } = setup("none");
+    db.insert(userSettings).values({ userId: "local", anthropicKeyEnc: "x", updatedAt: "x" }).run();
+    expect(await (await handleUsage(req("/api/v1/usage"), deps)).json()).toMatchObject({ byok: true });
+  });
+  it("a user's own key reports byok, no unlimited", async () => {
+    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const { db, deps } = setup("clerk", p, 5);
+    ensureUser(db, "boss", deps.now!());
+    ensureUser(db, "user_1", deps.now!());
+    db.insert(userSettings).values({ userId: "user_1", anthropicKeyEnc: "x", updatedAt: "x" }).run();
+    expect(await (await handleUsage(req("/api/v1/usage"), deps)).json()).toMatchObject({ mode: "byok", byok: true, unlimited: false, trial_remaining: null });
+  });
+  it("an own-key manager without a key is reported on trial with nothing paying: no remaining, not unlimited", async () => {
+    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const { db, deps } = setup("clerk", p, 5);
+    ensureUser(db, "boss", deps.now!());
+    ensureUser(db, "user_1", deps.now!());
+    updateUser(db, "user_1", { role: "manager", keyPolicy: "own" });
+    expect(await (await handleUsage(req("/api/v1/usage"), deps)).json()).toMatchObject({ mode: "trial", byok: false, unlimited: false, trial_remaining: null });
   });
 });
 

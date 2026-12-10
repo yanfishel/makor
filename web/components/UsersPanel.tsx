@@ -1,5 +1,5 @@
 "use client";
-import { BarChart3, MoreHorizontal, Shield, ShieldOff, Sparkles, Trash2 } from "lucide-react";
+import { BarChart3, KeyRound, MoreHorizontal, UserCog, UserRound, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -22,9 +22,15 @@ import { docIcon } from "@/lib/doc-icons";
 import { docFamily, familyBarClass } from "@/lib/doc-types";
 import { formatCost, formatDateTime, formatMs } from "@/lib/format";
 import { PAGE_SIZE, pageCount, parsePage } from "@/lib/paging";
-import type { AdminUserDetail, AdminUserSummary } from "@/lib/users";
+import type { AdminUserDetail, AdminUserSummary, KeyPolicy } from "@/lib/users";
 
 const ERROR_KEYS: Record<string, string> = { SELF_DEMOTE: "selfDemote", SELF_DELETE: "selfDelete", USER_DELETE_FAILED: "deleteFailed" };
+
+/** What a user row's menu offers: the opposite role for a non-admin, and a manager's other key policy. */
+export function rowActions(u: Pick<AdminUserSummary, "role" | "keyPolicy">): { role: "manager" | "user" | null; keyPolicies: KeyPolicy[] } {
+  if (u.role === "admin") return { role: null, keyPolicies: [] };
+  return { role: u.role === "manager" ? "user" : "manager", keyPolicies: u.role === "manager" ? ["server", "own"] : [] };
+}
 
 const displayName = (u: { email: string | null; userId: string }) => u.email ?? u.userId;
 
@@ -38,7 +44,7 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
   const [detail, setDetail] = useState<AdminUserDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [roleChange, setRoleChange] = useState<{ u: AdminUserSummary; role: "admin" | "user" } | null>(null);
+  const [roleChange, setRoleChange] = useState<{ u: AdminUserSummary; role: "manager" | "user" } | null>(null);
   const [deleting, setDeleting] = useState<AdminUserSummary | null>(null);
 
   const load = useCallback(async () => {
@@ -60,11 +66,11 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
     finally { setBusy(false); }
   }
 
-  function setRole(u: AdminUserSummary, role: "admin" | "user") {
+  function setRole(u: AdminUserSummary, role: "manager" | "user") {
     void run(async () => { await api(`/api/admin/users/${encodeURIComponent(u.userId)}`, jsonBody("PATCH", { role })); });
   }
-  function setExempt(u: AdminUserSummary, trialUnlimited: boolean) {
-    void run(async () => { await api(`/api/admin/users/${encodeURIComponent(u.userId)}`, jsonBody("PATCH", { trial_unlimited: trialUnlimited })); });
+  function setKeyPolicy(u: AdminUserSummary, keyPolicy: KeyPolicy) {
+    void run(async () => { await api(`/api/admin/users/${encodeURIComponent(u.userId)}`, jsonBody("PATCH", { key_policy: keyPolicy })); });
   }
   function removeUser(u: AdminUserSummary) {
     void run(async () => {
@@ -81,9 +87,9 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
     void run(async () => { setDetail(await fetchDetail(userId, docsPage)); });
   }
 
-  const trialCell = (u: AdminUserSummary) => u.hasAnthropicKey ? t("byok")
-    : u.role === "admin" ? t("unlimited")
-    : u.trialUnlimited ? t("exempt")
+  const trialCell = (u: AdminUserSummary) => u.payer === "byok" ? t("byok")
+    : u.payer === "unlimited" ? t("unlimited")
+    : u.payer === "keyRequired" ? t("keyRequired")
     : t("ofN", { used: u.trialUsed, n: trialDocs });
 
   if (!users) return <p className="text-sm text-muted-foreground">{error ? t(error) : t("loading")}</p>;
@@ -94,15 +100,20 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
         <Table>
           <TableHeader><TableRow>{[t("colUser"), t("colRole"), t("colTrial"), t("colDocs"), t("colMonth"), t("colLastSeen")].map((h) => <TableHead key={h}>{h}</TableHead>)}<TableHead className="text-end">{t("actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
-            {users.map((u) => (
+            {users.map((u) => {
+              const actions = rowActions(u);
+              return (
               <TableRow key={u.userId}>
                 <TableCell>
                   <span dir="ltr">{displayName(u)}</span>
                   {u.userId === selfId && <Badge variant="secondary" className="ms-2">{t("you")}</Badge>}
                   {u.email && <div className="font-mono text-xs text-muted-foreground"><bdi>{u.userId}</bdi></div>}
                 </TableCell>
-                <TableCell>{u.role === "admin" ? <Badge variant="outline" className="rounded-sm">{t("roleAdmin")}</Badge> : <span className="text-muted-foreground">{t("roleUser")}</span>}</TableCell>
-                <TableCell>{u.hasAnthropicKey || u.role === "admin" || u.trialUnlimited ? <Badge variant="outline">{trialCell(u)}</Badge> : trialCell(u)}</TableCell>
+                <TableCell>
+                  {u.role === "user" ? <span className="text-muted-foreground">{t("role.user")}</span> : <Badge variant="outline" className="rounded-sm">{t(`role.${u.role}`)}</Badge>}
+                  {u.role === "manager" && u.keyPolicy && <div className="text-xs text-muted-foreground">{t(`keyPolicy.${u.keyPolicy}`)}</div>}
+                </TableCell>
+                <TableCell>{u.hasAnthropicKey || u.role === "admin" ? <Badge variant="outline">{trialCell(u)}</Badge> : trialCell(u)}</TableCell>
                 <TableCell className="tabular-nums">{u.docsTotal}</TableCell>
                 <TableCell className="tabular-nums">{u.docsThisMonth}</TableCell>
                 <TableCell className="whitespace-nowrap">{formatDateTime(u.lastSeenAt, locale)}</TableCell>
@@ -111,12 +122,8 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
                     <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" disabled={busy} aria-label={t("actions")}><MoreHorizontal /></Button></DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
                       <DropdownMenuItem onClick={() => openStats(u)}><BarChart3 />{t("stats")}</DropdownMenuItem>
-                      {u.role === "admin"
-                        ? u.userId !== selfId && <DropdownMenuItem variant="destructive" onClick={() => setRoleChange({ u, role: "user" })}><ShieldOff />{t("revokeAdmin")}</DropdownMenuItem>
-                        : <>
-                          <DropdownMenuItem onClick={() => setRoleChange({ u, role: "admin" })}><Shield />{t("makeAdmin")}</DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => setExempt(u, !u.trialUnlimited)}><Sparkles />{t(u.trialUnlimited ? "restoreLimit" : "liftLimit")}</DropdownMenuItem>
-                        </>}
+                      {actions.role && <DropdownMenuItem onClick={() => setRoleChange({ u, role: actions.role! })}>{actions.role === "manager" ? <UserCog /> : <UserRound />}{t(actions.role === "manager" ? "makeManager" : "makeUser")}</DropdownMenuItem>}
+                      {actions.keyPolicies.map((k) => <DropdownMenuItem key={k} disabled={u.keyPolicy === k} onClick={() => setKeyPolicy(u, k)}><KeyRound />{t(`keyPolicy.${k}`)}</DropdownMenuItem>)}
                       {authMode === "clerk" && u.userId !== selfId && (
                         <DropdownMenuItem variant="destructive" onClick={() => setDeleting(u)}><Trash2 />{t("deleteUser")}</DropdownMenuItem>
                       )}
@@ -124,7 +131,8 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
                   </DropdownMenu>
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </Table>
       </div>
@@ -133,12 +141,12 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
       <AlertDialog open={roleChange !== null} onOpenChange={(o) => { if (!o) setRoleChange(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{roleChange?.role === "admin" ? t("makeAdmin") : t("revokeAdmin")}</AlertDialogTitle>
-            <AlertDialogDescription>{roleChange && t(roleChange.role === "admin" ? "confirmMakeAdmin" : "confirmRevokeAdmin", { user: displayName(roleChange.u) })}</AlertDialogDescription>
+            <AlertDialogTitle>{roleChange?.role === "manager" ? t("makeManager") : t("makeUser")}</AlertDialogTitle>
+            <AlertDialogDescription>{roleChange && t(roleChange.role === "manager" ? "confirmMakeManager" : "confirmMakeUser", { user: displayName(roleChange.u) })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{ta("cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (roleChange) setRole(roleChange.u, roleChange.role); setRoleChange(null); }}>{roleChange?.role === "admin" ? t("makeAdmin") : t("revokeAdmin")}</AlertDialogAction>
+            <AlertDialogAction onClick={() => { if (roleChange) setRole(roleChange.u, roleChange.role); setRoleChange(null); }}>{roleChange?.role === "manager" ? t("makeManager") : t("makeUser")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

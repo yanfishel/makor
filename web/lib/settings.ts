@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { userSettings, type UserSettingsRow } from "@/lib/db/schema";
+import { userSettings, type UserRow, type UserSettingsRow } from "@/lib/db/schema";
 import type { AuthMode } from "@/lib/config";
 
 const DEFAULTS: Omit<UserSettingsRow, "userId"> = { storeResults: false, anthropicKeyEnc: null, anthropicKeyLast4: null, model: null, backend: null, localModel: null, checkRegistries: false, updatedAt: "" };
@@ -52,9 +52,19 @@ export async function verifyAnthropicKey(key: string, fetchImpl: typeof fetch = 
   }
 }
 
-export interface PublicSettings { store_results: boolean; check_registries: boolean; model: string | null; local_model: string | null; backend: string | null; anthropic_key_last4: string | null; has_anthropic_key: boolean; model_choices: typeof MODEL_CHOICES; default_model: string }
+export interface PublicSettings { store_results: boolean; check_registries: boolean; model: string | null; local_model: string | null; backend: string | null; anthropic_key_last4: string | null; has_anthropic_key: boolean; key_editable: boolean; model_choices: typeof MODEL_CHOICES; default_model: string }
+/**
+ * Whether the account may set its own Anthropic key. In clerk mode the admin and a server-key
+ * manager are paid by the server's key (lib/mode.ts), so a key of theirs would never be used and
+ * the admin chose the policy; removing a stored one stays possible. None mode always may.
+ */
+export function anthropicKeyEditable(authMode: AuthMode, user: Pick<UserRow, "role" | "keyPolicy"> | undefined): boolean {
+  if (authMode === "none" || !user) return true;
+  return !(user.role === "admin" || (user.role === "manager" && user.keyPolicy === "server"));
+}
+
 /** Never includes the encrypted key. In clerk mode the backend selector and the local model are not applicable — always null. */
-export function publicSettings(row: UserSettingsRow, authMode: AuthMode): PublicSettings {
+export function publicSettings(row: UserSettingsRow, authMode: AuthMode, keyEditable: boolean): PublicSettings {
   return {
     store_results: row.storeResults,
     check_registries: row.checkRegistries,
@@ -63,14 +73,15 @@ export function publicSettings(row: UserSettingsRow, authMode: AuthMode): Public
     backend: authMode === "clerk" ? null : row.backend,
     anthropic_key_last4: row.anthropicKeyLast4,
     has_anthropic_key: Boolean(row.anthropicKeyEnc),
+    key_editable: keyEditable,
     model_choices: MODEL_CHOICES,
     default_model: DEFAULT_CLOUD_MODEL,
   };
 }
 
 /** What /api/v1/settings shows a key: the public settings without the Anthropic key's traces — that key is managed from the signed-in UI only. */
-export type ApiSettings = Omit<PublicSettings, "anthropic_key_last4" | "has_anthropic_key">;
+export type ApiSettings = Omit<PublicSettings, "anthropic_key_last4" | "has_anthropic_key" | "key_editable">;
 export function apiSettings(row: UserSettingsRow, authMode: AuthMode): ApiSettings {
-  const s = publicSettings(row, authMode);
+  const s = publicSettings(row, authMode, true);
   return { store_results: s.store_results, check_registries: s.check_registries, backend: s.backend, model: s.model, local_model: s.local_model, model_choices: s.model_choices, default_model: s.default_model };
 }

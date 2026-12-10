@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveUsersTabs } from "@/components/AdminUsers";
 import { inviteErrorKey } from "@/components/InvitationsPanel";
+import { rowActions } from "@/components/UsersPanel";
 import en from "@/messages/en.json";
 
 describe("users page tabs", () => {
@@ -17,5 +18,12 @@ describe("users page tabs", () => {
     }
     expect(inviteErrorKey("NOPE")).toBe("inviteErrors.generic");
     expect(inviteErrorKey(undefined)).toBe("inviteErrors.generic");
+  });
+  it("a manager row shows its role and offers both key policies; no unlimited toggle remains", () => {
+    expect(en.users.role.manager).toBe("Manager");
+    expect(rowActions({ role: "manager", keyPolicy: "server" })).toEqual({ role: "user", keyPolicies: ["server", "own"] });
+    expect(rowActions({ role: "user", keyPolicy: null })).toEqual({ role: "manager", keyPolicies: [] });
+    expect(rowActions({ role: "admin", keyPolicy: null })).toEqual({ role: null, keyPolicies: [] });
+    expect(Object.keys(en.users)).not.toContain("liftLimit");
   });
 });

@@ -5,7 +5,7 @@
     "copy": "Copy", "copied": "Copied", "cancel": "Cancel", "openApp": "Open app", "menu": "Menu", "language": "Language",
     "theme": { "toggle": "Theme", "light": "Light", "dark": "Dark", "system": "System" },
     "localUser": "Local user",
-    "mode": { "local": "Local mode", "localHint": "no account, no limits", "byok": "Your Anthropic key", "byokHint": "billed by Anthropic", "unlimited": "Unlimited", "unlimitedHint": "on the server's key", "trial": "Free trial", "trialLeft": "{left} of {total} documents left" },
+    "mode": { "local": "Local mode", "localHint": "no account, no limits", "byok": "Your Anthropic key", "byokHint": "billed by Anthropic", "unlimited": "Unlimited", "unlimitedHint": "on the server's key", "keyRequired": "Key required", "keyRequiredHint": "add your Anthropic key in settings", "trial": "Free trial", "trialLeft": "{left} of {total} documents left" },
     "user": { "admin": "Admin", "menu": "Account menu", "manageAccount": "Manage account", "signOut": "Sign out" }
   },
   "dashboard": {
@@ -14,6 +14,7 @@
     "byType": "By document type", "byVerdict": "By validation verdict", "recent": "Recent documents", "empty": "No documents yet.",
     "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colRegistries": "Registries", "colStatus": "Status", "colBackend": "Engine", "colSource": "Source", "colLatency": "Latency", "colTokens": "Tokens in / out", "colCost": "Cost",
     "unlimited": "Unlimited", "unlimitedHint": "on the server's Anthropic key",
+    "keyRequired": "Key required", "keyRequiredHint": "add your Anthropic key in settings",
     "prev": "Previous", "next": "Next", "pageOf": "page {page} of {pages}", "allDocuments": "All documents"
   },
   "extract": {
@@ -38,6 +39,7 @@
     "goToSettings": "Open settings",
     "errors": {
       "TRIAL_EXHAUSTED": "Your free documents are used up. Add your own Anthropic API key in settings to continue.",
+      "ANTHROPIC_KEY_REQUIRED": "Your key policy is your own Anthropic key. Add it in settings to continue.",
       "ANTHROPIC_KEY_INVALID": "Anthropic rejected the API key saved in settings.",
       "ANTHROPIC_UNREACHABLE": "Could not reach Anthropic to check the key.",
       "KEY_DECRYPT_FAILED": "The saved key cannot be decrypted — remove and re-enter it in settings.",
@@ -161,6 +163,8 @@
     "saved": "Saved",
     "tabs": { "key": "Anthropic key", "engine": "Engine", "storage": "Storage", "registries": "Registries" },
     "keySection": "Anthropic API key",
+    "keyServerNote": "Your Anthropic key is chosen by the admin.",
+    "keyServerNoteSaved": "Your Anthropic key is chosen by the admin; the saved key is not used.",
     "keyIntro": "Bring your own key: extraction then runs on your Anthropic account instead of the free trial.",
     "keyPlaceholder": "sk-ant-…",
     "keySaved": "Saved key ending in {last4}",
@@ -200,6 +204,7 @@
       "UNAUTHENTICATED": "Your session has expired, sign in again.",
       "ANTHROPIC_KEY_INVALID": "Anthropic rejected this key.",
       "ANTHROPIC_UNREACHABLE": "Could not reach Anthropic to check the key.",
+      "KEY_POLICY_SERVER": "Your Anthropic key is chosen by the admin.",
       "generic": "Something went wrong, try again."
     },
     "registries": {
@@ -221,13 +226,14 @@
   },
   "users": {
     "title": "Users", "loading": "Loading users…", "loadFailed": "Could not load users.",
-    "intro": "Everyone who has signed in. The trial cap is {n} documents; admins and exempted users run on the server's Anthropic key without a cap.",
+    "intro": "Everyone who has signed in. The trial cap is {n} documents; the admin runs on the server's Anthropic key without a cap.",
     "colUser": "User", "colRole": "Role", "colTrial": "Trial", "colDocs": "Documents", "colMonth": "This month", "colLastSeen": "Last seen",
-    "roleAdmin": "admin", "roleUser": "user", "you": "you", "unlimited": "unlimited", "exempt": "exempt", "ofN": "{used} of {n}", "byok": "own key",
-    "stats": "Stats", "makeAdmin": "Make admin", "revokeAdmin": "Revoke admin", "liftLimit": "Lift trial limit", "restoreLimit": "Restore trial limit",
-    "confirmMakeAdmin": "Give {user} the admin role? Admins see every user and run without a trial cap.",
-    "confirmRevokeAdmin": "Remove the admin role from {user}?",
-    "updateFailed": "Update failed.", "selfDemote": "You cannot remove your own admin role.",
+    "role": { "admin": "Admin", "manager": "Manager", "user": "User" }, "keyPolicy": { "server": "Server key", "own": "Own key" },
+    "you": "you", "unlimited": "unlimited", "keyRequired": "key required", "ofN": "{used} of {n}", "byok": "own key",
+    "stats": "Stats", "makeManager": "Make manager", "makeUser": "Make user",
+    "confirmMakeManager": "Make {user} a manager? A manager can add clients and run their documents.",
+    "confirmMakeUser": "Make {user} a plain user? The manager's key policy is kept for a later promotion.",
+    "updateFailed": "Update failed.", "selfDemote": "You cannot change your own role.",
     "modalTitle": "User statistics", "signedUp": "Signed up", "lastDocument": "Last document", "never": "never",
     "total": "Documents", "last30": "Last 30 days", "okThisMonth": "OK this month", "failedThisMonth": "Failed this month", "medianLatency": "Median latency", "cost": "Cost, 30 days / total",
     "byType": "By document type", "byVerdict": "By validation verdict", "recent": "Recent documents", "empty": "No documents yet.",
@@ -344,7 +350,7 @@
     "endpointsTitle": "Endpoints", "colMethod": "Method", "colPath": "Path", "colDescription": "Description",
     "endpoints": {
       "extract": "Multipart field `file` (image or PDF, ≤ 30 MB; a PDF's first page is read, further pages are reported in `warnings`; pages are downscaled to an A4-at-300-dpi long edge on ingest) → fields with per-field confidence, validation report, warnings, detected regions, plus `meta` (`document_id`, `mode`, `trial_remaining`, `backend`, `model`). Wait up to ENGINE_TIMEOUT_MS (10 min by default) — requests queue behind each other. Scan at 150 dpi or more (see *Image requirements*). Optional multipart field `check_registries` — lower-case `true` / `false` only (a Python `True` is not lower-case and gets `400 INVALID_BODY`) — runs or skips the registries check for this request, whatever the settings say.",
-      "usage": "Mode (`local` / `trial` / `byok`), trial counters (`trial_remaining` is null and `unlimited` true for accounts exempted by an admin), documents this month, lifetime total.",
+      "usage": "Mode (`local` / `trial` / `byok`), trial counters (`trial_remaining` is null and `unlimited` true when the server's key pays, with no trial cap), documents this month, lifetime total.",
       "settingsGet": "The key owner's settings: `store_results`, `check_registries`, `backend`, `model`, `local_model`, plus `model_choices` and `default_model`. The Anthropic key is never shown.",
       "settingsPatch": "JSON with any of `store_results`, `check_registries` (booleans), `model`, `backend`, `local_model` → the same body as GET. The settings page's rules apply: in the cloud `model` must be one of `model_choices`; `backend` and `local_model` apply to a self-hosted instance only. A key may turn `store_results` off but not on (`403 SESSION_REQUIRED`, nothing applied; sending `true` while it is already on is fine): storing results is switched on in the signed-in UI only, so a leaked key cannot start keeping documents; the Anthropic key and API keys stay session-only too.",
       "registriesSearch": "Searches the downloaded registries like the Registries page: filled fields combine (AND), name words match as prefixes, up to 50 rows per source with the true `total`. → `groups[]` (sources with results first: `source`, `loaded`, `data_date`, `fetched_at`, `total`, `name_only`, `rows`) — `name_only` marks a row of a designation list (NBCTF or WMD) matched by name alone, with no ID, so verify it — and `skipped[]` (`source`, `missing`: the filled fields that source does not carry). Not counted as usage.",
@@ -362,6 +368,7 @@
       "TOKEN_INVALID": "Unknown, malformed or revoked key.",
       "UNAUTHENTICATED": "No credentials (cloud mode).",
       "TRIAL_EXHAUSTED": "Free documents used up — add an Anthropic key in settings.",
+      "ANTHROPIC_KEY_REQUIRED": "A manager whose key policy is their own Anthropic key has none saved — add it in settings.",
       "NO_FILE": "No `file` part in the request.",
       "NOT_IMAGE": "The file is not an image or a PDF.",
       "INVALID_BODY": "A field has the wrong type or value (e.g. `check_registries` is not true/false).",

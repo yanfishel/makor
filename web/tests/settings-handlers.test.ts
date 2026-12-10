@@ -8,6 +8,7 @@ import { getConfig } from "@/lib/config";
 import { decrypt } from "@/lib/crypto";
 import { getSettings, updateSettings } from "@/lib/settings";
 import type { Principal } from "@/lib/auth";
+import { ensureUser, updateUser } from "@/lib/users";
 import { RateLimiter } from "@/lib/rate-limit";
 import { handleApiGetSettings, handleApiPatchSettings, handleDeleteAnthropicKey, handleEngineHealth, handleEngineModels, handleGetSettings, handlePutAnthropicKey, handlePutSettings, type SettingsDeps } from "@/lib/settings-handlers";
 
@@ -167,5 +168,54 @@ describe("/api/v1/settings", () => {
     const { deps } = keyed("clerk");
     expect((await (await handleGetSettings(new Request("http://x/api/settings"), deps)).json()).error).toBe("SESSION_REQUIRED");
     expect((await (await handlePutSettings(put("/api/settings", { store_results: true }), deps)).json()).error).toBe("SESSION_REQUIRED");
+  });
+});
+
+describe("the Anthropic key by key policy", () => {
+  const putKey = (deps: SettingsDeps) => handlePutAnthropicKey(put("/api/settings/anthropic-key", { key: "sk-ant-api03-abcdef" }), deps);
+  const now = new Date("2026-09-06T12:00:00Z");
+
+  it("clerk: the admin's key is the server's, so PUT is refused 409 KEY_POLICY_SERVER and nothing is stored", async () => {
+    const { db, deps } = setup("clerk");
+    ensureUser(db, "u1", now);   // first user: admin
+    const res = await putKey(deps);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "KEY_POLICY_SERVER", detail: "Your Anthropic key is chosen by the admin" });
+    expect(getSettings(db, "u1").anthropicKeyEnc).toBeNull();
+    expect(await (await handleGetSettings(new Request("http://x"), deps)).json()).toMatchObject({ key_editable: false });
+  });
+  it("clerk: a server-key manager is refused, an own-key manager and a plain user may save", async () => {
+    const { db, deps } = setup("clerk");
+    ensureUser(db, "boss", now);
+    ensureUser(db, "u1", now);
+    updateUser(db, "u1", { role: "manager", keyPolicy: "server" });
+    expect((await putKey(deps)).status).toBe(409);
+    updateUser(db, "u1", { keyPolicy: "own" });
+    expect(await (await handleGetSettings(new Request("http://x"), deps)).json()).toMatchObject({ key_editable: true });
+    expect((await putKey(deps)).status).toBe(200);
+    updateUser(db, "u1", { role: "user" });
+    expect((await putKey(deps)).status).toBe(200);
+  });
+  it("clerk: a plain user saves; the key stays removable by someone who can no longer edit it", async () => {
+    const { db, deps } = setup("clerk");
+    ensureUser(db, "boss", now);
+    ensureUser(db, "u1", now);
+    const res = await putKey(deps);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ has_anthropic_key: true, key_editable: true });
+    updateUser(db, "u1", { role: "manager", keyPolicy: "server" });
+    const del = await handleDeleteAnthropicKey(new Request("http://x", { method: "DELETE" }), deps);
+    expect(del.status).toBe(200);
+    expect(await del.json()).toMatchObject({ has_anthropic_key: false, key_editable: false });
+  });
+  it("none mode: the local admin may save", async () => {
+    const { db, deps } = setup("none");
+    ensureUser(db, "u1", now);
+    expect((await putKey(deps)).status).toBe(200);
+    expect(await (await handleGetSettings(new Request("http://x"), deps)).json()).toMatchObject({ key_editable: true });
+  });
+  it("/api/v1/settings does not show key_editable", async () => {
+    const { deps } = setup("clerk");
+    expect(await (await handleApiGetSettings(new Request("http://x"), deps)).json()).not.toHaveProperty("key_editable");
   });
 });

@@ -293,8 +293,8 @@ becomes `REGISTRIES_UNAVAILABLE` and one log line naming the document id; it nev
 extraction itself.
 
 `handleExtract`: principal (`lib/auth.ts`: `Bearer ak_…` first in every mode, then the Clerk
-session or the implicit `local` user) → mode (`lib/mode.ts`: `local` / `byok` / `trial` /
-exhausted → 402) → upload checks (≤ 30 MB, `image/*` or `application/pdf`: `ACCEPTED_TYPES`)
+session or the implicit `local` user) → mode (`lib/mode.ts`: `chooseKey` decides who pays — `local` / `server` /
+`owner` / `client` / `trial`, or a refusal: trial exhausted or a manager's missing key → 402) → upload checks (≤ 30 MB, `image/*` or `application/pdf`: `ACCEPTED_TYPES`)
 → in trial mode `reserveTrial` (count + insert of a status-102 row in one `BEGIN IMMEDIATE`
 transaction, `lib/documents.ts`) else `startDocument` → engine call (`lib/engine.ts`,
 `X-Engine-Secret` + `X-Backend` / `X-Model` / `X-Anthropic-Key`; the key travels only when
@@ -390,13 +390,19 @@ including after the admin account was itself deleted. No admin and no `MAKOR_ADM
 one line and the app still starts; a Clerk failure is logged too. Neither function ever
 throws.
 
-Admins and users with `trial_unlimited` are "unlimited": `decideMode` keeps them on `trial`
-(the engine's own Anthropic key, `mode: "trial"` rows for accounting) with no reservation
-and `trial_remaining: null`; a BYOK key still wins.
+Which key pays is `chooseKey` (`lib/mode.ts`), the one place that decides, and the choice is
+stored on the row as `key_source`. The admin and a server-key manager run on the engine's own
+Anthropic key (`mode: "trial"` rows for accounting, `key_source: "server"`) with no reservation
+and `trial_remaining: null`, even with a key of their own saved; a manager on their own key with
+none saved is refused `402 ANTHROPIC_KEY_REQUIRED` (refusal rows carry no key source); a plain user
+has their own key, else the trial. In none mode the owner's saved key is still forwarded
+(`key_source: "local"`). `PUT /api/settings/anthropic-key` answers `409 KEY_POLICY_SERVER` to the
+admin and a server-key manager (`key_editable: false` in the settings); removing a stored key
+stays allowed.
 
 `requireAdmin` (session + admin row, else `403 ADMIN_REQUIRED`) serves `/api/admin/users` and
 `/api/admin/users/:id` (GET stats + recent metadata, never a stored result; PATCH `role` /
-`trial_unlimited`, `409 SELF_DEMOTE` for one's own role; DELETE, clerk mode only: `409
+`key_policy`, `409 SELF_DEMOTE` for one's own role; DELETE, clerk mode only: `409
 SELF_DELETE` is checked before any Clerk call, then the Clerk account — `502
 USER_DELETE_FAILED` deletes nothing — then the user's documents with their stored results,
 API keys, settings and row in one transaction), and, in clerk mode only (`404` in none mode),

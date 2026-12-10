@@ -20,7 +20,7 @@ describe("settings", () => {
   it("publicSettings never exposes the key", () => {
     const d = db();
     setAnthropicKey(d, "u1", "enc", "nt-x");
-    const p = publicSettings(getSettings(d, "u1"), "clerk");
+    const p = publicSettings(getSettings(d, "u1"), "clerk", true);
     expect(p).toMatchObject({ has_anthropic_key: true, anthropic_key_last4: "nt-x", default_model: "claude-opus-5" });
     expect(JSON.stringify(p)).not.toContain("enc");
     expect(p.model_choices.find((m) => m.recommended)?.id).toBe("claude-opus-5");
@@ -29,7 +29,7 @@ describe("settings", () => {
     const d = db();
     expect(updateSettings(d, "u1", { localModel: "qwen3-vl:30b-a3b-instruct" })).toMatchObject({ localModel: "qwen3-vl:30b-a3b-instruct", model: null });
     expect(updateSettings(d, "u1", { model: "claude-sonnet-5" })).toMatchObject({ localModel: "qwen3-vl:30b-a3b-instruct", model: "claude-sonnet-5" });
-    expect(publicSettings(getSettings(d, "u1"), "none")).toMatchObject({ local_model: "qwen3-vl:30b-a3b-instruct", model: "claude-sonnet-5" });
+    expect(publicSettings(getSettings(d, "u1"), "none", true)).toMatchObject({ local_model: "qwen3-vl:30b-a3b-instruct", model: "claude-sonnet-5" });
     expect(updateSettings(d, "u1", { localModel: null }).localModel).toBeNull();
   });
   it("model allow-list", () => {
@@ -59,6 +59,6 @@ describe("checkRegistries", () => {
     updateSettings(d, "u", { storeResults: true });
     const row = getSettings(d, "u");
     expect(row.checkRegistries).toBe(true);
-    expect(publicSettings(row, "none").check_registries).toBe(true);
+    expect(publicSettings(row, "none", true).check_registries).toBe(true);
   });
 });

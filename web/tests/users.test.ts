@@ -6,7 +6,7 @@ import { openDb } from "@/lib/db";
 import { apiKeys, documents, invitations, userSettings } from "@/lib/db/schema";
 import { recordDocument } from "@/lib/documents";
 import { getInvitation, recordInvitation } from "@/lib/invitations";
-import { adminCount, deleteUserData, ensureUser, getUser, isUnlimited, listUsers, registerSessionUser, setUserEmail, updateUser, userByEmail, userDetail } from "@/lib/users";
+import { adminCount, isOwnerRole, deleteUserData, ensureUser, getUser, listUsers, registerSessionUser, setUserEmail, updateUser, userByEmail, userDetail } from "@/lib/users";
 
 const fresh = () => openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-users-")), "t.sqlite3"));
 const T0 = new Date("2026-09-06T12:00:00Z");
@@ -14,7 +14,7 @@ const T0 = new Date("2026-09-06T12:00:00Z");
 describe("ensureUser", () => {
   it("the first user becomes admin, the second a plain user", () => {
     const db = fresh();
-    expect(ensureUser(db, "user_a", T0)).toMatchObject({ created: true, user: { userId: "user_a", role: "admin", trialUnlimited: false } });
+    expect(ensureUser(db, "user_a", T0)).toMatchObject({ created: true, user: { userId: "user_a", role: "admin", keyPolicy: null } });
     expect(ensureUser(db, "user_b", T0)).toMatchObject({ created: true, user: { role: "user" } });
     expect(adminCount(db)).toBe(1);
   });
@@ -35,18 +35,18 @@ describe("ensureUser", () => {
   });
 });
 
-describe("updateUser / isUnlimited", () => {
-  it("toggles role and the trial exemption; unknown ids return undefined", () => {
+describe("updateUser", () => {
+  it("sets role and key policy; unknown ids return undefined", () => {
     const db = fresh();
     ensureUser(db, "user_a", T0);
     ensureUser(db, "user_b", T0);
-    expect(isUnlimited(getUser(db, "user_a"))).toBe(true);
-    expect(isUnlimited(getUser(db, "user_b"))).toBe(false);
-    expect(updateUser(db, "user_b", { trialUnlimited: true })).toMatchObject({ trialUnlimited: true, role: "user" });
-    expect(isUnlimited(getUser(db, "user_b"))).toBe(true);
-    expect(updateUser(db, "user_b", { role: "admin", trialUnlimited: false })).toMatchObject({ role: "admin", trialUnlimited: false });
-    expect(updateUser(db, "ghost", { role: "admin" })).toBeUndefined();
-    expect(isUnlimited(undefined)).toBe(false);
+    expect(getUser(db, "user_a")?.role).toBe("admin");
+    expect(updateUser(db, "user_b", { role: "manager" })).toMatchObject({ role: "manager", keyPolicy: "server" });
+    expect(updateUser(db, "user_b", { keyPolicy: "own" })).toMatchObject({ role: "manager", keyPolicy: "own" });
+    expect(updateUser(db, "user_b", { role: "user" })).toMatchObject({ role: "user", keyPolicy: "own" });
+    expect(updateUser(db, "user_b", { role: "manager" })).toMatchObject({ role: "manager", keyPolicy: "own" });
+    expect(isOwnerRole("manager") && isOwnerRole("admin") && !isOwnerRole("user")).toBe(true);
+    expect(updateUser(db, "ghost", { role: "manager" })).toBeUndefined();
   });
 });
 
@@ -63,8 +63,8 @@ describe("listUsers / userDetail", () => {
     const { users: list, total } = listUsers(db, T0, 60_000);
     expect(total).toBe(2);
     expect(list.map((u) => u.userId)).toEqual(["user_b", "user_a"]);
-    expect(list[0]).toMatchObject({ email: "b@example.com", role: "user", unlimited: false, hasAnthropicKey: true, docsTotal: 3, docsOk: 2, docsThisMonth: 2, trialUsed: 2, lastDocumentAt: "2026-09-05T00:00:00Z" });
-    expect(list[1]).toMatchObject({ role: "admin", unlimited: true, hasAnthropicKey: false, docsTotal: 0, trialUsed: 0, lastDocumentAt: null });
+    expect(list[0]).toMatchObject({ email: "b@example.com", role: "user", hasAnthropicKey: true, docsTotal: 3, docsOk: 2, docsThisMonth: 2, trialUsed: 2, lastDocumentAt: "2026-09-05T00:00:00Z" });
+    expect(list[1]).toMatchObject({ role: "admin", hasAnthropicKey: false, docsTotal: 0, trialUsed: 0, lastDocumentAt: null });
     const detail = userDetail(db, "user_b", T0, 60_000)!;
     expect(detail.usage).toMatchObject({ month: "2026-09", docsThisMonth: 2, okThisMonth: 2, total: 3 });
     expect(detail.stats.total).toBe(3);
@@ -120,5 +120,24 @@ describe("listUsers paging", () => {
     expect([p1, p2, p3].map((p) => p.users.map((u) => u.userId))).toEqual([["user_4", "user_3"], ["user_2", "user_1"], ["user_0"]]);
     expect(p1.total).toBe(5);
     expect(listUsers(db, T0, 60_000, { limit: 0, offset: -5 }).users).toHaveLength(1);
+  });
+});
+
+describe("listUsers — payer", () => {
+  it("in none mode the payer is local, not the server (unlimited)", () => {
+    const db = fresh();
+    ensureUser(db, "adm", T0);
+    db.insert(userSettings).values({ userId: "adm", anthropicKeyEnc: "x", updatedAt: "x" }).run();
+    expect(listUsers(db, T0, 60_000, { authMode: "none" }).users[0].payer).toBe("local");
+  });
+  it("follows chooseKey: the server pays an admin and a server manager even with a key, an own-key manager without one needs a key", () => {
+    const db = fresh();
+    ensureUser(db, "adm", T0);
+    for (const id of ["srv", "own", "usr", "ukey"]) ensureUser(db, id, T0);
+    updateUser(db, "srv", { role: "manager", keyPolicy: "server" });
+    updateUser(db, "own", { role: "manager", keyPolicy: "own" });
+    for (const id of ["adm", "srv", "ukey"]) db.insert(userSettings).values({ userId: id, anthropicKeyEnc: "x", updatedAt: "x" }).run();
+    const payer = Object.fromEntries(listUsers(db, T0, 60_000).users.map((u) => [u.userId, u.payer]));
+    expect(payer).toEqual({ adm: "unlimited", srv: "unlimited", own: "keyRequired", usr: "trial", ukey: "byok" });
   });
 });
