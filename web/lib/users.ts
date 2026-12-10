@@ -1,4 +1,6 @@
 import { count, desc, eq, max, sql } from "drizzle-orm";
+import { chooseKey, ownKeyInput } from "@/lib/mode";
+import { modeSummary, type ModeSummary } from "@/lib/mode-summary";
 import type { Db } from "@/lib/db";
 import { admitSessionUser, normalizeEmail, type AccountEmail } from "@/lib/invitations";
 import { PAGE_SIZE, clampPage } from "@/lib/paging";
@@ -126,6 +128,8 @@ export interface AdminUserSummary {
   role: Role;
   keyPolicy: KeyPolicy | null;
   hasAnthropicKey: boolean;
+  /** Whose key would pay this account's next document, from `chooseKey` (clerk rules, trial cap ignored: `trialUsed` shows the counter). */
+  payer: ModeSummary["kind"];
   createdAt: string;
   lastSeenAt: string;
   docsTotal: number;
@@ -144,6 +148,11 @@ export function listUsers(db: Db, now: Date, windowMs: number, opts: { limit?: n
   return { users: summarize(db, rows, now, windowMs), total };
 }
 
+function payerOf(u: UserRow, ownerHasKey: boolean): ModeSummary["kind"] {
+  const choice = chooseKey(ownKeyInput({ authMode: "clerk", user: u, ownerHasKey, trialUsed: 0, trialDocs: Infinity }));
+  return modeSummary({ choice, trialDocs: 0, trialUsed: 0 }).kind;
+}
+
 function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number): AdminUserSummary[] {
   const month = now.toISOString().slice(0, 7);
   const monthStart = `${month}-01T00:00:00.000Z`;
@@ -160,7 +169,7 @@ function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number): AdminU
     const a = byUser.get(u.userId);
     return {
       userId: u.userId, email: u.email, role: u.role as Role, keyPolicy: u.keyPolicy as KeyPolicy | null,
-      hasAnthropicKey: keys.has(u.userId), createdAt: u.createdAt, lastSeenAt: u.lastSeenAt,
+      hasAnthropicKey: keys.has(u.userId), payer: payerOf(u, keys.has(u.userId)), createdAt: u.createdAt, lastSeenAt: u.lastSeenAt,
       docsTotal: a?.total ?? 0, docsOk: Number(a?.ok ?? 0), docsThisMonth: Number(a?.month ?? 0),
       trialUsed: trialUsed(db, u.userId, now, windowMs), lastDocumentAt: a?.last ?? null,
     };

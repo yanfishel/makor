@@ -210,7 +210,7 @@ export function SettingsPanel({ authMode, isAdmin, locale }: { authMode: AuthMod
       <LineTabs defaultValue={initialTab} className="gap-6">
         <SettingsTabsList tabs={TABS} />
         <LineTabsContent value="key" className="space-y-8">
-      <Section icon={KeyRound} title={t("keySection")} description={settings.key_editable ? t("keyIntro") : t("keyServerNote")}>
+      <Section icon={KeyRound} title={t("keySection")} description={settings.key_editable ? t("keyIntro") : t(settings.has_anthropic_key ? "keyServerNoteSaved" : "keyServerNote")}>
         {settings.has_anthropic_key ? (
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge value={t("keySaved", { last4: settings.anthropic_key_last4 ?? "" })} tone="success" className="font-sans" />

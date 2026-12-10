@@ -122,3 +122,16 @@ describe("listUsers paging", () => {
     expect(listUsers(db, T0, 60_000, { limit: 0, offset: -5 }).users).toHaveLength(1);
   });
 });
+
+describe("listUsers — payer", () => {
+  it("follows chooseKey: the server pays an admin and a server manager even with a key, an own-key manager without one needs a key", () => {
+    const db = fresh();
+    ensureUser(db, "adm", T0);
+    for (const id of ["srv", "own", "usr", "ukey"]) ensureUser(db, id, T0);
+    updateUser(db, "srv", { role: "manager", keyPolicy: "server" });
+    updateUser(db, "own", { role: "manager", keyPolicy: "own" });
+    for (const id of ["adm", "srv", "ukey"]) db.insert(userSettings).values({ userId: id, anthropicKeyEnc: "x", updatedAt: "x" }).run();
+    const payer = Object.fromEntries(listUsers(db, T0, 60_000).users.map((u) => [u.userId, u.payer]));
+    expect(payer).toEqual({ adm: "unlimited", srv: "unlimited", own: "keyRequired", usr: "trial", ukey: "byok" });
+  });
+});

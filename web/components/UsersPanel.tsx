@@ -87,8 +87,9 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
     void run(async () => { setDetail(await fetchDetail(userId, docsPage)); });
   }
 
-  const trialCell = (u: AdminUserSummary) => u.hasAnthropicKey ? t("byok")
-    : u.role === "admin" ? t("unlimited")
+  const trialCell = (u: AdminUserSummary) => u.payer === "byok" ? t("byok")
+    : u.payer === "unlimited" ? t("unlimited")
+    : u.payer === "keyRequired" ? t("keyRequired")
     : t("ofN", { used: u.trialUsed, n: trialDocs });
 
   if (!users) return <p className="text-sm text-muted-foreground">{error ? t(error) : t("loading")}</p>;
