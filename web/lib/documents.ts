@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/lib/db";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
@@ -113,6 +113,15 @@ export interface DashboardStats {
   byVerdict: { key: string; n: number }[];
 }
 
+/** Whose documents a query sees: a user's own (clientId null) or one of their clients' (clientId set). */
+export interface Scope { userId: string; clientId: string | null }
+
+export const ownScope = (userId: string): Scope => ({ userId, clientId: null });
+
+export function scopeWhere(s: Scope): SQL {
+  return and(eq(documents.userId, s.userId), s.clientId === null ? isNull(documents.clientId) : eq(documents.clientId, s.clientId))!;
+}
+
 const META_COLUMNS = {
   id: documents.id, createdAt: documents.createdAt, status: documents.status, docType: documents.docType, verdict: documents.verdict,
   sefach: documents.sefach, mode: documents.mode, source: documents.source, backend: documents.backend, model: documents.model,
@@ -146,11 +155,11 @@ function filterClauses(f: DocumentFilters): SQL[] {
   return c;
 }
 
-/** Newest first, scoped to the caller's own documents (and the filters, if any); never returns result_enc. */
-export function listDocuments(db: Db, userId: string, opts: { limit?: number; offset?: number; filters?: DocumentFilters } = {}): { items: DocumentMeta[]; total: number } {
+/** Newest first, scoped to the caller's scope (and the filters, if any); never returns result_enc. */
+export function listDocuments(db: Db, scope: Scope, opts: { limit?: number; offset?: number; filters?: DocumentFilters } = {}): { items: DocumentMeta[]; total: number } {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   const offset = Math.max(opts.offset ?? 0, 0);
-  const where = and(eq(documents.userId, userId), ...filterClauses(opts.filters ?? {}));
+  const where = and(scopeWhere(scope), ...filterClauses(opts.filters ?? {}));
   const rows = db.select(META_COLUMNS).from(documents).where(where)
     .orderBy(desc(documents.createdAt), desc(documents.id)).limit(limit).offset(offset).all();
   const total = db.select({ n: count() }).from(documents).where(where).get()?.n ?? 0;
@@ -161,44 +170,44 @@ export interface DocumentFacets { families: DocFamily[]; verdicts: string[]; bac
 
 /** The distinct values the list's filter selects offer: only what the user's own rows carry —
  * families in display order, the rest sorted. */
-export function documentFacets(db: Db, userId: string): DocumentFacets {
+export function documentFacets(db: Db, scope: Scope): DocumentFacets {
   const distinct = (col: AnySQLiteColumn) => db.selectDistinct({ v: col }).from(documents)
-    .where(and(eq(documents.userId, userId), isNotNull(col))).orderBy(col).all().map((r) => String(r.v));
+    .where(and(scopeWhere(scope), isNotNull(col))).orderBy(col).all().map((r) => String(r.v));
   const present = new Set(distinct(documents.docType).map(docFamily));
   return { families: DOC_FAMILIES.filter((f) => present.has(f)), verdicts: distinct(documents.verdict), backends: distinct(documents.backend), sources: distinct(documents.source) };
 }
 
-export function getDocumentResult(db: Db, userId: string, id: string): { found: boolean; resultEnc: string | null } {
-  const row = db.select({ resultEnc: documents.resultEnc }).from(documents).where(and(eq(documents.id, id), eq(documents.userId, userId))).get();
+export function getDocumentResult(db: Db, scope: Scope, id: string): { found: boolean; resultEnc: string | null } {
+  const row = db.select({ resultEnc: documents.resultEnc }).from(documents).where(and(eq(documents.id, id), scopeWhere(scope))).get();
   return row ? { found: true, resultEnc: row.resultEnc } : { found: false, resultEnc: null };
 }
 
-/** Nulls result_enc; returns false when the id does not belong to userId (not found or someone else's). */
-export function deleteDocumentResult(db: Db, userId: string, id: string): boolean {
-  return db.update(documents).set({ resultEnc: null }).where(and(eq(documents.id, id), eq(documents.userId, userId))).run().changes > 0;
+/** Nulls result_enc; returns false when the id is outside the scope (not found or someone else's). */
+export function deleteDocumentResult(db: Db, scope: Scope, id: string): boolean {
+  return db.update(documents).set({ resultEnc: null }).where(and(eq(documents.id, id), scopeWhere(scope))).run().changes > 0;
 }
 
-/** Clears result_enc for every row of userId that still had one; returns the number of rows changed. */
-export function deleteAllResults(db: Db, userId: string): number {
-  return db.update(documents).set({ resultEnc: null }).where(and(eq(documents.userId, userId), isNotNull(documents.resultEnc))).run().changes;
+/** Clears result_enc for every row in the scope that still had one; returns the number of rows changed. */
+export function deleteAllResults(db: Db, scope: Scope): number {
+  return db.update(documents).set({ resultEnc: null }).where(and(scopeWhere(scope), isNotNull(documents.resultEnc))).run().changes;
 }
 
-export function usageSummary(db: Db, userId: string, windowMs: number, now: Date = new Date()): UsageSummary {
+export function usageSummary(db: Db, scope: Scope, windowMs: number, now: Date = new Date()): UsageSummary {
   const month = now.toISOString().slice(0, 7);
   const monthStart = `${month}-01T00:00:00.000Z`;
-  const inMonth = and(eq(documents.userId, userId), gte(documents.createdAt, monthStart));
+  const inMonth = and(scopeWhere(scope), gte(documents.createdAt, monthStart));
   const n = (where: ReturnType<typeof and>) => db.select({ n: count() }).from(documents).where(where).get()?.n ?? 0;
   const docsThisMonth = n(inMonth);
   const okThisMonth = n(and(inMonth, eq(documents.status, 200)));
   return {
     month, docsThisMonth, okThisMonth, failedThisMonth: docsThisMonth - okThisMonth,
-    total: n(eq(documents.userId, userId)), trialUsed: trialUsed(db, userId, now, windowMs),
+    total: n(scopeWhere(scope)), trialUsed: trialUsed(db, scope.userId, now, windowMs),
   };
 }
 
 /** Dashboard aggregates: type/verdict breakdown and median latency use successful (status=200) rows only. */
-export function dashboardStats(db: Db, userId: string, now: Date = new Date()): DashboardStats {
-  const ok = and(eq(documents.userId, userId), eq(documents.status, 200));
+export function dashboardStats(db: Db, scope: Scope, now: Date = new Date()): DashboardStats {
+  const ok = and(scopeWhere(scope), eq(documents.status, 200));
   const since30 = new Date(now.getTime() - 30 * 86400000).toISOString();
   const group = (col: typeof documents.docType | typeof documents.verdict) => db.select({ key: col, n: count() }).from(documents).where(and(ok, isNotNull(col)))
     .groupBy(col).orderBy(desc(count()), col).all().map((r) => ({ key: String(r.key), n: r.n }));
@@ -214,8 +223,8 @@ export function dashboardStats(db: Db, userId: string, now: Date = new Date()): 
   const cost = (where: ReturnType<typeof and>) => db.select({ s: sql<number | null>`sum(${documents.costUsd})` }).from(documents).where(where).get()?.s ?? null;
   return {
     costUsd: { last30Days: cost(and(priced, gte(documents.createdAt, since30))), total: cost(priced) },
-    total: db.select({ n: count() }).from(documents).where(eq(documents.userId, userId)).get()?.n ?? 0,
-    last30Days: db.select({ n: count() }).from(documents).where(and(eq(documents.userId, userId), gte(documents.createdAt, since30))).get()?.n ?? 0,
+    total: db.select({ n: count() }).from(documents).where(scopeWhere(scope)).get()?.n ?? 0,
+    last30Days: db.select({ n: count() }).from(documents).where(and(scopeWhere(scope), gte(documents.createdAt, since30))).get()?.n ?? 0,
     medianLatencyMs: median, byType: byFamily(), byVerdict: group(documents.verdict),
   };
 }

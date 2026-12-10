@@ -3,7 +3,7 @@ import type { Db } from "@/lib/db";
 import { admitSessionUser, normalizeEmail, type AccountEmail } from "@/lib/invitations";
 import { PAGE_SIZE, clampPage } from "@/lib/paging";
 import { apiKeys, documents, invitations, userSettings, users, type UserRow } from "@/lib/db/schema";
-import { dashboardStats, listDocuments, trialUsed, usageSummary, type DashboardStats, type DocumentMeta, type UsageSummary } from "@/lib/documents";
+import { dashboardStats, ownScope, listDocuments, trialUsed, usageSummary, type DashboardStats, type DocumentMeta, type UsageSummary } from "@/lib/documents";
 
 export type Role = "admin" | "user";
 
@@ -172,13 +172,13 @@ export function userDetail(db: Db, userId: string, now: Date, windowMs: number, 
   if (!row) return undefined;
   const [summary] = summarize(db, [row], now, windowMs);
   const pageSize = opts.pageSize ?? PAGE_SIZE;
-  const stats = dashboardStats(db, userId, now);
+  const stats = dashboardStats(db, ownScope(userId), now);
   const recentPage = clampPage(opts.page ?? 1, stats.total, pageSize);
-  const recent = listDocuments(db, userId, { limit: pageSize, offset: (recentPage - 1) * pageSize });
+  const recent = listDocuments(db, ownScope(userId), { limit: pageSize, offset: (recentPage - 1) * pageSize });
   const settings = db.select({ storeResults: userSettings.storeResults, model: userSettings.model }).from(userSettings).where(eq(userSettings.userId, userId)).get();
   return {
     ...summary,
-    usage: usageSummary(db, userId, windowMs, now),
+    usage: usageSummary(db, ownScope(userId), windowMs, now),
     stats,
     recent: recent.items,
     recentPage,

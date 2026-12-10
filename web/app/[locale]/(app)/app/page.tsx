@@ -13,7 +13,7 @@ import { getDb } from "@/lib/db";
 import { docIcon } from "@/lib/doc-icons";
 import { docFamily, familyBarClass } from "@/lib/doc-types";
 import { DOCUMENTS_PATH } from "@/lib/document-filters";
-import { dashboardStats, listDocuments, pendingWindowMs, trialUsed } from "@/lib/documents";
+import { dashboardStats, ownScope, listDocuments, pendingWindowMs, trialUsed } from "@/lib/documents";
 import { formatCost, formatMs } from "@/lib/format";
 import { modeSummary } from "@/lib/mode-summary";
 import { getSettings } from "@/lib/settings";
@@ -32,8 +32,8 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
   const cfg = getConfig();
   const { userId, unlimited } = await currentUser();
   const db = getDb();
-  const stats = dashboardStats(db, userId);
-  const { items } = listDocuments(db, userId, { limit: RECENT_LIMIT });
+  const stats = dashboardStats(db, ownScope(userId));
+  const { items } = listDocuments(db, ownScope(userId), { limit: RECENT_LIMIT });
   const settings = getSettings(db, userId);
   const mode = modeSummary({ authMode: cfg.authMode, hasKey: Boolean(settings.anthropicKeyEnc), unlimited, trialDocs: cfg.trialDocs, trialUsed: trialUsed(db, userId, new Date(), pendingWindowMs(cfg.engineTimeoutMs)) });
   const modeTile = mode.kind === "local" ? { label: t("mode"), value: t("localMode"), hint: t("localHint"), text: true }

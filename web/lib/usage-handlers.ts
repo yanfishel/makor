@@ -58,7 +58,7 @@ export function currentMode(deps: ReadDeps, userId: string) {
 
 export const handleUsage = (request: Request, deps: ReadDeps) => withApiPrincipal(request, deps, "api", (p) => {
   const { settings, used, mode, unlimited, remaining, now } = currentMode(deps, p.userId);
-  const s = usageSummary(deps.db, p.userId, pendingWindowMs(deps.config.engineTimeoutMs), now);
+  const s = usageSummary(deps.db, { userId: p.userId, clientId: null }, pendingWindowMs(deps.config.engineTimeoutMs), now);
   return json(200, { mode, trial_docs: deps.config.trialDocs, trial_used: used, trial_remaining: remaining, unlimited, byok: Boolean(settings.anthropicKeyEnc),
     month: s.month, docs_this_month: s.docsThisMonth, ok_this_month: s.okThisMonth, failed_this_month: s.failedThisMonth, total: s.total });
 });
@@ -67,11 +67,11 @@ export const handleListDocuments = (request: Request, deps: ReadDeps) => withApi
   const url = new URL(request.url);
   const limit = Number(url.searchParams.get("limit") ?? 50);
   const offset = Number(url.searchParams.get("offset") ?? 0);
-  return json(200, listDocuments(deps.db, p.userId, { limit: Number.isFinite(limit) ? limit : 50, offset: Number.isFinite(offset) ? offset : 0 }));
+  return json(200, listDocuments(deps.db, { userId: p.userId, clientId: null }, { limit: Number.isFinite(limit) ? limit : 50, offset: Number.isFinite(offset) ? offset : 0 }));
 });
 
 export const handleGetDocument = (request: Request, id: string, deps: ReadDeps) => withApiPrincipal(request, deps, "api", (p) => {
-  const { found, resultEnc } = getDocumentResult(deps.db, p.userId, id);
+  const { found, resultEnc } = getDocumentResult(deps.db, { userId: p.userId, clientId: null }, id);
   if (!found) return apiError(404, "NOT_FOUND");
   if (!resultEnc) return apiError(404, "NOT_STORED", "This document's result was not stored (see settings → store results)");
   try {
@@ -82,7 +82,7 @@ export const handleGetDocument = (request: Request, id: string, deps: ReadDeps) 
 });
 
 export const handleDeleteDocument = (request: Request, id: string, deps: ReadDeps) => withApiPrincipal(request, deps, "api", (p) =>
-  deleteDocumentResult(deps.db, p.userId, id) ? new Response(null, { status: 204 }) : apiError(404, "NOT_FOUND"));
+  deleteDocumentResult(deps.db, { userId: p.userId, clientId: null }, id) ? new Response(null, { status: 204 }) : apiError(404, "NOT_FOUND"));
 
 export const handleDeleteAllResults = (request: Request, deps: ReadDeps) => withApiPrincipal(request, deps, "api", (p) =>
-  json(200, { deleted: deleteAllResults(deps.db, p.userId) }));
+  json(200, { deleted: deleteAllResults(deps.db, { userId: p.userId, clientId: null }) }));

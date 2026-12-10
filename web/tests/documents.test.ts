@@ -11,6 +11,7 @@ import {
   deleteDocumentResult,
   finishDocument,
   getDocumentResult,
+  ownScope,
   listDocuments,
   newDocumentId,
   pendingWindowMs,
@@ -87,19 +88,19 @@ describe("queries", () => {
     return d;
   }
   it("lists newest first with hasResult and total, scoped to the user", () => {
-    const { items, total } = listDocuments(seeded(), "u1", { limit: 2 });
+    const { items, total } = listDocuments(seeded(), ownScope("u1"), { limit: 2 });
     expect(total).toBe(4);
     expect(items.map((i) => i.id)).toEqual(["a", "b"]);
     expect(items[0].hasResult).toBe(true);
     expect(items[1].hasResult).toBe(false);
     expect("resultEnc" in items[0]).toBe(false);
-    expect(listDocuments(seeded(), "u1", { limit: 2, offset: 2 }).items.map((i) => i.id)).toEqual(["c", "d"]);
+    expect(listDocuments(seeded(), ownScope("u1"), { limit: 2, offset: 2 }).items.map((i) => i.id)).toEqual(["c", "d"]);
   });
   it("filters by type, verdict, status, engine, source and a date range", () => {
     const d = seeded();
     recordDocument(d, { ...base, id: "e", status: 200, mode: "local", createdAt: at(5), docType: "cheque", verdict: "partial", source: "api", backend: "ollama" });
     recordDocument(d, { ...base, id: "p", status: PENDING_STATUS, mode: "local", createdAt: at(0), backend: "anthropic" });
-    const ids = (filters: Parameters<typeof listDocuments>[2] extends { filters?: infer F } | undefined ? F : never) => listDocuments(d, "u1", { filters }).items.map((i) => i.id);
+    const ids = (filters: Parameters<typeof listDocuments>[2] extends { filters?: infer F } | undefined ? F : never) => listDocuments(d, ownScope("u1"), { filters }).items.map((i) => i.id);
     expect(ids({ family: "cheque" })).toEqual(["b", "e"]);
     expect(ids({ verdict: "verified" })).toEqual(["a"]);
     expect(ids({ status: "ok" })).toEqual(["a", "b", "e", "d"]);
@@ -109,7 +110,7 @@ describe("queries", () => {
     expect(ids({ source: "api" })).toEqual(["e"]);
     expect(ids({ from: at(3).slice(0, 10), to: at(2).slice(0, 10) })).toEqual(["b", "c"]);
     expect(ids({ family: "cheque", source: "ui" })).toEqual(["b"]);
-    expect(listDocuments(d, "u1", { filters: { family: "cheque" } }).total).toBe(2);
+    expect(listDocuments(d, ownScope("u1"), { filters: { family: "cheque" } }).total).toBe(2);
   });
   it("a family filter matches every region type of the family", () => {
     const d = seeded();
@@ -117,7 +118,7 @@ describe("queries", () => {
     recordDocument(d, { ...base, id: "cb", status: 200, mode: "local", createdAt: at(6), docType: "cheque_back", verdict: "unverified" });
     recordDocument(d, { ...base, id: "o", status: 200, mode: "local", createdAt: at(7), docType: "other" });
     recordDocument(d, { ...base, id: "n", status: 200, mode: "local", createdAt: at(8), docType: "not_a_document" });
-    const ids = (family: string) => listDocuments(d, "u1", { filters: { family } }).items.map((i) => i.id);
+    const ids = (family: string) => listDocuments(d, ownScope("u1"), { filters: { family } }).items.map((i) => i.id);
     expect(ids("teudat_zehut")).toEqual(["a", "s", "d"]);
     expect(ids("cheque")).toEqual(["b", "cb"]);
     expect(ids("not_a_document")).toEqual(["o", "n"]);
@@ -127,29 +128,29 @@ describe("queries", () => {
     const d = seeded();
     recordDocument(d, { ...base, id: "e", status: 200, mode: "local", createdAt: at(5), docType: "cheque_back", verdict: "partial", source: "api", backend: "ollama" });
     recordDocument(d, { ...base, id: "o", status: 200, mode: "local", createdAt: at(7), docType: "other" });
-    expect(documentFacets(d, "u1")).toEqual({ families: ["teudat_zehut", "cheque", "not_a_document"], verdicts: ["mismatch", "partial", "unverified", "verified"], backends: ["ollama"], sources: ["api", "ui"] });
-    expect(documentFacets(d, "nobody")).toEqual({ families: [], verdicts: [], backends: [], sources: [] });
+    expect(documentFacets(d, ownScope("u1"))).toEqual({ families: ["teudat_zehut", "cheque", "not_a_document"], verdicts: ["mismatch", "partial", "unverified", "verified"], backends: ["ollama"], sources: ["api", "ui"] });
+    expect(documentFacets(d, ownScope("nobody"))).toEqual({ families: [], verdicts: [], backends: [], sources: [] });
   });
   it("gets/deletes results only for the owner", () => {
     const d = seeded();
-    expect(getDocumentResult(d, "u1", "a")).toEqual({ found: true, resultEnc: "v1:x:y:z" });
-    expect(getDocumentResult(d, "u2", "a")).toEqual({ found: false, resultEnc: null });
-    expect(deleteDocumentResult(d, "u2", "a")).toBe(false);
-    expect(deleteDocumentResult(d, "u1", "a")).toBe(true);
-    expect(getDocumentResult(d, "u1", "a")).toEqual({ found: true, resultEnc: null });
+    expect(getDocumentResult(d, ownScope("u1"), "a")).toEqual({ found: true, resultEnc: "v1:x:y:z" });
+    expect(getDocumentResult(d, ownScope("u2"), "a")).toEqual({ found: false, resultEnc: null });
+    expect(deleteDocumentResult(d, ownScope("u2"), "a")).toBe(false);
+    expect(deleteDocumentResult(d, ownScope("u1"), "a")).toBe(true);
+    expect(getDocumentResult(d, ownScope("u1"), "a")).toEqual({ found: true, resultEnc: null });
   });
   it("deleteAllResults clears only rows that had one", () => {
     const d = seeded();
-    expect(deleteAllResults(d, "u1")).toBe(1);
-    expect(deleteAllResults(d, "u1")).toBe(0);
+    expect(deleteAllResults(d, ownScope("u1"))).toBe(1);
+    expect(deleteAllResults(d, ownScope("u1"))).toBe(0);
   });
   it("usageSummary counts the UTC month", () => {
-    const s = usageSummary(seeded(), "u1", WINDOW_MS, now);
+    const s = usageSummary(seeded(), ownScope("u1"), WINDOW_MS, now);
     expect(s).toEqual({ month: "2026-09", docsThisMonth: 3, okThisMonth: 2, failedThisMonth: 1, total: 4, trialUsed: 0 });
   });
   it("dashboardStats aggregates successful rows, the type breakdown by family", () => {
     const d = seeded();
-    const s = dashboardStats(d, "u1", now);
+    const s = dashboardStats(d, ownScope("u1"), now);
     expect(s.total).toBe(4);
     expect(s.last30Days).toBe(3);
     expect(s.medianLatencyMs).toBe(200);
@@ -157,29 +158,29 @@ describe("queries", () => {
     recordDocument(d, { ...base, id: "s", status: 200, mode: "local", createdAt: at(5), docType: "teudat_zehut_sefach", verdict: "unverified" });
     recordDocument(d, { ...base, id: "cb", status: 200, mode: "local", createdAt: at(6), docType: "cheque_back", verdict: "unverified" });
     recordDocument(d, { ...base, id: "cb2", status: 200, mode: "local", createdAt: at(6), docType: "cheque_back", verdict: "unverified" });
-    expect(dashboardStats(d, "u1", now).byType).toEqual([{ key: "cheque", n: 3 }, { key: "teudat_zehut", n: 3 }]);
+    expect(dashboardStats(d, ownScope("u1"), now).byType).toEqual([{ key: "cheque", n: 3 }, { key: "teudat_zehut", n: 3 }]);
     expect(s.byVerdict).toEqual([{ key: "mismatch", n: 1 }, { key: "unverified", n: 1 }, { key: "verified", n: 1 }]);
   });
   it("dashboardStats sums the cost of priced successful rows, null when no row was priced", () => {
     const d = seeded();
-    expect(dashboardStats(d, "u1", now).costUsd).toEqual({ last30Days: null, total: null });
+    expect(dashboardStats(d, ownScope("u1"), now).costUsd).toEqual({ last30Days: null, total: null });
     const at = (daysAgo: number) => new Date(now.getTime() - daysAgo * 86400000).toISOString();
     recordDocument(d, { ...base, id: "p1", status: 200, mode: "trial", createdAt: at(1), docType: "cheque", costUsd: 0.04 });
     recordDocument(d, { ...base, id: "p2", status: 200, mode: "trial", createdAt: at(40), docType: "cheque", costUsd: 0.02 });
     recordDocument(d, { ...base, id: "p3", status: 502, mode: "trial", createdAt: at(1), errorCode: "ENGINE_ERROR", costUsd: 0.5 });
-    const c = dashboardStats(d, "u1", now).costUsd;
+    const c = dashboardStats(d, ownScope("u1"), now).costUsd;
     expect(c.last30Days).toBeCloseTo(0.04, 9);
     expect(c.total).toBeCloseTo(0.06, 9);
   });
   it("counts a document created at the exact start of the period as inside it", () => {
     const d = db();
     recordDocument(d, { ...base, id: "month-start", status: 200, mode: "local", createdAt: "2026-09-01T00:00:00.000Z", docType: "teudat_zehut", verdict: "verified" });
-    expect(usageSummary(d, "u1", WINDOW_MS, now).docsThisMonth).toBe(1);
+    expect(usageSummary(d, ownScope("u1"), WINDOW_MS, now).docsThisMonth).toBe(1);
 
     const d2 = db();
     const exactly30DaysAgo = new Date(now.getTime() - 30 * 86400000).toISOString();
     recordDocument(d2, { ...base, id: "30-days-ago", status: 200, mode: "local", createdAt: exactly30DaysAgo, docType: "teudat_zehut", verdict: "verified" });
-    expect(dashboardStats(d2, "u1", now).last30Days).toBe(1);
+    expect(dashboardStats(d2, ownScope("u1"), now).last30Days).toBe(1);
   });
 });
 
@@ -190,7 +191,7 @@ describe("DocumentMeta.registries", () => {
     recordDocument(db, { ...base, id: "a", createdAt: "2026-09-13T10:00:03Z", registries: JSON.stringify({ alerts: [{ source: "companies", by: "id", count: 1 }], infos: [] }) });
     recordDocument(db, { ...base, id: "b", createdAt: "2026-09-13T10:00:02Z", registries: "{oops" });
     recordDocument(db, { ...base, id: "c", createdAt: "2026-09-13T10:00:01Z" });
-    expect(listDocuments(db, "u").items.map((d) => d.registries)).toEqual([{ alerts: [{ source: "companies", by: "id", count: 1 }], infos: [] }, null, null]);
+    expect(listDocuments(db, ownScope("u")).items.map((d) => d.registries)).toEqual([{ alerts: [{ source: "companies", by: "id", count: 1 }], infos: [] }, null, null]);
   });
 });
 
@@ -214,5 +215,32 @@ describe("pending window and sweep", () => {
     const rows = Object.fromEntries(d.select().from(documents).all().map((r) => [r.id, r]));
     expect(rows.fresh.status).toBe(PENDING_STATUS);
     expect(rows.stale).toMatchObject({ status: 500, errorCode: "INTERRUPTED" });
+  });
+});
+
+describe("scope", () => {
+  const now = new Date("2026-09-06T12:00:00Z");
+  function scoped() {
+    const d = db();
+    const row = (id: string, extra: object = {}) => ({ ...base, id, status: 200, mode: "local", createdAt: "2026-09-05T00:00:00Z", ...extra });
+    recordDocument(d, row("own"));
+    recordDocument(d, row("c1a", { clientId: "c1" }));
+    recordDocument(d, row("c1b", { clientId: "c1", resultEnc: "v1:x:y:z" }));
+    recordDocument(d, row("other", { userId: "u2" }));
+    return d;
+  }
+  it("an own scope sees only the rows with no client; a client scope only that client's", () => {
+    const d = scoped();
+    expect(listDocuments(d, ownScope("u1")).total).toBe(1);
+    expect(listDocuments(d, { userId: "u1", clientId: "c1" }).total).toBe(2);
+    expect(dashboardStats(d, ownScope("u1"), now).total).toBe(1);
+    expect(usageSummary(d, { userId: "u1", clientId: "c1" }, WINDOW_MS, now).total).toBe(2);
+  });
+  it("a client's result is invisible and untouched through the own scope", () => {
+    const d = scoped();
+    expect(getDocumentResult(d, ownScope("u1"), "c1b").found).toBe(false);
+    expect(deleteDocumentResult(d, ownScope("u1"), "c1b")).toBe(false);
+    expect(deleteAllResults(d, ownScope("u1"))).toBe(0);
+    expect(getDocumentResult(d, { userId: "u1", clientId: "c1" }, "c1b")).toEqual({ found: true, resultEnc: "v1:x:y:z" });
   });
 });
