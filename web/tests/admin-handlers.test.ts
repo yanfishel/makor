@@ -7,7 +7,10 @@ import { openDb } from "@/lib/db";
 import { getConfig } from "@/lib/config";
 import { recordDocument } from "@/lib/documents";
 import type { Principal } from "@/lib/auth";
-import { ensureUser, getUser } from "@/lib/users";
+import { ensureUser, getUser, updateUser } from "@/lib/users";
+import { createClient } from "@/lib/clients";
+import { createApiKey, listApiKeys } from "@/lib/api-keys";
+import { documents } from "@/lib/db/schema";
 import { handleDeleteUser, handleGetUser, handleListUsers, handlePatchUser } from "@/lib/admin-handlers";
 import type { ReadDeps } from "@/lib/usage-handlers";
 
@@ -23,9 +26,9 @@ function setup(principal: Principal) {
   };
   return { db, deps };
 }
-const admin: Principal = { userId: "user_admin", apiKeyId: null, via: "session" };
-const plain: Principal = { userId: "user_plain", apiKeyId: null, via: "session" };
-const viaKey: Principal = { userId: "user_admin", apiKeyId: "k1", via: "api" };
+const admin: Principal = { userId: "user_admin", apiKeyId: null, clientId: null, via: "session" };
+const plain: Principal = { userId: "user_plain", apiKeyId: null, clientId: null, via: "session" };
+const viaKey: Principal = { userId: "user_admin", apiKeyId: "k1", clientId: null, via: "api" };
 const get = (url: string) => new Request(`http://x${url}`);
 const patch = (url: string, body: unknown) => new Request(`http://x${url}`, { method: "PATCH", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
 
@@ -117,6 +120,21 @@ describe("DELETE /api/admin/users/:id", () => {
     expect(res.status).toBe(204);
     expect(clerk.calls).toEqual(["user_plain"]);
     expect(getUser(db, "user_plain")).toBeUndefined();
+  });
+  it("deleting a manager keeps their clients' documents (result cleared) and removes their own", async () => {
+    const { db, deps } = setup(admin);
+    updateUser(db, "user_plain", { role: "manager" });
+    const c = createClient(db, "user_plain", { name: "Acme", note: null }, T0);
+    createApiKey(db, "user_plain", "own", T0);
+    createApiKey(db, "user_plain", "ck", T0, c.id);
+    const base = { userId: "user_plain", status: 200, mode: "byok", source: "api", resultEnc: "enc" };
+    recordDocument(db, { id: "own", createdAt: "2026-09-02T00:00:00Z", ...base });
+    recordDocument(db, { id: "cd", createdAt: "2026-09-02T00:00:00Z", ...base, clientId: c.id });
+    expect((await handleDeleteUser(del(), "user_plain", { ...deps, clerkAdmin: clerkPort().port })).status).toBe(204);
+    const rows = db.select().from(documents).all();
+    expect(rows.map((r) => [r.id, r.resultEnc])).toEqual([["cd", null]]);
+    expect(listApiKeys(db, "user_plain")).toEqual([]);
+    expect(db.$client.prepare("select count(*) n from api_keys where user_id = 'user_plain'").get()).toEqual({ n: 0 });
   });
   it("SELF_DELETE, 404, and a Clerk failure deletes nothing", async () => {
     const { db, deps } = setup(admin);

@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { desc, eq, and, isNull, count } from "drizzle-orm";
+import { desc, eq, and, isNull, count, type SQL } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { apiKeys } from "@/lib/db/schema";
 
@@ -22,19 +22,23 @@ export function generateApiKey(): { token: string; prefix: string; hash: string 
 export interface ApiKeyMeta { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null }
 const META = { id: apiKeys.id, name: apiKeys.name, prefix: apiKeys.prefix, createdAt: apiKeys.createdAt, lastUsedAt: apiKeys.lastUsedAt, revokedAt: apiKeys.revokedAt };
 
-export function createApiKey(db: Db, userId: string, name: string, now: Date = new Date()): { token: string; key: ApiKeyMeta } {
+export function createApiKey(db: Db, userId: string, name: string, now: Date = new Date(), clientId: string | null = null): { token: string; key: ApiKeyMeta } {
   const { token, prefix, hash } = generateApiKey();
   const key: ApiKeyMeta = { id: randomUUID(), name, prefix, createdAt: now.toISOString(), lastUsedAt: null, revokedAt: null };
-  db.insert(apiKeys).values({ ...key, userId, hash }).run();
+  db.insert(apiKeys).values({ ...key, userId, hash, clientId }).run();
   return { token, key };
 }
 
-export function listApiKeys(db: Db, userId: string): ApiKeyMeta[] {
-  return db.select(META).from(apiKeys).where(eq(apiKeys.userId, userId)).orderBy(desc(apiKeys.createdAt), desc(apiKeys.id)).all();
+/** A user's keys, or one client's: `clientId` null means the account's own keys only. */
+const scope = (userId: string, clientId: string | null): SQL | undefined =>
+  and(eq(apiKeys.userId, userId), clientId === null ? isNull(apiKeys.clientId) : eq(apiKeys.clientId, clientId));
+
+export function listApiKeys(db: Db, userId: string, clientId: string | null = null): ApiKeyMeta[] {
+  return db.select(META).from(apiKeys).where(scope(userId, clientId)).orderBy(desc(apiKeys.createdAt), desc(apiKeys.id)).all();
 }
 
-export function activeKeyCount(db: Db, userId: string): number {
-  return db.select({ n: count() }).from(apiKeys).where(and(eq(apiKeys.userId, userId), isNull(apiKeys.revokedAt))).get()?.n ?? 0;
+export function activeKeyCount(db: Db, userId: string, clientId: string | null = null): number {
+  return db.select({ n: count() }).from(apiKeys).where(and(scope(userId, clientId), isNull(apiKeys.revokedAt))).get()?.n ?? 0;
 }
 
 export function revokeApiKey(db: Db, userId: string, id: string, now: Date = new Date()): boolean {

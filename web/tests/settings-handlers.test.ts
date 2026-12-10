@@ -13,7 +13,7 @@ import { RateLimiter } from "@/lib/rate-limit";
 import { handleApiGetSettings, handleApiPatchSettings, handleDeleteAnthropicKey, handleEngineHealth, handleEngineModels, handleGetSettings, handlePutAnthropicKey, handlePutSettings, type SettingsDeps } from "@/lib/settings-handlers";
 
 const masterKey = randomBytes(32);
-const session: Principal = { userId: "u1", apiKeyId: null, via: "session" };
+const session: Principal = { userId: "u1", apiKeyId: null, clientId: null, via: "session" };
 function setup(authMode: "clerk" | "none", fetchStatus = 200) {
   const db = openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-sh-")), "t.sqlite3"));
   const calls: { url: string; init?: RequestInit }[] = [];
@@ -100,7 +100,7 @@ describe("settings handlers", () => {
 });
 
 describe("/api/v1/settings", () => {
-  const viaKey: Principal = { userId: "u1", apiKeyId: "k1", via: "api" };
+  const viaKey: Principal = { userId: "u1", apiKeyId: "k1", clientId: null, via: "api" };
   const keyed = (authMode: "clerk" | "none") => {
     const s = setup(authMode);
     s.deps.principal = async () => viaKey;

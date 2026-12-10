@@ -17,7 +17,7 @@ const okBody = { document_type: "teudat_zehut", fields: {}, validation: { overal
 function deps(): ReadDeps {
   const db = openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-p-")), "t.sqlite3"));
   return { db, config: getConfig({ AUTH_MODE: "none", ENGINE_URL: "http://e", ENGINE_SECRET: "s", MAKOR_MASTER_KEY: masterKey.toString("base64"), DATA_DIR: "/x", TRIAL_DOCS: "5" }),
-    masterKey, principal: async () => ({ userId: "local", apiKeyId: null, via: "session" }), now: () => new Date("2026-09-12T12:00:00Z") };
+    masterKey, principal: async () => ({ userId: "local", apiKeyId: null, clientId: null, via: "session" }), now: () => new Date("2026-09-12T12:00:00Z") };
 }
 function request(file: Blob | null = new Blob([Buffer.from("89504e470d0a1a0a", "hex")], { type: "image/png" })) {
   const form = new FormData();

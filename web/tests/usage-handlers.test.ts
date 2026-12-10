@@ -14,7 +14,7 @@ import { handleDeleteAllResults, handleDeleteDocument, handleGetDocument, handle
 import { RateLimiter } from "@/lib/rate-limit";
 
 const masterKey = randomBytes(32);
-const local: Principal = { userId: "local", apiKeyId: null, via: "session" };
+const local: Principal = { userId: "local", apiKeyId: null, clientId: null, via: "session" };
 function setup(authMode: "clerk" | "none" = "none", principal: Principal = local, trialDocs = 5, env: Record<string, string> = {}) {
   const db = openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-uh-")), "t.sqlite3"));
   const deps: ReadDeps = {
@@ -35,7 +35,7 @@ describe("handleUsage", () => {
     expect(body).toMatchObject({ mode: "local", trial_remaining: null, byok: false, month: "2026-09", docs_this_month: 2, ok_this_month: 1, failed_this_month: 1, total: 2 });
   });
   it("trial and byok in clerk mode", async () => {
-    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
     const { db, deps } = setup("clerk", p, 2);
     recordDocument(db, { ...base, userId: "user_1", id: "a", status: 200, mode: "trial" });
     expect(await (await handleUsage(req("/api/v1/usage"), deps)).json()).toMatchObject({ mode: "trial", trial_docs: 2, trial_used: 1, trial_remaining: 1 });
@@ -48,7 +48,7 @@ describe("handleUsage", () => {
     expect((await handleUsage(req("/api/v1/usage"), deps)).status).toBe(401);
   });
   it("a pending trial row older than timeout+60s no longer counts", async () => {
-    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
     const { db, deps } = setup("clerk", p, 1, { ENGINE_TIMEOUT_MS: "60000" });
     const stale = new Date(deps.now!().getTime() - 130_000).toISOString();   // > 60 s + 60 s
     startDocument(db, { id: "old", userId: "user_1", mode: "trial", source: "ui", createdAt: stale });
@@ -91,7 +91,7 @@ describe("documents handlers", () => {
 
 describe("handleUsage — unlimited users", () => {
   it("an admin past the trial cap is still on trial with no remaining count", async () => {
-    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
     const { db, deps } = setup("clerk", p, 1);
     ensureUser(db, "user_1", deps.now!());   // first user → admin
     recordDocument(db, { ...base, userId: "user_1", id: "a", status: 200, mode: "trial" });
@@ -102,7 +102,7 @@ describe("handleUsage — unlimited users", () => {
 
 describe("handleUsage — the key that pays", () => {
   it("a plain user whose trial is spent still reports trial_remaining 0", async () => {
-    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
     const { db, deps } = setup("clerk", p, 1);
     ensureUser(db, "boss", deps.now!());
     ensureUser(db, "user_1", deps.now!());
@@ -115,7 +115,7 @@ describe("handleUsage — the key that pays", () => {
     expect(await (await handleUsage(req("/api/v1/usage"), deps)).json()).toMatchObject({ byok: true });
   });
   it("a user's own key reports byok, no unlimited", async () => {
-    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
     const { db, deps } = setup("clerk", p, 5);
     ensureUser(db, "boss", deps.now!());
     ensureUser(db, "user_1", deps.now!());
@@ -123,7 +123,7 @@ describe("handleUsage — the key that pays", () => {
     expect(await (await handleUsage(req("/api/v1/usage"), deps)).json()).toMatchObject({ mode: "byok", byok: true, unlimited: false, trial_remaining: null });
   });
   it("an own-key manager without a key is reported on trial with nothing paying: no remaining, not unlimited", async () => {
-    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
     const { db, deps } = setup("clerk", p, 5);
     ensureUser(db, "boss", deps.now!());
     ensureUser(db, "user_1", deps.now!());
@@ -133,7 +133,7 @@ describe("handleUsage — the key that pays", () => {
 });
 
 describe("rate limit on /api/v1/*", () => {
-  const viaKey = (apiKeyId: string): Principal => ({ userId: "local", apiKeyId, via: "api" });
+  const viaKey = (apiKeyId: string): Principal => ({ userId: "local", apiKeyId, clientId: null, via: "api" });
   it("the usage and documents routes share one per-key budget; the refusal is 429 RATE_LIMITED with Retry-After", async () => {
     const { deps } = setup("none", viaKey("k1"), 5, { API_RATE_LIMIT_PER_MIN: "2" });
     deps.limiter = new RateLimiter(() => 0);

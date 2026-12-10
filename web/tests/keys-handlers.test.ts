@@ -10,8 +10,8 @@ import type { Principal } from "@/lib/auth";
 import type { ReadDeps } from "@/lib/usage-handlers";
 import { handleCreateKey, handleListKeys, handleRevokeKey } from "@/lib/keys-handlers";
 
-const session: Principal = { userId: "local", apiKeyId: null, via: "session" };
-const viaKey: Principal = { userId: "local", apiKeyId: "k", via: "api" };
+const session: Principal = { userId: "local", apiKeyId: null, clientId: null, via: "session" };
+const viaKey: Principal = { userId: "local", apiKeyId: "k", clientId: null, via: "api" };
 function setup(principal: Principal = session) {
   const db = openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-kh-")), "t.sqlite3"));
   const deps: ReadDeps = { db, masterKey: randomBytes(32), principal: async () => principal, config: getConfig({ AUTH_MODE: "none", DATA_DIR: "/x" }) };

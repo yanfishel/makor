@@ -14,7 +14,7 @@ import { ensureUser, setUserEmail } from "@/lib/users";
 const masterKey = randomBytes(32);
 const T0 = new Date("2026-09-13T12:00:00Z");
 const CLERK_ENV = { AUTH_MODE: "clerk", ENGINE_URL: "http://e", ENGINE_SECRET: "s", MAKOR_MASTER_KEY: masterKey.toString("base64"), DATA_DIR: "/x", NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_x", CLERK_SECRET_KEY: "sk_test_y", NEXT_PUBLIC_SITE_URL: "https://makor.example" };
-const admin: Principal = { userId: "user_admin", apiKeyId: null, via: "session" };
+const admin: Principal = { userId: "user_admin", apiKeyId: null, clientId: null, via: "session" };
 
 function fakeClerk(fail: { create?: boolean; revoke?: boolean; delete?: boolean } = {}) {
   const calls: string[] = [];
@@ -108,7 +108,7 @@ describe("invitation handlers", () => {
     expect(getInvitation(failing.db, r2.id)?.status).toBe("pending");
   });
   it("a plain user gets 403, none mode 404", async () => {
-    expect(await code(await handleListInvitations(get(), setup({ principal: { userId: "user_plain", apiKeyId: null, via: "session" } }).deps))).toBe("ADMIN_REQUIRED");
+    expect(await code(await handleListInvitations(get(), setup({ principal: { userId: "user_plain", apiKeyId: null, clientId: null, via: "session" } }).deps))).toBe("ADMIN_REQUIRED");
     expect((await handleListInvitations(get(), setup({ mode: "none" }).deps)).status).toBe(404);
     expect((await handleCreateInvitation(post({ email: "invitee@example.com" }), setup({ mode: "none" }).deps)).status).toBe(404);
   });

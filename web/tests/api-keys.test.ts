@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openDb } from "@/lib/db";
-import { createApiKey, generateApiKey, hashApiKey, isApiKeyToken, listApiKeys, revokeApiKey } from "@/lib/api-keys";
+import { activeKeyCount, createApiKey, generateApiKey, hashApiKey, isApiKeyToken, listApiKeys, revokeApiKey } from "@/lib/api-keys";
 import { getPrincipal } from "@/lib/auth";
 import { ensureUser } from "@/lib/users";
 
@@ -41,5 +41,18 @@ describe("create/list/revoke", () => {
     expect(revokeApiKey(d, "u1", a.id)).toBe(true);
     expect(revokeApiKey(d, "u1", a.id)).toBe(false);
     expect(listApiKeys(d, "u1").find((k) => k.id === a.id)?.revokedAt).not.toBeNull();
+  });
+});
+
+describe("client keys", () => {
+  it("are listed and counted apart from the owner's own", () => {
+    const d = db();
+    const own = createApiKey(d, "u1", "own", new Date("2026-12-01T00:00:00Z")).key;
+    const ck = createApiKey(d, "u1", "ck", new Date("2026-12-02T00:00:00Z"), "c1").key;
+    expect(listApiKeys(d, "u1").map((k) => k.id)).toEqual([own.id]);
+    expect(listApiKeys(d, "u1", "c1").map((k) => k.id)).toEqual([ck.id]);
+    expect(activeKeyCount(d, "u1")).toBe(1);
+    expect(activeKeyCount(d, "u1", "c1")).toBe(1);
+    expect(activeKeyCount(d, "u1", "c2")).toBe(0);
   });
 });
