@@ -13,6 +13,7 @@ import { chooseKey, ownKeyInput } from "@/lib/mode";
 import { modeSummary } from "@/lib/mode-summary";
 import { NOINDEX } from "@/lib/seo";
 import { getSettings } from "@/lib/settings";
+import { isOwnerRole } from "@/lib/users";
 
 /** The app is behind sign-in; it never belongs in a search index. */
 export const metadata = NOINDEX;
@@ -35,6 +36,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
     { href: "/app/registries", label: t("registries"), icon: "registries" },
     { href: "/app/keys", label: t("keys"), icon: "keys" },
     { href: "/app/settings", label: t("settings"), icon: "settings" },
+    ...(isOwnerRole(user.role) ? [{ href: "/app/clients", label: t("clients"), icon: "clients" } as NavItem] : []),
     ...(user.role === "admin" ? [{ href: "/app/users", label: t("users"), icon: "users" } as NavItem] : []),
   ];
   const theme = { toggle: t("theme.toggle"), light: t("theme.light"), dark: t("theme.dark"), system: t("theme.system") };

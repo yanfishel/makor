@@ -180,7 +180,7 @@ describe("the Anthropic key by key policy", () => {
     ensureUser(db, "u1", now);   // first user: admin
     const res = await putKey(deps);
     expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: "KEY_POLICY_SERVER", detail: "Your Anthropic key is chosen by the admin" });
+    expect(await res.json()).toMatchObject({ error: "KEY_POLICY_SERVER", detail: "This account runs on the server's Anthropic key" });
     expect(getSettings(db, "u1").anthropicKeyEnc).toBeNull();
     expect(await (await handleGetSettings(new Request("http://x"), deps)).json()).toMatchObject({ key_editable: false });
   });

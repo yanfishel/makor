@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "Makor", "extract": "Extract", "dashboard": "Dashboard", "keys": "API keys", "settings": "Settings", "signIn": "Sign in", "localMode": "Local mode",
-    "extractCta": "Extract a document", "docs": "API reference", "about": "About", "users": "Users", "documents": "Documents", "registries": "Registries",
+    "extractCta": "Extract a document", "docs": "API reference", "about": "About", "users": "Users", "clients": "Clients", "documents": "Documents", "registries": "Registries",
     "copy": "Copy", "copied": "Copied", "cancel": "Cancel", "openApp": "Open app", "menu": "Menu", "language": "Language",
     "theme": { "toggle": "Theme", "light": "Light", "dark": "Dark", "system": "System" },
     "localUser": "Local user",
@@ -163,8 +163,8 @@
     "saved": "Saved",
     "tabs": { "key": "Anthropic key", "engine": "Engine", "storage": "Storage", "registries": "Registries" },
     "keySection": "Anthropic API key",
-    "keyServerNote": "Your Anthropic key is chosen by the admin.",
-    "keyServerNoteSaved": "Your Anthropic key is chosen by the admin; the saved key is not used.",
+    "keyServerNote": "This account runs on the server's Anthropic key.",
+    "keyServerNoteSaved": "This account runs on the server's Anthropic key; the saved key is not used.",
     "keyIntro": "Bring your own key: extraction then runs on your Anthropic account instead of the free trial.",
     "keyPlaceholder": "sk-ant-…",
     "keySaved": "Saved key ending in {last4}",
@@ -204,7 +204,7 @@
       "UNAUTHENTICATED": "Your session has expired, sign in again.",
       "ANTHROPIC_KEY_INVALID": "Anthropic rejected this key.",
       "ANTHROPIC_UNREACHABLE": "Could not reach Anthropic to check the key.",
-      "KEY_POLICY_SERVER": "Your Anthropic key is chosen by the admin.",
+      "KEY_POLICY_SERVER": "This account runs on the server's Anthropic key.",
       "generic": "Something went wrong, try again."
     },
     "registries": {
@@ -224,9 +224,33 @@
       "checkNotLoaded": "The check is on, but the registries have not been downloaded yet — extractions will say so."
     }
   },
+  "clients": {
+    "title": "Clients", "intro": "The people and companies whose documents you run. Each client has its own API keys and, if you like, its own Anthropic key.",
+    "loading": "Loading clients…", "loadFailed": "Could not load clients.",
+    "empty": "No clients yet.", "emptyText": "Add a client to give it API keys and run its documents.",
+    "new": "New client", "newText": "A client gets its own API keys. You can add an Anthropic key for it afterwards.",
+    "namePlaceholder": "Client name", "notePlaceholder": "Note (optional)", "create": "Create client", "createFailed": "Could not create the client, try again.",
+    "colName": "Client", "colPayer": "Paid by", "colKeys": "Active keys", "colCreated": "Created",
+    "payer": { "client": "Client key …{last4}", "owner": "Your key …{last4}", "server": "Server key", "none": "No key", "local": "Local engine" },
+    "detailTitle": "Client", "detailIntro": "Name, Anthropic key and API keys of one client.",
+    "details": "Details", "save": "Save", "saved": "Saved", "saveFailed": "Could not save, try again.",
+    "anthropicKey": "Anthropic key",
+    "keyIntro": "Without a key of its own, this client's documents run on the key shown above. Add the client's Anthropic key to bill its documents to its own account.",
+    "keyIntroSet": "This client's documents run on its own Anthropic key. Replace or remove it below.",
+    "keySaved": "Saved key ending in {last4}", "keyPlaceholder": "sk-ant-…", "keySave": "Save key", "keyReplace": "Replace key", "keyRemove": "Remove key",
+    "keyFailed": "Could not update the key, try again.",
+    "apiKeys": "API keys", "apiKeysIntro": "A client's key reads and extracts only that client's documents. It is shown once at creation.",
+    "delete": "Delete client", "deleted": "Client deleted.", "deleteFailed": "Could not delete the client, try again.",
+    "confirmDelete": "Delete {name}? Its API keys stop working and its stored results are erased; its history stays in reports.",
+    "errors": {
+      "INVALID_NAME": "The name must be 1 to 64 characters.", "INVALID_NOTE": "The note must be at most 500 characters.",
+      "KEY_LIMIT": "This client already has 20 active keys — revoke one first.",
+      "ANTHROPIC_KEY_INVALID": "Anthropic rejected this key.", "ANTHROPIC_UNREACHABLE": "Could not reach Anthropic to verify the key — try again."
+    }
+  },
   "users": {
     "title": "Users", "loading": "Loading users…", "loadFailed": "Could not load users.",
-    "intro": "Everyone who has signed in. The trial cap is {n} documents; the admin runs on the server's Anthropic key without a cap.",
+    "intro": "Everyone who has signed in. The trial cap is {n} documents; the admin, and any manager on the server's Anthropic key, run without a cap.",
     "colUser": "User", "colRole": "Role", "colTrial": "Trial", "colDocs": "Documents", "colMonth": "This month", "colLastSeen": "Last seen",
     "role": { "admin": "Admin", "manager": "Manager", "user": "User" }, "keyPolicy": { "server": "Server key", "own": "Own key" },
     "you": "you", "unlimited": "unlimited", "keyRequired": "key required", "ofN": "{used} of {n}", "byok": "own key",
@@ -243,6 +267,7 @@
     "tabs": { "users": "Users", "invitations": "Invitations" },
     "deleteUser": "Delete user",
     "confirmDelete": "This permanently deletes the account {user}, its {n} documents with their stored results, its API keys and settings. It cannot be undone.",
+    "confirmDeleteManager": "Their clients are deleted too: the clients' API keys stop working and their stored results are erased. Their clients' document history is kept in reports.",
     "deleted": "{user} deleted.",
     "selfDelete": "You cannot delete your own account.",
     "deleteFailed": "Clerk did not delete the account; nothing was removed.",

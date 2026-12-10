@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "Makor", "extract": "חילוץ", "dashboard": "לוח בקרה", "keys": "מפתחות API", "settings": "הגדרות", "signIn": "כניסה", "localMode": "מצב מקומי",
-    "extractCta": "חילוץ נתונים ממסמך", "docs": "תיעוד ה-API", "about": "אודות", "users": "משתמשים", "documents": "מסמכים", "registries": "מאגרים",
+    "extractCta": "חילוץ נתונים ממסמך", "docs": "תיעוד ה-API", "about": "אודות", "users": "משתמשים", "clients": "לקוחות", "documents": "מסמכים", "registries": "מאגרים",
     "copy": "העתקה", "copied": "הועתק", "cancel": "ביטול", "openApp": "לאפליקציה", "menu": "תפריט", "language": "שפה",
     "theme": { "toggle": "ערכת נושא", "light": "בהיר", "dark": "כהה", "system": "לפי המערכת" },
     "localUser": "משתמש מקומי",
@@ -163,8 +163,8 @@
     "saved": "נשמר",
     "tabs": { "key": "מפתח Anthropic", "engine": "מנוע", "storage": "אחסון", "registries": "מאגרים" },
     "keySection": "מפתח API של Anthropic",
-    "keyServerNote": "מפתח ה-Anthropic שלכם נקבע על ידי המנהל.",
-    "keyServerNoteSaved": "מפתח ה-Anthropic שלכם נקבע על ידי המנהל; המפתח השמור אינו בשימוש.",
+    "keyServerNote": "החשבון הזה רץ על מפתח ה-Anthropic של השרת.",
+    "keyServerNoteSaved": "החשבון הזה רץ על מפתח ה-Anthropic של השרת; המפתח השמור אינו בשימוש.",
     "keyIntro": "מפתח משלכם: החילוץ ירוץ על חשבון ה-Anthropic שלכם במקום על מכסת הניסיון החינמית.",
     "keyPlaceholder": "sk-ant-…",
     "keySaved": "נשמר מפתח שמסתיים ב-{last4}",
@@ -204,7 +204,7 @@
       "UNAUTHENTICATED": "פג תוקף החיבור, היכנסו שוב.",
       "ANTHROPIC_KEY_INVALID": "Anthropic דחתה את המפתח הזה.",
       "ANTHROPIC_UNREACHABLE": "לא ניתן היה להגיע ל-Anthropic כדי לבדוק את המפתח.",
-      "KEY_POLICY_SERVER": "מפתח ה-Anthropic שלכם נקבע על ידי המנהל.",
+      "KEY_POLICY_SERVER": "החשבון הזה רץ על מפתח ה-Anthropic של השרת.",
       "generic": "משהו השתבש, נסו שוב."
     },
     "registries": {
@@ -224,9 +224,33 @@
       "checkNotLoaded": "הבדיקה פעילה, אך המאגרים עדיין לא הורדו — החילוצים יציינו זאת."
     }
   },
+  "clients": {
+    "title": "לקוחות", "intro": "האנשים והחברות שאת המסמכים שלהם אתם מריצים. לכל לקוח מפתחות API משלו, ואם תרצו, גם מפתח Anthropic משלו.",
+    "loading": "טוען לקוחות…", "loadFailed": "לא ניתן היה לטעון את הלקוחות.",
+    "empty": "אין לקוחות עדיין.", "emptyText": "הוסיפו לקוח כדי לתת לו מפתחות API ולהריץ את המסמכים שלו.",
+    "new": "לקוח חדש", "newText": "ללקוח יש מפתחות API משלו. אפשר להוסיף לו מפתח Anthropic אחר כך.",
+    "namePlaceholder": "שם הלקוח", "notePlaceholder": "הערה (לא חובה)", "create": "יצירת לקוח", "createFailed": "לא ניתן היה ליצור את הלקוח, נסו שוב.",
+    "colName": "לקוח", "colPayer": "משלם", "colKeys": "מפתחות פעילים", "colCreated": "נוצר",
+    "payer": { "client": "מפתח הלקוח …{last4}", "owner": "המפתח שלכם …{last4}", "server": "מפתח השרת", "none": "אין מפתח", "local": "מנוע מקומי" },
+    "detailTitle": "לקוח", "detailIntro": "שם, מפתח Anthropic ומפתחות API של לקוח אחד.",
+    "details": "פרטים", "save": "שמירה", "saved": "נשמר", "saveFailed": "לא ניתן היה לשמור, נסו שוב.",
+    "anthropicKey": "מפתח Anthropic",
+    "keyIntro": "בלי מפתח משלו, המסמכים של הלקוח רצים על המפתח שמופיע למעלה. הוסיפו את מפתח ה-Anthropic של הלקוח כדי לחייב את חשבונו.",
+    "keyIntroSet": "המסמכים של הלקוח רצים על מפתח ה-Anthropic שלו. אפשר להחליף או להסיר אותו למטה.",
+    "keySaved": "מפתח שמור שמסתיים ב-{last4}", "keyPlaceholder": "sk-ant-…", "keySave": "שמירת מפתח", "keyReplace": "החלפת מפתח", "keyRemove": "הסרת מפתח",
+    "keyFailed": "לא ניתן היה לעדכן את המפתח, נסו שוב.",
+    "apiKeys": "מפתחות API", "apiKeysIntro": "מפתח של לקוח קורא ומחלץ רק את המסמכים של אותו לקוח. הוא מוצג פעם אחת, בעת היצירה.",
+    "delete": "מחיקת לקוח", "deleted": "הלקוח נמחק.", "deleteFailed": "לא ניתן היה למחוק את הלקוח, נסו שוב.",
+    "confirmDelete": "למחוק את {name}? מפתחות ה-API שלו מפסיקים לעבוד והתוצאות השמורות שלו נמחקות; ההיסטוריה שלו נשארת בדוחות.",
+    "errors": {
+      "INVALID_NAME": "השם חייב להכיל 1 עד 64 תווים.", "INVALID_NOTE": "ההערה יכולה להכיל עד 500 תווים.",
+      "KEY_LIMIT": "ללקוח כבר יש 20 מפתחות פעילים — בטלו אחד קודם.",
+      "ANTHROPIC_KEY_INVALID": "Anthropic דחתה את המפתח.", "ANTHROPIC_UNREACHABLE": "לא ניתן היה להגיע ל-Anthropic כדי לאמת את המפתח — נסו שוב."
+    }
+  },
   "users": {
     "title": "משתמשים", "loading": "טוען משתמשים…", "loadFailed": "לא ניתן היה לטעון את המשתמשים.",
-    "intro": "כל מי שנכנס למערכת. מכסת הניסיון היא {n} מסמכים; מנהל המערכת רץ על מפתח ה-Anthropic של השרת ללא הגבלה.",
+    "intro": "כל מי שנכנס למערכת. מכסת הניסיון היא {n} מסמכים; מנהל המערכת וכל מנהל לקוחות שרץ על מפתח ה-Anthropic של השרת פועלים ללא הגבלה.",
     "colUser": "משתמש", "colRole": "תפקיד", "colTrial": "ניסיון", "colDocs": "מסמכים", "colMonth": "החודש", "colLastSeen": "נראה לאחרונה",
     "role": { "admin": "מנהל מערכת", "manager": "מנהל לקוחות", "user": "משתמש" }, "keyPolicy": { "server": "מפתח השרת", "own": "מפתח אישי" },
     "you": "את/ה", "unlimited": "ללא הגבלה", "keyRequired": "נדרש מפתח", "ofN": "{used} מתוך {n}", "byok": "מפתח משלו",
@@ -243,6 +267,7 @@
     "tabs": { "users": "משתמשים", "invitations": "הזמנות" },
     "deleteUser": "מחיקת משתמש",
     "confirmDelete": "פעולה זו מוחקת לצמיתות את החשבון {user}, את {n} המסמכים שלו עם התוצאות השמורות, את מפתחות ה-API ואת ההגדרות. אי אפשר לבטל אותה.",
+    "confirmDeleteManager": "הלקוחות שלו נמחקים גם הם: מפתחות ה-API שלהם מפסיקים לעבוד והתוצאות השמורות שלהם נמחקות. היסטוריית המסמכים של הלקוחות נשארת בדוחות.",
     "deleted": "{user} נמחק.",
     "selfDelete": "אי אפשר למחוק את החשבון שלך.",
     "deleteFailed": "Clerk לא מחק את החשבון; דבר לא הוסר.",

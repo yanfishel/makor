@@ -79,7 +79,7 @@ export const handleApiPatchSettings = (request: Request, deps: SettingsDeps) => 
 });
 
 export const handlePutAnthropicKey = (request: Request, deps: SettingsDeps) => requireSession(request, deps, async (p) => {
-  if (!anthropicKeyEditable(deps.config.authMode, getUser(deps.db, p.userId))) return apiError(409, "KEY_POLICY_SERVER", "Your Anthropic key is chosen by the admin");
+  if (!anthropicKeyEditable(deps.config.authMode, getUser(deps.db, p.userId))) return apiError(409, "KEY_POLICY_SERVER", "This account runs on the server's Anthropic key");
   const body = await readJson<{ key?: unknown }>(request);
   const key = typeof body?.key === "string" ? body.key.trim() : "";
   if (!key) return apiError(400, "INVALID_BODY", "key required");

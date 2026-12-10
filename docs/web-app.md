@@ -418,6 +418,12 @@ it pending). Clerk is reached through `ClerkAdminPort` (`lib/clerk-admin.ts`), i
 `deps.clerkAdmin`; log lines carry Clerk's status and error code, never an address. The
 `Users` nav link and `/app/users` exist for admins only (a plain user gets 404).
 
+`/app/clients` (`ClientsPanel`: the list and a "New client" dialog) and `/app/clients/:id`
+(`ClientDetail`: name and note, the client's Anthropic key, its API keys with `KeyReveal`, delete)
+and their `Clients` nav link exist for the admin and managers (anyone else gets 404). The
+`PayerChip` names who pays for a client's extractions (`client` key, the owner's key, the server's
+key, or `none`, the destructive tone); its colours are `payerChipClass` in `lib/chip-tone.ts`.
+
 `/app/users` is `AdminUsers` (`components/AdminUsers.tsx`): in clerk mode two `LineTabs`, Users
 and Invitations, picked by `?tab=`; in none mode there is only the Users tab (rendered without
 the tab strip). The invitations tab (`InvitationsPanel`) is the invite form plus a table of
