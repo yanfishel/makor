@@ -130,6 +130,21 @@ describe("adminOverview", () => {
   });
 });
 
+describe("adminOverview and a demoted manager", () => {
+  it("lists a role-user owner of clients with their totals and counts them in the total", () => {
+    const d = seed();
+    user(d, "u2", "user", "u2@example.com");
+    client(d, "c9", "u2", "Demoted's client");
+    doc(d, { userId: "u2", clientId: "c9", costUsd: 5, keySource: "server", tokensIn: 4 });
+    const r = adminOverview(d, PERIOD);
+    expect(r.owners.map((o) => o.ownerId).sort()).toEqual(["a1", "gone", "m1", "m2", "u2"]);
+    expect(r.owners.find((o) => o.ownerId === "u2")).toMatchObject({ role: "user", deleted: false, clients: 1, total: { docs: 1, costUsd: 5, tokensIn: 4 } });
+    expect(r.owners.find((o) => o.ownerId === "u1")).toBeUndefined();
+    expect(r.total.docs).toBe(9);
+    expect(r.total.costUsd).toBe(9);
+  });
+});
+
 describe("defaultPeriod", () => {
   it("is the first of this UTC month to today", () => {
     expect(defaultPeriod(new Date("2026-12-11T23:30:00Z"))).toEqual({ from: "2026-12-01", to: "2026-12-11" });

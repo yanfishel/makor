@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { apiKeys, clients, documents, users } from "@/lib/db/schema";
 import { PENDING_STATUS, scopeWhere, type DocumentMeta, type Scope } from "@/lib/documents";
@@ -112,13 +112,17 @@ export function reportDocuments(db: Db, scope: Scope, period: Period, page: numb
 export interface OwnerSummary { ownerId: string; email: string | null; role: Role | null; keyPolicy: KeyPolicy | null; deleted: boolean; clients: number; total: Totals }
 
 /**
- * The admin and every manager (even with no documents), plus each user_id that has client documents in
+ * The admin, every manager (even with no documents), every user who owns a client or a client document (e.g. a demoted manager), plus each user_id that has client documents in
  * the period but no `users` row (a deleted manager: `deleted`, no e-mail). Plain users are not listed
  * and not in the total. `clients` counts the owner's clients that are not deleted.
  */
 export function adminOverview(db: Db, period: Period): { owners: OwnerSummary[]; total: Totals } {
   const rows = buckets(db, periodWhere(period));
-  const people = db.select().from(users).where(inArray(users.role, ["admin", "manager"])).all();
+  /* A demoted manager keeps their clients and history (they come back with the role): any user who owns a
+   * client row or a document with a client_id stays listed, with the role they have now. */
+  const withClients = db.selectDistinct({ id: clients.ownerId }).from(clients).all().map((r) => r.id);
+  const withClientDocs = db.selectDistinct({ id: documents.userId }).from(documents).where(sql`${documents.clientId} is not null`).all().map((r) => r.id);
+  const people = db.select().from(users).where(or(inArray(users.role, ["admin", "manager"]), inArray(users.userId, [...withClients, ...withClientDocs]))).all();
   const known = new Set(db.select({ id: users.userId }).from(users).all().map((u) => u.id));
   const vanished = [...new Set(rows.filter((b) => b.clientId !== null && !known.has(b.userId)).map((b) => b.userId))];
   const liveClients = new Map(db.select({ ownerId: clients.ownerId, n: count() }).from(clients).where(sql`${clients.deletedAt} is null`).groupBy(clients.ownerId).all().map((r) => [r.ownerId, r.n]));
