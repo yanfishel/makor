@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "Makor", "extract": "Extract", "dashboard": "Dashboard", "keys": "API keys", "settings": "Settings", "signIn": "Sign in", "localMode": "Local mode",
-    "extractCta": "Extract a document", "docs": "API reference", "about": "About", "users": "Users", "documents": "Documents", "registries": "Registries",
+    "extractCta": "Extract a document", "docs": "API reference", "about": "About", "users": "Users", "clients": "Clients", "documents": "Documents", "registries": "Registries",
     "copy": "Copy", "copied": "Copied", "cancel": "Cancel", "openApp": "Open app", "menu": "Menu", "language": "Language",
     "theme": { "toggle": "Theme", "light": "Light", "dark": "Dark", "system": "System" },
     "localUser": "Local user",
@@ -163,8 +163,8 @@
     "saved": "Saved",
     "tabs": { "key": "Anthropic key", "engine": "Engine", "storage": "Storage", "registries": "Registries" },
     "keySection": "Anthropic API key",
-    "keyServerNote": "Your Anthropic key is chosen by the admin.",
-    "keyServerNoteSaved": "Your Anthropic key is chosen by the admin; the saved key is not used.",
+    "keyServerNote": "This account runs on the server's Anthropic key.",
+    "keyServerNoteSaved": "This account runs on the server's Anthropic key; the saved key is not used.",
     "keyIntro": "Bring your own key: extraction then runs on your Anthropic account instead of the free trial.",
     "keyPlaceholder": "sk-ant-…",
     "keySaved": "Saved key ending in {last4}",
@@ -204,7 +204,7 @@
       "UNAUTHENTICATED": "Your session has expired, sign in again.",
       "ANTHROPIC_KEY_INVALID": "Anthropic rejected this key.",
       "ANTHROPIC_UNREACHABLE": "Could not reach Anthropic to check the key.",
-      "KEY_POLICY_SERVER": "Your Anthropic key is chosen by the admin.",
+      "KEY_POLICY_SERVER": "This account runs on the server's Anthropic key.",
       "generic": "Something went wrong, try again."
     },
     "registries": {
@@ -224,9 +224,33 @@
       "checkNotLoaded": "The check is on, but the registries have not been downloaded yet — extractions will say so."
     }
   },
+  "clients": {
+    "title": "Clients", "intro": "The people and companies whose documents you run. Each client has its own API keys and, if you like, its own Anthropic key.",
+    "loading": "Loading clients…", "loadFailed": "Could not load clients.",
+    "empty": "No clients yet.", "emptyText": "Add a client to give it API keys and run its documents.",
+    "new": "New client", "newText": "A client gets its own API keys. You can add an Anthropic key for it afterwards.",
+    "namePlaceholder": "Client name", "notePlaceholder": "Note (optional)", "nameLabel": "Name", "noteLabel": "Note", "create": "Create client", "createFailed": "Could not create the client, try again.",
+    "colName": "Client", "colPayer": "Paid by", "colKeys": "Active keys", "colCreated": "Created",
+    "payer": { "client": "Client key", "owner": "Your key", "server": "Server key", "none": "No key", "local": "Local engine" },
+    "detailTitle": "Client", "detailIntro": "Name, Anthropic key and API keys of one client.",
+    "details": "Details", "save": "Save", "saved": "Saved", "saveFailed": "Could not save, try again.",
+    "anthropicKey": "Anthropic key",
+    "keyIntro": "Without a key of its own, this client's documents run on the key shown above. Add the client's Anthropic key to bill its documents to its own account.",
+    "keyIntroSet": "This client's documents run on its own Anthropic key. Replace or remove it below.",
+    "keySaved": "Saved key ending in {last4}", "keyPlaceholder": "sk-ant-…", "keySave": "Save key", "keyReplace": "Replace key", "keyRemove": "Remove key",
+    "keyFailed": "Could not update the key, try again.",
+    "apiKeys": "API keys", "apiKeysIntro": "A client's key reads and extracts only that client's documents. It is shown once at creation.",
+    "delete": "Delete client", "deleted": "Client deleted.", "deleteFailed": "Could not delete the client, try again.",
+    "confirmDelete": "Delete {name}? Its API keys stop working and its stored results are erased; its history stays in reports.",
+    "errors": {
+      "INVALID_NAME": "The name must be 1 to 64 characters.", "INVALID_NOTE": "The note must be at most 500 characters.",
+      "KEY_LIMIT": "This client already has 20 active keys — revoke one first.",
+      "ANTHROPIC_KEY_INVALID": "Anthropic rejected this key.", "ANTHROPIC_UNREACHABLE": "Could not reach Anthropic to verify the key — try again."
+    }
+  },
   "users": {
     "title": "Users", "loading": "Loading users…", "loadFailed": "Could not load users.",
-    "intro": "Everyone who has signed in. The trial cap is {n} documents; the admin runs on the server's Anthropic key without a cap.",
+    "intro": "Everyone who has signed in. The trial cap is {n} documents; the admin, and any manager on the server's Anthropic key, run without a cap.",
     "colUser": "User", "colRole": "Role", "colTrial": "Trial", "colDocs": "Documents", "colMonth": "This month", "colLastSeen": "Last seen",
     "role": { "admin": "Admin", "manager": "Manager", "user": "User" }, "keyPolicy": { "server": "Server key", "own": "Own key" },
     "you": "you", "unlimited": "unlimited", "keyRequired": "key required", "ofN": "{used} of {n}", "byok": "own key",
@@ -243,6 +267,8 @@
     "tabs": { "users": "Users", "invitations": "Invitations" },
     "deleteUser": "Delete user",
     "confirmDelete": "This permanently deletes the account {user}, its {n} documents with their stored results, its API keys and settings. It cannot be undone.",
+    "confirmDeleteOwn": "This permanently deletes the account {user}, its own documents with their stored results, its API keys and settings. It cannot be undone.",
+    "confirmDeleteManager": "Their clients are deleted too: the clients' API keys stop working and their stored results are erased. Their clients' document history is kept in reports.",
     "deleted": "{user} deleted.",
     "selfDelete": "You cannot delete your own account.",
     "deleteFailed": "Clerk did not delete the account; nothing was removed.",
@@ -334,7 +360,7 @@
     "toc": "On this page",
     "title": "API reference",
     "intro": "The web app on your site's origin serves the public API; the extraction engine behind it is never exposed. Every response is JSON.",
-    "auth": { "title": "Authentication", "text": "Create a key under API keys in the app (it is shown once) and send it as a bearer token. Keys work in both the cloud and the self-hosted variant." },
+    "auth": { "title": "Authentication", "text": "Create a key under API keys in the app (it is shown once) and send it as a bearer token. Keys work in both the cloud and the self-hosted variant. An admin or a manager issues a client's keys on that client's page — see *Client keys*." },
     "image": { "title": "Image requirements", "items": ["One document per image or PDF page; only a PDF's first page is read. A card with its sefach sheet on one A4, or a cheque's front and back on one scan, count as one document.", "Formats: JPEG, PNG, WebP or PDF, up to 30 MB.", "Resolution: 150 dpi or more. Below 150 dpi reading quality is not guaranteed.", "The whole document in the frame, flat and evenly lit, no glare; a scan beats a photo.", "The response reports each document's estimated resolution in `regions[].dpi` and adds a warning below 150 dpi."] },
     "endpointGroups": { "extraction": "Extraction", "search": "Registries search", "settings": "Settings" },
     "limits": { "title": "Limits", "items": [
@@ -344,13 +370,13 @@
       "Waiting: an extraction can take up to 10 minutes including its place in the engine's queue; a full queue answers `503` with `Retry-After`.",
       "Trial: in the cloud a new account reads a limited number of documents on the service's own key, then `402 TRIAL_EXHAUSTED` — add your Anthropic key in settings to go on.",
       "Registries search: up to 50 rows per source with the true `total`; a query needs a number, an account or at least two letters of a name.",
-      "Stored results: a result is kept only while `store_results` is on; a key can turn it off, and only the signed-in UI turns it on."
+      "Stored results: a result is kept only while `store_results` is on; an account's own key can turn it off, and only the signed-in UI turns it on."
     ] },
     "snippetTitles": { "extract": "Extract a document and check it against the registries", "search": "Search the registries", "settings": "Read and change the settings" },
     "endpointsTitle": "Endpoints", "colMethod": "Method", "colPath": "Path", "colDescription": "Description",
     "endpoints": {
-      "extract": "Multipart field `file` (image or PDF, ≤ 30 MB; a PDF's first page is read, further pages are reported in `warnings`; pages are downscaled to an A4-at-300-dpi long edge on ingest) → fields with per-field confidence, validation report, warnings, detected regions, plus `meta` (`document_id`, `mode`, `trial_remaining`, `backend`, `model`). Wait up to ENGINE_TIMEOUT_MS (10 min by default) — requests queue behind each other. Scan at 150 dpi or more (see *Image requirements*). Optional multipart field `check_registries` — lower-case `true` / `false` only (a Python `True` is not lower-case and gets `400 INVALID_BODY`) — runs or skips the registries check for this request, whatever the settings say.",
-      "usage": "Mode (`local` / `trial` / `byok`), trial counters (`trial_remaining` is null and `unlimited` true when the server's key pays, with no trial cap), documents this month, lifetime total.",
+      "extract": "Multipart field `file` (image or PDF, ≤ 30 MB; a PDF's first page is read, further pages are reported in `warnings`; pages are downscaled to an A4-at-300-dpi long edge on ingest) → fields with per-field confidence, validation report, warnings, detected regions, plus `meta` (`document_id`, `mode`, `trial_remaining`, `backend`, `model`). Wait up to ENGINE_TIMEOUT_MS (10 min by default) — requests queue behind each other. Scan at 150 dpi or more (see *Image requirements*). Optional multipart field `check_registries` — lower-case `true` / `false` only (a Python `True` is not lower-case and gets `400 INVALID_BODY`) — runs or skips the registries check for this request, whatever the settings say. Optional multipart field `model` — one of {models} — reads this request with that cloud model instead of the settings' model; only on the anthropic backend, so a self-hosted instance on Ollama, or with no backend chosen, answers `400 INVALID_MODEL`, as does any other value. A client key cannot read the settings, so this is where it picks a model.",
+      "usage": "Mode (`local` / `trial` / `byok`), trial counters (`trial_remaining` is null and `unlimited` true when the server's key pays, with no trial cap), documents this month, lifetime total. With a client key: that client's documents, and null trial counters.",
       "settingsGet": "The key owner's settings: `store_results`, `check_registries`, `backend`, `model`, `local_model`, plus `model_choices` and `default_model`. The Anthropic key is never shown.",
       "settingsPatch": "JSON with any of `store_results`, `check_registries` (booleans), `model`, `backend`, `local_model` → the same body as GET. The settings page's rules apply: in the cloud `model` must be one of `model_choices`; `backend` and `local_model` apply to a self-hosted instance only. A key may turn `store_results` off but not on (`403 SESSION_REQUIRED`, nothing applied; sending `true` while it is already on is fine): storing results is switched on in the signed-in UI only, so a leaked key cannot start keeping documents; the Anthropic key and API keys stay session-only too.",
       "registriesSearch": "Searches the downloaded registries like the Registries page: filled fields combine (AND), name words match as prefixes, up to 50 rows per source with the true `total`. → `groups[]` (sources with results first: `source`, `loaded`, `data_date`, `fetched_at`, `total`, `name_only`, `rows`) — `name_only` marks a row of a designation list (NBCTF or WMD) matched by name alone, with no ID, so verify it — and `skipped[]` (`source`, `missing`: the filled fields that source does not carry). Not counted as usage.",
@@ -359,25 +385,27 @@
       "documentDelete": "Deletes that stored result → 204.",
       "documentsDeleteAll": "Deletes every stored result → { \"deleted\": n }."
     },
-    "sessionOnly": "Key management (/api/keys*), the settings page's own routes (/api/settings*, including the Anthropic key) and the registries status (/api/registries) are UI-only: they accept the browser session and answer 403 SESSION_REQUIRED to a bearer key. A key reads and changes its owner's settings through /api/v1/settings.",
+    "sessionOnly": "Key management (/api/keys*), client management (/api/clients*), the settings page's own routes (/api/settings*, including the Anthropic key) and the registries status (/api/registries) are UI-only: they accept the browser session and answer 403 SESSION_REQUIRED to a bearer key. A key reads and changes its owner's settings through /api/v1/settings.",
+    "clientKeys": {"title": "Client keys", "text": "An admin or a manager issues a client's keys on that client's page in the app. A client key works like any key, with the differences in the table; it stops working (`401 TOKEN_INVALID`) when it is revoked, when its client is deleted, or while whoever issued it is no longer a manager. The settings are the manager's: a client key works under them but never reads or changes them.", "colClient": "Client key", "colOwner": "The account's own key", "rows": {"extract": {"client": "Yes; the document is the client's. The client's Anthropic key pays if one is saved, else the key that pays for the manager's own documents.", "owner": "Yes; the account's own document."}, "search": {"client": "Yes.", "owner": "Yes."}, "documents": {"client": "Only this client's documents, including their stored results.", "owner": "Only the account's own documents — never its clients'."}, "usage": {"client": "This client's counts; `trial_*` are null, `unlimited` is true when the server's key pays and `byok` when the manager's or the client's key does.", "owner": "The account's own counts."}, "settings": {"client": "`403 CLIENT_KEY_FORBIDDEN`.", "owner": "As described above."}}},
     "responseTitle": "Response shape", "responseItems": ["Dates are ISO everywhere; `date_of_expiry` of a disability_card is an ISO month (`2031-03`).", "`validation.overall`: verified / partial / unverified / mismatch. Documents without an MRZ (old laminated cards, the disability card) are unverified by design.", "`document_type`: teudat_zehut, teudat_zehut_back, teudat_zehut_sefach, israeli_passport, foreign_passport, israeli_drivers_license, cheque, cheque_back, senior_citizen_card, disability_card, weapon_license, unreadable, not_a_document.", "A foreign_passport carries Latin names, passport number, nationality, sex and dates — no Hebrew names, no Israeli ID number. A disability_card carries names in both scripts, id_number, file_number and date_of_expiry.", "senior_citizen_card and weapon_license are read with the generic schema: best effort, with a warning.", "`not_a_document` (HTTP 200, `fields: {}`): no supported document on the page; `regions[]` lists what was seen as `skipped`. `other` appears in `regions[]` only.", "Several documents on one page: one document and its companions (card + sefach, cheque front + back) are read, the rest is `skipped`.", "`regions[]`: one entry per document found — `bbox_2d` is `[x1, y1, x2, y2]` in the range 0–1000 of the page's width and height (for a PDF, of the engine's own render), beside that region's type and its estimated resolution (`dpi`).", "`sefach` carries the appendix sheet when the page held one (null otherwise), and `usage[]` the token counts of every model call, so a caller can price a request itself.", "`registries` is null unless the request's `check_registries` field, or (when absent) the owner's setting, is on. Then: every source (`id`, `loaded`, `data_date`), `matches[]`: `level` (alert/info), `source`, `by` (id/account/name), `field`, `record`.", "`registries.checked` lists the keys looked up in at least one downloaded source (id_number, spouse_id_number, child_id_number, drawer_id_number, guarantor_id_number, account, name_he, name_en); empty means nothing was looked up — not a clean result.", "Name matches are whole-word matches against the designated individuals of the NBCTF and WMD lists — verify them. A check that could not run is `{\"error\": \"REGISTRIES_UNAVAILABLE\"}`; it never fails the extraction."],
     "cost": {"title": "Cost figures", "text": "The Cost column and the dashboard totals are computed locally from the engine's per-call token counts at Anthropic list prices as of {date} (input, output, cache read and cache write, per model). They are an estimate: prices change and this table is updated by hand — the usage page of your Anthropic account is the bill. An Ollama document costs nothing and shows a dash."},
     "errorsTitle": "Errors", "errorsText": "Every error carries a machine-readable code; extra fields depend on the code.",
     "colStatus": "Status", "colCode": "Code",
     "errors": {
-      "TOKEN_INVALID": "Unknown, malformed or revoked key.",
+      "TOKEN_INVALID": "Unknown, malformed or revoked key — or a client key whose client was deleted, or whose issuer is no longer a manager or the admin.",
       "UNAUTHENTICATED": "No credentials (cloud mode).",
       "TRIAL_EXHAUSTED": "Free documents used up — add an Anthropic key in settings.",
-      "ANTHROPIC_KEY_REQUIRED": "A manager whose key policy is their own Anthropic key has none saved — add it in settings.",
+      "ANTHROPIC_KEY_REQUIRED": "A manager whose key policy is their own Anthropic key has none saved — add it in settings. Through a client key with no Anthropic key of its own, the manager must add theirs.",
       "NO_FILE": "No `file` part in the request.",
       "NOT_IMAGE": "The file is not an image or a PDF.",
       "INVALID_BODY": "A field has the wrong type or value (e.g. `check_registries` is not true/false).",
-      "INVALID_MODEL": "`model` is not one of `model_choices`.",
+      "INVALID_MODEL": "`model` is not one of the model choices (`model_choices` in the settings; the list under `POST /api/v1/extract`), or an extraction named a model on a backend other than anthropic.",
       "INVALID_QUERY": "A registries search needs a number, an account or two letters of a name.",
       "RATE_LIMITED": "Over the key's request budget: 30 requests a minute on /api/v1/*, and a separate 20 for the registries search, by default. Retry after the `Retry-After` seconds (also `retry_after` in the body).",
-      "ANTHROPIC_KEY_INVALID": "Anthropic rejected the key saved in settings.",
+      "ANTHROPIC_KEY_INVALID": "Anthropic rejected the key saved in settings, or the client's key.",
       "SESSION_REQUIRED": "A session-only route was called with an API key.",
-      "NOT_FOUND": "No such document for this account.",
+      "CLIENT_KEY_FORBIDDEN": "A client key called `/api/v1/settings`: the settings belong to the admin or manager who issued it.",
+      "NOT_FOUND": "No such document for this key: the account's own documents, or with a client key that client's.",
       "NOT_STORED": "The document exists but its result was not stored.",
       "TOO_LARGE": "Over 30 MB.",
       "KEY_DECRYPT_FAILED": "The server's master key changed since the value was stored.",
@@ -413,7 +441,8 @@
           "title": "The service",
           "items": [
             "Makor reads photos and PDFs of Israeli identity documents, foreign passports and bank cheques and returns the fields it reads as structured data, with local check-digit validation and an optional check against public registries.",
-            "The service is free of charge and access is by invitation only. A limited number of documents runs on our Anthropic account; after that you may add your own Anthropic API key, and Anthropic bills you directly under its own terms. There is no payment relationship between you and us.",
+            "The service is free of charge and access is by invitation only. For a user, a limited number of documents runs on our Anthropic account; after that you may add your own Anthropic API key, and Anthropic bills you directly under its own terms. A manager we appoint runs on our account or on their own key, as we decide for that manager. There is no payment relationship between you and us.",
+            "A manager, and the admin, may register clients — people or organisations whose documents they send to the service — and issue each client its own API keys. A client has no account in the service: a client's key reads and extracts only that client's documents and works under the settings of the admin or manager who issued it. The manager may save the client's own Anthropic key for it; that client's documents are then read on that key, and Anthropic bills its holder.",
             "The source code is open under the MIT licence. A copy you install and run yourself (self-hosted) is not the service and is not covered by these terms; we have no access to it or to its data."
           ]
         },
@@ -433,8 +462,9 @@
           "items": [
             "You upload only documents you have a lawful right to process: your own, or other people's with their consent or another legal basis under the Privacy Protection Law, 5741-1981. You are responsible for informing those people and for your own obligations towards them.",
             "You do not use the service for anything unlawful — including forgery, identity theft, fraud, unlawful surveillance or profiling — and do not upload material you have no right to share.",
-            "You do not attempt to break, overload, probe or circumvent the service's security, limits or access controls, and do not resell the service or offer it to others as your own.",
-            "You keep your API keys and your Anthropic key secret and are responsible for everything done with them. Revoke a key you believe has been exposed."
+            "You do not attempt to break, overload, probe or circumvent the service's security, limits or access controls, and do not resell the service or offer it to others as your own; a manager serves their clients through the client keys the service issues, under these terms.",
+            "You keep your API keys and Anthropic keys — your own and your clients' — secret and are responsible for everything done with them. Revoke a key you believe has been exposed.",
+            "If you are a manager, you are responsible towards your clients as for any document you upload: a lawful basis for processing their documents, informing them, and giving a client's key to that client only. Revoke a client's key you believe has been exposed, or delete the client."
           ]
         },
         {
@@ -500,6 +530,7 @@
             "An uploaded image or PDF is used only to extract its fields. It is not stored: it is held in memory while the request runs and discarded when the result is returned. An upload larger than 1 MB is buffered in a temporary file on the server for the duration of the request and deleted when the request ends.",
             "The image, its file name and its size are never recorded, and uploads are never logged.",
             "Extracted values are returned to you. They are saved only if you turn on *Store extraction results* in the settings; the full result is then kept encrypted until you delete it — one document at a time or all at once.",
+            "A document sent with a client's key belongs to that client. Its result is stored only if *Store extraction results* is on in the settings of the admin or manager who issued the key, and it can be read only with that client's keys, which can also delete it — not on the manager's or the admin's pages, and not with any other key.",
             "Documents contain data of special sensitivity, such as identity numbers, dates of birth and bank accounts. When you upload someone else's document, you are responsible for having a lawful basis to do so (see the [Terms of Use]({terms}))."
           ]
         },
@@ -507,10 +538,20 @@
           "id": "stored",
           "title": "What we store",
           "items": [
-            "*Account*: your e-mail address, an internal user id, your role, the time you signed up and were last seen; invitation records (the invited address, who sent the invitation, dates and status).",
-            "*Per document*: time, status, document type, validation verdict, whether a sefach was present, mode (trial or own key), source (web or API), the API key used, engine and model, token counts, processing time, estimated cost, an error code, and a registry summary that names the lists that matched and how many times — without any values.",
-            "*Settings*: your preferences, and your Anthropic API key, encrypted, if you add one.",
+            "*Account*: your e-mail address, an internal user id, your role (and, for a manager, whether they run on the service's key or their own), the time you signed up and were last seen; invitation records (the invited address, who sent the invitation, dates and status).",
+            "*Per document*: time, status, document type, validation verdict, whether a sefach was present, mode, whose Anthropic key paid (the trial, the service's key, your own or the client's), the client the document was sent for, if any, source (web or API), the API key used, engine and model, token counts, processing time, estimated cost, an error code, and a registry summary that names the lists that matched and how many times — without any values.",
+            "*Settings*: your preferences, and your Anthropic API key, encrypted, if you add one (its last four characters are kept in clear, to identify it).",
+            "*Clients* (of managers and the admin): the client's name, an optional note, when it was created, changed and deleted, and the client's Anthropic key, encrypted, if one is saved — shown only by its last four characters, and verified with Anthropic when it is saved. A client's API keys are kept like any API key.",
             "*API keys*: a SHA-256 hash, the first 8 characters, the key's name and when it was created, last used and revoked. The key itself is shown once and never stored."
+          ]
+        },
+        {
+          "id": "clients",
+          "title": "Managers and clients",
+          "items": [
+            "A manager sees in the app their clients and those clients' API keys, and at most the document records of their clients (the metadata in the previous section) — never the values extracted from them. The admin may see the same records for every manager's clients, and never the results either.",
+            "An account's own pages — the dashboard, the documents list and a document's page — and the account's own API keys show only the account's own documents, not its clients' documents.",
+            "A client's Anthropic key is used only to read that client's documents."
           ]
         },
         {
@@ -525,7 +566,7 @@
           "id": "transfers",
           "title": "Transfers abroad",
           "items": [
-            "*Anthropic (United States)* reads the documents: the image, or parts of it, is sent to the Anthropic API for extraction, on our account or on your own key. Under Anthropic's [commercial terms](https://www.anthropic.com/legal/commercial-terms), it does not train models on this data, and it deletes API inputs and outputs within 30 days, except where it must keep them longer to enforce its usage policy or to comply with the law.",
+            "*Anthropic (United States)* reads the documents: the image, or parts of it, is sent to the Anthropic API for extraction, on our account, on your own key or on a client's key its manager saved. Under Anthropic's [commercial terms](https://www.anthropic.com/legal/commercial-terms), it does not train models on this data, and it deletes API inputs and outputs within 30 days, except where it must keep them longer to enforce its usage policy or to comply with the law.",
             "*Clerk (United States)* runs sign-in: your e-mail address, sign-in sessions and invitation e-mails are handled by Clerk under its [privacy policy](https://clerk.com/legal/privacy), and may be stored in the United States or other countries.",
             "By using the hosted service you consent to these transfers, under the Privacy Protection (Transfer of Data to Databases Abroad) Regulations, 5761-2001. If you do not consent, do not use the hosted service — the self-hosted variant with a local model keeps everything on your own machine."
           ]
@@ -541,7 +582,7 @@
           "id": "logs",
           "title": "Logs",
           "items": [
-            "The extraction engine logs counts and timings — image dimensions, token counts, durations — never images, prompts or extracted values. The web app logs internal ids when an error occurs. The reverse proxy keeps no access log."
+            "The extraction engine logs counts and timings — image dimensions, token counts, durations — never images, prompts or extracted values. The web app logs internal ids when an error occurs — never client names or keys. The reverse proxy keeps no access log."
           ]
         },
         {
@@ -555,8 +596,9 @@
           "id": "retention",
           "title": "Retention",
           "items": [
-            "Stored results are kept until you delete them or the account is deleted. The account, its document records and settings are kept for as long as the account exists. A revoked API key remains as a record. A temporary upload file exists only until its request ends.",
-            "When an account is deleted, its document records, stored results, API keys and settings are deleted with it; the invitation record (address and dates) is kept as the record of the access that was granted."
+            "Stored results are kept until you delete them, or until their account or client is deleted. The account, its document records and settings are kept for as long as the account exists. A revoked API key remains as a record. A temporary upload file exists only until its request ends.",
+            "When a client is deleted, its API keys are revoked, its stored results and its Anthropic key are erased, and the client's record (name, note and dates) and its document records are kept, without any extracted value, for accounting. A deleted client cannot be restored.",
+            "When an account is deleted, its own document records, stored results, API keys — its clients' included — and settings are deleted with it. A manager's clients are deleted as described above, and their document records are kept. The invitation record (address and dates) is kept as the record of the access that was granted."
           ]
         },
         {
@@ -564,7 +606,7 @@
           "title": "Your rights",
           "items": [
             "You may ask to see the personal data we hold about you, to correct it or to delete it — including your account and all its document records — under sections 13 and 14 of the Privacy Protection Law. [Send us the request by e-mail](mailto:{email}); we answer within 30 days.",
-            "You can delete stored results and remove your Anthropic key yourself at any time in the settings.",
+            "You can delete stored results and remove your Anthropic key yourself at any time in the settings. A manager removes a client's Anthropic key, revokes its API keys or deletes it on the client's page.",
             "If you believe your data has been mishandled, you may file a complaint with the Privacy Protection Authority."
           ]
         },
@@ -572,7 +614,7 @@
           "id": "security",
           "title": "Security",
           "items": [
-            "Connections are HTTPS only. Stored results and Anthropic keys are encrypted at rest with AES-256-GCM, API keys are kept only as hashes, and accounts are by invitation.",
+            "Connections are HTTPS only. Stored results and Anthropic keys, clients' included, are encrypted at rest with AES-256-GCM, API keys are kept only as hashes, and accounts are by invitation.",
             "No system is perfectly secure. If a security incident affects your data, we will act as the law requires, including notifying the Privacy Protection Authority and, where required, you."
           ]
         },

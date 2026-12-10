@@ -27,9 +27,9 @@ function setup(principal: Principal, sources = [tableSource("boi_severe", "x")])
     registries: openRegistriesDb(tmpRegistriesFile()), http: httpOf({}), sources,
   };
 }
-const admin: Principal = { userId: "user_admin", apiKeyId: null, via: "session" };
-const plain: Principal = { userId: "user_plain", apiKeyId: null, via: "session" };
-const viaKey: Principal = { userId: "user_admin", apiKeyId: "k1", via: "api" };
+const admin: Principal = { userId: "user_admin", apiKeyId: null, clientId: null, via: "session" };
+const plain: Principal = { userId: "user_plain", apiKeyId: null, clientId: null, via: "session" };
+const viaKey: Principal = { userId: "user_admin", apiKeyId: "k1", clientId: null, via: "api" };
 const get = () => new Request("http://x/api/registries");
 const post = () => new Request("http://x/api/admin/registries/refresh", { method: "POST" });
 

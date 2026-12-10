@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { getConfig, type AuthMode } from "@/lib/config";
 import { getDb, type Db } from "@/lib/db";
-import { apiKeys, users } from "@/lib/db/schema";
+import { apiKeys, clients, users } from "@/lib/db/schema";
 import { hashApiKey, isApiKeyToken } from "@/lib/api-keys";
 import type { AccountEmail } from "@/lib/invitations";
-import { registerSessionUser } from "@/lib/users";
+import { isOwnerRole, registerSessionUser } from "@/lib/users";
 
-export type Principal = { userId: string; apiKeyId: string | null; via: "session" | "api" };
+export type Principal = { userId: string; apiKeyId: string | null; clientId: string | null; via: "session" | "api" };
 
 export type AuthCode = "TOKEN_INVALID" | "UNAUTHENTICATED" | "INVITE_REQUIRED";
 
@@ -32,16 +32,22 @@ export async function getPrincipal(
     const db = deps.db ?? getDb();
     // Inner join `users`: a key survives its owner's row (deleteUserData removes the key too,
     // but a stray key must still never resolve to a user who no longer exists).
-    const row = db.select({ id: apiKeys.id, userId: apiKeys.userId, revokedAt: apiKeys.revokedAt })
+    const row = db.select({ id: apiKeys.id, userId: apiKeys.userId, revokedAt: apiKeys.revokedAt, clientId: apiKeys.clientId, role: users.role })
       .from(apiKeys).innerJoin(users, eq(users.userId, apiKeys.userId)).where(eq(apiKeys.hash, hashApiKey(token))).get();
     if (!row || row.revokedAt) throw new AuthError("TOKEN_INVALID", "Unknown or revoked API key");
+    // A client key works only while its client exists and is live, and its owner is still an admin or
+    // manager (a demoted manager's client keys sleep; re-promotion wakes them — a revoked key stays dead).
+    if (row.clientId !== null) {
+      const client = db.select({ ownerId: clients.ownerId, deletedAt: clients.deletedAt }).from(clients).where(eq(clients.id, row.clientId)).get();
+      if (!client || client.deletedAt !== null || client.ownerId !== row.userId || !isOwnerRole(row.role)) throw new AuthError("TOKEN_INVALID", "Unknown or revoked API key");
+    }
     db.update(apiKeys).set({ lastUsedAt: new Date().toISOString() }).where(eq(apiKeys.id, row.id)).run();
-    return { userId: row.userId, apiKeyId: row.id, via: "api" };
+    return { userId: row.userId, apiKeyId: row.id, clientId: row.clientId, via: "api" };
   }
   const now = (deps.now ?? (() => new Date()))();
   if (authMode === "none") {
     await registerSessionUser(deps.db ?? getDb(), "local", null, now);
-    return { userId: "local", apiKeyId: null, via: "session" };
+    return { userId: "local", apiKeyId: null, clientId: null, via: "session" };
   }
   // Dynamic import: @clerk/nextjs/server never enters the none-mode or test import graph.
   let lookup = deps.sessionUserId;
@@ -55,5 +61,5 @@ export async function getPrincipal(
   if (!userId) throw new AuthError("UNAUTHENTICATED", "Sign in required");
   const access = { adminEmail: deps.adminEmail !== undefined ? deps.adminEmail : getConfig().adminEmail, userEmails: userEmails ?? (async () => []) };
   if (!(await registerSessionUser(deps.db ?? getDb(), userId, access, now))) throw new AuthError("INVITE_REQUIRED", "Makor accounts are by invitation");
-  return { userId, apiKeyId: null, via: "session" };
+  return { userId, apiKeyId: null, clientId: null, via: "session" };
 }

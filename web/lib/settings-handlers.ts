@@ -59,12 +59,16 @@ export const handlePutSettings = (request: Request, deps: SettingsDeps) => requi
 
 /** GET /api/v1/settings — the five user settings and the model choices, for a key or a session. */
 export const handleApiGetSettings = (request: Request, deps: SettingsDeps) => withApiPrincipal(request, deps, "api", (p) =>
-  json(200, apiSettings(getSettings(deps.db, p.userId), deps.config.authMode)));
+  p.clientId ? clientKeyForbidden() : json(200, apiSettings(getSettings(deps.db, p.userId), deps.config.authMode)));
+
+/** The settings are the owner's; a client key inherits them but never reads or changes them. */
+const clientKeyForbidden = () => apiError(403, "CLIENT_KEY_FORBIDDEN", "A client key cannot read or change settings");
 
 /** PATCH /api/v1/settings — the settings page's own rules (settingsPatch); the Anthropic key and API keys stay session-only.
  * A key may turn store_results off but never on: a leaked key must not be able to start keeping
  * the owner's results and then read them back through /api/v1/documents. */
 export const handleApiPatchSettings = (request: Request, deps: SettingsDeps) => withApiPrincipal(request, deps, "api", async (p) => {
+  if (p.clientId) return clientKeyForbidden();
   const parsed = settingsPatch(await readJson(request), deps.config.authMode);
   if (parsed.error) return parsed.error;
   // Only a change from off to on is refused: a client that GETs the settings, edits one field and PATCHes the body back echoes store_results as it is.
@@ -75,7 +79,7 @@ export const handleApiPatchSettings = (request: Request, deps: SettingsDeps) => 
 });
 
 export const handlePutAnthropicKey = (request: Request, deps: SettingsDeps) => requireSession(request, deps, async (p) => {
-  if (!anthropicKeyEditable(deps.config.authMode, getUser(deps.db, p.userId))) return apiError(409, "KEY_POLICY_SERVER", "Your Anthropic key is chosen by the admin");
+  if (!anthropicKeyEditable(deps.config.authMode, getUser(deps.db, p.userId))) return apiError(409, "KEY_POLICY_SERVER", "This account runs on the server's Anthropic key");
   const body = await readJson<{ key?: unknown }>(request);
   const key = typeof body?.key === "string" ? body.key.trim() : "";
   if (!key) return apiError(400, "INVALID_BODY", "key required");

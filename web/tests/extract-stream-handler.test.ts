@@ -37,7 +37,7 @@ function setup(opts: { engine?: EngineStreamResult | Error; principal?: Principa
     db,
     config: getConfig({ AUTH_MODE: "none", ENGINE_URL: "http://e", ENGINE_SECRET: "s", MAKOR_MASTER_KEY: masterKey.toString("base64"), DATA_DIR: "/x", TRIAL_DOCS: "5", ENGINE_TIMEOUT_MS: String(opts.timeoutMs ?? 600000) }),
     masterKey,
-    principal: async () => opts.principal ?? { userId: "local", apiKeyId: null, via: "session" },
+    principal: async () => opts.principal ?? { userId: "local", apiKeyId: null, clientId: null, via: "session" },
     engineStream: async () => {
       if (opts.engine instanceof Error) throw opts.engine;
       return opts.engine ?? { status: 200, stream: lines([{ type: "page", seq: 1, t: 0, width: 10, height: 10 }, { type: "done", seq: 2, t: 9, result }]), body: null, retryAfter: null };
@@ -57,7 +57,7 @@ async function events(res: Response) {
 
 describe("handleExtractStream", () => {
   it("is session-only", async () => {
-    const { deps } = setup({ principal: { userId: "u", apiKeyId: "k", via: "api" } });
+    const { deps } = setup({ principal: { userId: "u", apiKeyId: "k", clientId: null, via: "api" } });
     const res = await handleExtractStream(request(), deps);
     expect(res.status).toBe(403);
     expect((await res.json()).error).toBe("SESSION_REQUIRED");

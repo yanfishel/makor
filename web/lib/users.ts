@@ -1,11 +1,12 @@
 import type { AuthMode } from "@/lib/config";
-import { count, desc, eq, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, max, sql } from "drizzle-orm";
+import { applyClientDeletion } from "@/lib/clients";
 import { chooseKey, ownKeyInput } from "@/lib/mode";
 import { modeSummary, type ModeSummary } from "@/lib/mode-summary";
 import type { Db } from "@/lib/db";
 import { admitSessionUser, normalizeEmail, type AccountEmail } from "@/lib/invitations";
 import { PAGE_SIZE, clampPage } from "@/lib/paging";
-import { apiKeys, documents, invitations, userSettings, users, type UserRow } from "@/lib/db/schema";
+import { apiKeys, clients, documents, invitations, userSettings, users, type UserRow } from "@/lib/db/schema";
 import { dashboardStats, ownScope, listDocuments, trialUsed, usageSummary, type DashboardStats, type DocumentMeta, type UsageSummary } from "@/lib/documents";
 
 export type Role = "admin" | "manager" | "user";
@@ -85,15 +86,20 @@ export function userByEmail(db: Db, email: string): UserRow | undefined {
 }
 
 /**
- * Everything the app holds for a user, in one transaction: documents (stored results
- * included), API keys, settings and the row. An accepted invitation keeps its row as a record,
+ * Everything the app holds for a user, in one transaction: their own documents (stored results
+ * included), all API keys, settings and the row. Their clients are deleted the usual way
+ * (`applyClientDeletion`): the clients' documents stay as metadata, their results gone. An accepted invitation keeps its row as a record,
  * unlinked from the user. False when there was no such user.
  */
 export function deleteUserData(db: Db, userId: string): boolean {
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     if (!getUser(t, userId)) return false;
-    t.delete(documents).where(eq(documents.userId, userId)).run();
+    const now = new Date();
+    for (const c of t.select({ id: clients.id }).from(clients).where(eq(clients.ownerId, userId)).all()) applyClientDeletion(t, c.id, now);
+    t.delete(documents).where(and(eq(documents.userId, userId), isNull(documents.clientId))).run();
+    // Whatever client rows remain (including ones no live client points at) keep their metadata but never a result.
+    t.update(documents).set({ resultEnc: null }).where(and(eq(documents.userId, userId), isNotNull(documents.clientId))).run();
     t.delete(apiKeys).where(eq(apiKeys.userId, userId)).run();
     t.delete(userSettings).where(eq(userSettings.userId, userId)).run();
     t.update(invitations).set({ acceptedUserId: null }).where(eq(invitations.acceptedUserId, userId)).run();

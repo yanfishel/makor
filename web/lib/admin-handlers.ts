@@ -59,7 +59,7 @@ export const handlePatchUser = (request: Request, id: string, deps: ReadDeps) =>
 export const handleDeleteUser = (request: Request, id: string, deps: ReadDeps) => requireAdmin(request, deps, async (p) => {
   const port = deps.config.authMode === "clerk" ? deps.clerkAdmin : undefined;
   if (!port) return apiError(404, "NOT_FOUND");
-  if (id === p.userId) return apiError(409, "SELF_DELETE", "Ask another admin to delete your account");
+  if (id === p.userId) return apiError(409, "SELF_DELETE", "You cannot delete your own account");
   if (!getUser(deps.db, id)) return apiError(404, "NOT_FOUND");
   try {
     await port.deleteUser(id);

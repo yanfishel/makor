@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import en from "@/messages/en.json";
 import he from "@/messages/he.json";
 import { ApiDocs } from "@/components/ApiDocs";
-import { ENDPOINTS, ERROR_CODES, EXAMPLE_RESPONSE, snippets } from "@/lib/api-reference";
+import { CLIENT_KEY_ROWS, ENDPOINTS, ERROR_CODES, EXAMPLE_RESPONSE, snippets } from "@/lib/api-reference";
+import { MODEL_CHOICES } from "@/lib/settings";
 
 describe("api reference", () => {
   it("lists the image requirements as short bullets: one document per page, what is not guaranteed", () => {
@@ -60,6 +61,26 @@ describe("api reference", () => {
         expect(code).toContain("Bearer ak_");
         for (const needle of needles) expect(code.toLowerCase()).toContain(needle.toLowerCase());
       }
+    }
+  });
+  it("states what a client key can do, between the endpoints and the limits, with CLIENT_KEY_FORBIDDEN for the settings", () => {
+    const html = renderToStaticMarkup(createElement(ApiDocs, { m: en.docs, siteUrl: "https://makor.example" }));
+    const at = (id: string) => html.indexOf(`id="${id}"`);
+    expect(at("client-keys")).toBeGreaterThan(at("endpoints-settings"));
+    expect(at("limits")).toBeGreaterThan(at("client-keys"));
+    const section = html.slice(at("client-keys"), at("limits"));
+    for (const r of CLIENT_KEY_ROWS) {
+      for (const messages of [en, he]) expect(messages.docs.clientKeys.rows).toHaveProperty(r.key);
+      for (const path of r.paths) expect(section).toContain(path);
+    }
+    expect(section).toContain("CLIENT_KEY_FORBIDDEN");
+    expect(ERROR_CODES.map((e) => e.code)).toContain("CLIENT_KEY_FORBIDDEN");
+  });
+  it("names the models an extraction's `model` field accepts, since a client key cannot read the settings", () => {
+    for (const messages of [en, he]) {
+      const html = renderToStaticMarkup(createElement(ApiDocs, { m: messages.docs, siteUrl: "https://makor.example" }));
+      for (const m of MODEL_CHOICES) expect(html).toContain(m.id);
+      expect(html).not.toContain("{models}");
     }
   });
   it("every endpoint and error code has a description in both languages", () => {

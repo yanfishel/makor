@@ -30,7 +30,7 @@ function setup(opts: { authMode?: "clerk" | "none"; engine?: EngineResult | Erro
     db,
     config: getConfig({ AUTH_MODE: opts.authMode ?? "none", ENGINE_URL: "http://e", ENGINE_SECRET: "s", MAKOR_MASTER_KEY: masterKey.toString("base64"), DATA_DIR: "/x", TRIAL_DOCS: String(opts.trialDocs ?? 5), NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_x", CLERK_SECRET_KEY: "sk_test_y", ...opts.env }),
     masterKey,
-    principal: async () => opts.principal ?? { userId: "local", apiKeyId: null, via: "session" },
+    principal: async () => opts.principal ?? { userId: "local", apiKeyId: null, clientId: null, via: "session" },
     engine: async (file, filename, overrides) => {
       calls.push({ filename, overrides, size: file.size });
       if (opts.engine instanceof Error) throw opts.engine;
@@ -159,14 +159,14 @@ describe("handleExtract — local mode", () => {
     expect(db.select().from(documents).all()[0]).toMatchObject({ status: 504, errorCode: "ENGINE_TIMEOUT" });
   });
   it("source is api when the principal came from a key", async () => {
-    const { db, deps } = setup({ principal: { userId: "u1", apiKeyId: "k1", via: "api" } });
+    const { db, deps } = setup({ principal: { userId: "u1", apiKeyId: "k1", clientId: null, via: "api" } });
     await handleExtract(request(), deps);
     expect(db.select().from(documents).all()[0]).toMatchObject({ source: "api", apiKeyId: "k1" });
   });
 });
 
 describe("handleExtract — clerk mode (trial/byok)", () => {
-  const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+  const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
   it("runs the trial on the engine's own key and counts down", async () => {
     const { deps, calls } = setup({ authMode: "clerk", principal: p, trialDocs: 2 });
     const body = await (await handleExtract(request(), deps)).json();
@@ -234,7 +234,7 @@ describe("handleExtract — plan 2 mappings", () => {
     expect(db.select().from(documents).all()).toHaveLength(2);
   });
   it("402 records a trial row", async () => {
-    const { db, deps } = setup({ authMode: "clerk", principal: { userId: "user_1", apiKeyId: null, via: "session" }, trialDocs: 0 });
+    const { db, deps } = setup({ authMode: "clerk", principal: { userId: "user_1", apiKeyId: null, clientId: null, via: "session" }, trialDocs: 0 });
     expect((await handleExtract(request(), deps)).status).toBe(402);
     expect(db.select().from(documents).all()[0]).toMatchObject({ status: 402, errorCode: "TRIAL_EXHAUSTED", mode: "trial" });
   });
@@ -242,7 +242,7 @@ describe("handleExtract — plan 2 mappings", () => {
 
 describe("handleExtract — trial reservation", () => {
   it("two concurrent trial requests with one slot: one runs, one gets 402", async () => {
-    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
     const { db, deps } = setup({ authMode: "clerk", principal: p, trialDocs: 1 });
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
@@ -280,7 +280,7 @@ describe("handleExtract — key forwarding and model allow-list", () => {
     expect(calls[0].overrides).toEqual({ backend: "ollama" });
   });
   it("clerk mode ignores a model outside the allow-list", async () => {
-    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
     const { db, deps, calls } = setup({ authMode: "clerk", principal: p });
     db.insert(userSettings).values({ userId: "user_1", model: "claude-opus-4-1", anthropicKeyEnc: encrypt("sk-ant-u", masterKey), updatedAt: "x" }).run();
     await handleExtract(request(), deps);
@@ -290,7 +290,7 @@ describe("handleExtract — key forwarding and model allow-list", () => {
 
 describe("handleExtract — pending window follows the engine timeout", () => {
   it("a pending trial row older than timeout+60s no longer blocks a new request", async () => {
-    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
     const { db, deps } = setup({ authMode: "clerk", principal: p, trialDocs: 1, env: { ENGINE_TIMEOUT_MS: "60000" } });
     const stale = new Date(deps.now!().getTime() - 130_000).toISOString();   // > 60 s + 60 s
     startDocument(db, { id: "old", userId: "user_1", mode: "trial", source: "ui", createdAt: stale });
@@ -300,7 +300,7 @@ describe("handleExtract — pending window follows the engine timeout", () => {
 
 describe("handleExtract — unlimited users (admin)", () => {
   it("an admin past the cap is served on the server key: no reservation, no remaining, no X-Anthropic-Key", async () => {
-    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
     const { db, deps, calls } = setup({ authMode: "clerk", principal: p, trialDocs: 1 });
     ensureUser(db, "user_1", deps.now!());   // first user → admin
     for (let i = 0; i < 3; i++) {
@@ -314,7 +314,7 @@ describe("handleExtract — unlimited users (admin)", () => {
 });
 
 describe("handleExtract — which key pays", () => {
-  const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+  const p: Principal = { userId: "user_1", apiKeyId: null, clientId: null, via: "session" };
   /** user_1 with the given role; a first registered "boss" holds the admin seat. */
   function clerkAs(role: "admin" | "manager-server" | "manager-own" | "user", extra: { trialDocs?: number; key?: boolean } = {}) {
     const s = setup({ authMode: "clerk", principal: p, trialDocs: extra.trialDocs ?? 5 });
@@ -467,7 +467,7 @@ describe("handleExtract — registries check", () => {
 
 describe("handleExtract — rate limit", () => {
   it("a request over the key's budget is 429 before any row or engine call", async () => {
-    const principal: Principal = { userId: "local", apiKeyId: "k1", via: "api" };
+    const principal: Principal = { userId: "local", apiKeyId: "k1", clientId: null, via: "api" };
     const { db, deps, calls } = setup({ principal, env: { API_RATE_LIMIT_PER_MIN: "1" } });
     deps.limiter = new RateLimiter(() => 0);
     expect((await handleExtract(request(), deps)).status).toBe(200);
@@ -479,7 +479,7 @@ describe("handleExtract — rate limit", () => {
   });
 
   it("resolves the principal once, and a bad token is 401 before any engine call", async () => {
-    const principal: Principal = { userId: "local", apiKeyId: "k1", via: "api" };
+    const principal: Principal = { userId: "local", apiKeyId: "k1", clientId: null, via: "api" };
     const { deps } = setup({ principal, env: { API_RATE_LIMIT_PER_MIN: "1" } });
     const limiter = new RateLimiter(() => 0);
     deps.limiter = limiter;

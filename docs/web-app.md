@@ -270,7 +270,7 @@ the response envelope changes, it has to be corrected there too.
 
 Every API route is a pure `handleX(request, deps)` wired by a thin `route.ts`
 (`extract-handler.ts`, `usage-handlers.ts`, `keys-handlers.ts`, `settings-handlers.ts`,
-`admin-handlers.ts`, `registries-handlers.ts`; `lib/read-deps.ts` builds the deps).
+`admin-handlers.ts`, `clients-handlers.ts`, `registries-handlers.ts`; `lib/read-deps.ts` builds the deps).
 
 `lib/registries-handlers.ts`: `GET /api/registries` (session-only, any signed-in user — the
 settings tab shows the run state to everyone) returns the run state and every source's last
@@ -295,6 +295,9 @@ extraction itself.
 `handleExtract`: principal (`lib/auth.ts`: `Bearer ak_…` first in every mode, then the Clerk
 session or the implicit `local` user) → mode (`lib/mode.ts`: `chooseKey` decides who pays — `local` / `server` /
 `owner` / `client` / `trial`, or a refusal: trial exhausted or a manager's missing key → 402) → upload checks (≤ 30 MB, `image/*` or `application/pdf`: `ACCEPTED_TYPES`)
+→ the request's optional `check_registries` and `model` (one of `MODEL_CHOICES`, for this request
+only and only when the resolved backend is anthropic, else a pre-engine `400 INVALID_MODEL`; the UI
+stream takes it too)
 → in trial mode `reserveTrial` (count + insert of a status-102 row in one `BEGIN IMMEDIATE`
 transaction, `lib/documents.ts`) else `startDocument` → engine call (`lib/engine.ts`,
 `X-Engine-Secret` + `X-Backend` / `X-Model` / `X-Anthropic-Key`; the key travels only when
@@ -346,7 +349,8 @@ backend radios are Ollama / Anthropic only (the effective one checked), the mode
 list short labels with "(default)" on the default entry — choosing it stores null — and the
 model's note (size, RAM, the 30B caveat) is help text under the select, not option text.
 
-`lib/crypto.ts` AES-256-GCM (`v1:<iv>:<tag>:<data>`) for stored results and the BYOK key;
+`lib/crypto.ts` AES-256-GCM (`v1:<iv>:<tag>:<data>`) for stored results, the BYOK key and the
+clients' Anthropic keys;
 `lib/api-keys.ts` SHA-256 + 8-char prefix, the token shown once.
 
 `lib/pricing.ts` prices every `usage[]` entry at Anthropic list price (`PRICES_DATE` names
@@ -362,8 +366,9 @@ digits)`).
 
 ## Data and roles
 
-Schema in `lib/db/schema.ts` (`users`, `user_settings`, `api_keys`, `documents` — metadata
-only, `result_enc` when *store results* is on; `invitations`); migrations in `drizzle/`,
+Schema in `lib/db/schema.ts` (`users` with `role` and a manager's `key_policy`, `user_settings`,
+`api_keys` with `client_id`, `documents` — metadata only, `result_enc` when *store results* is on,
+plus `client_id` and `key_source`; `clients`; `invitations`); migrations in `drizzle/`,
 applied at startup (`npm run db:generate` after a schema change).
 
 Every session principal passes `registerSessionUser` (an `ak_` key never registers anyone). In
@@ -396,16 +401,25 @@ Anthropic key (`mode: "trial"` rows for accounting, `key_source: "server"`) with
 and `trial_remaining: null`, even with a key of their own saved; a manager on their own key with
 none saved is refused `402 ANTHROPIC_KEY_REQUIRED` (refusal rows carry no key source); a plain user
 has their own key, else the trial. In none mode the owner's saved key is still forwarded
-(`key_source: "local"`). `PUT /api/settings/anthropic-key` answers `409 KEY_POLICY_SERVER` to the
+(`key_source: "local"`). `key_source` is written when the row is reserved, never computed later,
+so a changed policy or client key does not rewrite history. The trial (`trialUsed`,
+`reserveTrial`) counts only `mode = 'trial'` rows whose `key_source` is `trial` or null (rows
+older than the column), so a demoted manager starts a fresh trial instead of finding it spent by
+the server-paid documents of their clients. `PUT /api/settings/anthropic-key` answers `409 KEY_POLICY_SERVER` to the
 admin and a server-key manager (`key_editable: false` in the settings); removing a stored key
 stays allowed.
 
 `requireAdmin` (session + admin row, else `403 ADMIN_REQUIRED`) serves `/api/admin/users` and
-`/api/admin/users/:id` (GET stats + recent metadata, never a stored result; PATCH `role` /
-`key_policy`, `409 SELF_DEMOTE` for one's own role; DELETE, clerk mode only: `409
+`/api/admin/users/:id` (GET stats + recent metadata of the user's own documents, never a
+stored result; PATCH `role` (`manager` | `user`) / `key_policy` (`server` | `own`): any other value,
+`role: "admin"` and the retired `trial_unlimited` are `400 INVALID_BODY`, one's own role `409
+SELF_DEMOTE`, a policy for someone who is not (or not becoming) a manager `409 NOT_A_MANAGER`; a
+policy survives a demotion; DELETE, clerk mode only: `409
 SELF_DELETE` is checked before any Clerk call, then the Clerk account — `502
-USER_DELETE_FAILED` deletes nothing — then the user's documents with their stored results,
-API keys, settings and row in one transaction), and, in clerk mode only (`404` in none mode),
+USER_DELETE_FAILED` deletes nothing — then, in one transaction (`deleteUserData`), the user's own
+documents with their stored results, every API key (their clients' too), settings and row; their
+clients are deleted the usual way (`applyClientDeletion`), so the clients' documents stay as
+metadata with no result), and, in clerk mode only (`404` in none mode),
 `/api/admin/invitations` (GET the list with `expired` computed; POST `{ email }` → Clerk
 `createInvitation` with `redirectUrl` `/invite`, then the row — `400 EMAIL_INVALID`, `409
 ALREADY_REGISTERED` / `ALREADY_INVITED`, `502 INVITE_SEND_FAILED`), `POST
@@ -418,14 +432,56 @@ it pending). Clerk is reached through `ClerkAdminPort` (`lib/clerk-admin.ts`), i
 `deps.clerkAdmin`; log lines carry Clerk's status and error code, never an address. The
 `Users` nav link and `/app/users` exist for admins only (a plain user gets 404).
 
+`/app/clients` (`ClientsPanel`: the list and a "New client" dialog) and `/app/clients/:id`
+(`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the shown-once token or unsaved edits; name and note, the client's Anthropic key, its API keys with `KeyReveal`, delete)
+and their `Clients` nav link exist for the admin and managers (anyone else gets 404). The
+`PayerChip` names who pays for a client's extractions (`client` key, the owner's key, the server's
+key, or `none`, the destructive tone); its colours are `payerChipClass` in `lib/chip-tone.ts`.
+
+Clients (`lib/clients.ts`) belong to one owner, an admin or a manager: `name` (1–64 characters,
+not unique), `note` (≤ 500), an optional Anthropic key (verified with `verifyAnthropicKey`,
+stored encrypted, shown by its last four characters) and soft deletion (`deleted_at`). The
+management API, `lib/clients-handlers.ts`, is session-only and owner-only (`requireOwner`: an
+`ak_` bearer is `403 SESSION_REQUIRED`, a plain user `403 OWNER_REQUIRED`), and an id of another
+owner's or a deleted client is `404 NOT_FOUND`:
+
+| Route | Does |
+|---|---|
+| `GET /api/clients` | `{ clients, owner_key_last4 }`; each client is its meta plus `payer` (`clientPayer`, the same `chooseKey` the extraction runs) and `activeKeys` |
+| `POST /api/clients` | `{ name, note? }` (both trimmed, a blank note is none) → `201` the client; `400 INVALID_NAME` / `INVALID_NOTE` |
+| `GET /api/clients/:id` | the client plus `keys` (its API keys' metadata) and `owner_key_last4` (what the page's payer chip needs) |
+| `PATCH /api/clients/:id` | `{ name?, note? }` (`note`: blank or null clears it); neither field is `400 INVALID_BODY` and changes nothing |
+| `DELETE /api/clients/:id` | `204`: its active keys revoked, its documents' `result_enc` nulled (metadata stays), its Anthropic key erased, `deleted_at` set — no restore |
+| `PUT /api/clients/:id/anthropic-key` | `{ key }` verified first: `400 ANTHROPIC_KEY_INVALID`, `502 ANTHROPIC_UNREACHABLE` |
+| `DELETE /api/clients/:id/anthropic-key` | removes it; the client falls back to its owner's payer |
+| `POST /api/clients/:id/keys` | `{ name }` → `201` `{ token, key }`, the token shown once; `409 KEY_LIMIT` at 20 active; a bad name is `400 INVALID_NAME`, the code `/api/keys` uses too |
+| `DELETE /api/clients/:id/keys/:keyId` | `204`; a key of the owner's own or of another client is `404` |
+
+A client key (`api_keys.client_id`) authenticates as its owner with `Principal.clientId` set, and
+only while its client exists, is live and belongs to that owner, and the owner is still an admin
+or manager — a demoted manager's client keys sleep (`401 TOKEN_INVALID`) and wake on
+re-promotion, a revoked one never. Every document query takes a `Scope` (`lib/documents.ts`:
+`{ userId, clientId }`, `ownScope` = `clientId` null), so own pages and own keys see only
+`client_id IS NULL` and a client key only its client's documents and stored results;
+`/api/keys*` lists and revokes the account's own keys only. A client key extracts as the
+client (`documents.client_id`; `chooseKey` with `viaClient`, so the client's Anthropic key pays
+first), reads its client's counts from `/api/v1/usage` (trial fields null), and gets `403
+CLIENT_KEY_FORBIDDEN` from `/api/v1/settings`: it works under the owner's settings but never reads
+or changes them. `prepareExtract` re-reads the client (a deletion between authentication and the
+engine call is `401`), and `completeExtract` stores no result for a client deleted while the
+engine worked. No log line carries a client's name or key.
+
 `/app/users` is `AdminUsers` (`components/AdminUsers.tsx`): in clerk mode two `LineTabs`, Users
 and Invitations, picked by `?tab=`; in none mode there is only the Users tab (rendered without
 the tab strip). The invitations tab (`InvitationsPanel`) is the invite form plus a table of
 every invitation, its status shown by `StatusBadge` with `lib/status-tone.ts`'s
 `invitationTone` (pending/accepted/revoked/expired); a pending or expired row can be resent, a
 pending row can be revoked behind an `AlertDialog`, and every outcome — success or the route's
-error code — is a `sonner` toast, never inline text. The users tab (`UsersPanel`) adds "Delete
-user" in clerk mode for every row but the admin's own, behind an `AlertDialog` that names the
+error code — is a `sonner` toast, never inline text. The users tab (`UsersPanel`) shows each
+row's role (and a manager's key policy) and who pays for its documents (`payer`, from `chooseKey`:
+trial, own key, unlimited, or key required); its row menu offers the stats dialog, "Make manager" /
+"Make user" behind an `AlertDialog` for every row but the admin's, a manager's other key policy, and
+"Delete user" in clerk mode for every row but the admin's own, behind an `AlertDialog` that names the
 account's stored document count before it is asked to confirm.
 
 `DATA_DIR/registries.sqlite3` is a separate SQLite file from `makor.sqlite3`: it is large

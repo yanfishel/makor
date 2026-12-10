@@ -60,6 +60,9 @@
     --color-engine-anthropic: var(--engine-anthropic);
     --color-source-ui: var(--source-ui);
     --color-source-api: var(--source-api);
+    --color-payer-server: var(--payer-server);
+    --color-payer-owner: var(--payer-owner);
+    --color-payer-client: var(--payer-client);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -111,11 +114,16 @@
     --doc-weapon-license: oklch(0.50 0.14 355);
     --doc-cheque: oklch(0.50 0.10 185);
     /* Engine and source chips (lib/chip-tone.ts): local = the highlight teal, Anthropic = clay;
-       web = slate, API = violet — hues the status and document tokens do not use at these chromas. */
+       web = slate, API = violet — hues the status and document tokens do not use at these chromas.
+       Payer chips (clients): server key = grey teal, the owner's own key = ochre, the client's key = plum;
+       "no key" is the destructive tone, not a token of its own. */
     --engine-ollama: oklch(0.53 0.10 220);
     --engine-anthropic: oklch(0.55 0.11 50);
     --source-ui: oklch(0.48 0.05 265);
     --source-api: oklch(0.52 0.12 290);
+    --payer-server: oklch(0.50 0.05 195);
+    --payer-owner: oklch(0.52 0.10 80);
+    --payer-client: oklch(0.52 0.12 310);
     --chart-1: oklch(0.22 0.05 265);
     --chart-2: oklch(0.40 0.05 265);
     --chart-3: oklch(0.55 0.04 265);
@@ -174,6 +182,9 @@
     --engine-anthropic: oklch(0.78 0.10 50);
     --source-ui: oklch(0.78 0.04 265);
     --source-api: oklch(0.78 0.10 290);
+    --payer-server: oklch(0.78 0.05 195);
+    --payer-owner: oklch(0.80 0.10 80);
+    --payer-client: oklch(0.78 0.10 310);
     --chart-1: oklch(0.92 0.02 265);
     --chart-2: oklch(0.78 0.03 265);
     --chart-3: oklch(0.64 0.04 265);

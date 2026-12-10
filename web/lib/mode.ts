@@ -24,11 +24,14 @@ export type KeyChoice =
 const paid = (mode: Mode, keySource: KeySource, send: "owner" | "client" | null = null, reserveTrial = false): KeyChoice =>
   ({ ok: true, mode, keySource, send, reserveTrial });
 
-/** The KeyInput of the account itself extracting (no client): role and policy from its users row, a missing row counting as a plain user. */
-export function ownKeyInput(i: { authMode: AuthMode; user: { role: string; keyPolicy: string | null } | undefined; ownerHasKey: boolean; trialUsed: number; trialDocs: number }): KeyInput {
+/**
+ * The KeyInput of an owner's request: role and policy from its users row, a missing row counting as a plain user.
+ * `viaClient` marks a client key's request and `clientHasKey` whether that client stores an Anthropic key.
+ */
+export function ownKeyInput(i: { authMode: AuthMode; user: { role: string; keyPolicy: string | null } | undefined; ownerHasKey: boolean; trialUsed: number; trialDocs: number; viaClient?: boolean; clientHasKey?: boolean }): KeyInput {
   return {
     authMode: i.authMode, role: (i.user?.role ?? "user") as Role, keyPolicy: (i.user?.keyPolicy ?? null) as KeyPolicy | null,
-    ownerHasKey: i.ownerHasKey, viaClient: false, clientHasKey: false, trialUsed: i.trialUsed, trialDocs: i.trialDocs,
+    ownerHasKey: i.ownerHasKey, viaClient: i.viaClient ?? false, clientHasKey: i.clientHasKey ?? false, trialUsed: i.trialUsed, trialDocs: i.trialDocs,
   };
 }
 

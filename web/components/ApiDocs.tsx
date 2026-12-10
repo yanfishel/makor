@@ -6,7 +6,7 @@ import { DocsToc } from "@/components/DocsToc";
 import { LineTab, LineTabs, LineTabsContent, LineTabsList } from "@/components/LineTabs";
 import { InlineMd } from "@/components/InlineMd";
 import { PRICES_DATE } from "@/lib/pricing";
-import { ENDPOINT_GROUPS, ENDPOINTS, ERROR_CODES, EXAMPLE_RESPONSE, snippets } from "@/lib/api-reference";
+import { CLIENT_KEY_ROWS, ENDPOINT_GROUPS, ENDPOINTS, ERROR_CODES, EXAMPLE_RESPONSE, MODEL_IDS, snippets } from "@/lib/api-reference";
 import { cn } from "@/lib/utils";
 
 export type DocsMessages = (typeof en)["docs"];
@@ -20,11 +20,12 @@ export function ApiDocs({ m, siteUrl }: { m: DocsMessages; siteUrl: string }) {
   const s = snippets(siteUrl);
   const endpoints = m.endpoints as Record<string, string>;
   const errors = m.errors as Record<string, string>;
+  const clientRows = m.clientKeys.rows as Record<string, { client: string; owner: string }>;
   const labels = { copy: m.copy, copied: m.copied };
   const toc = [
     { id: "auth", label: m.auth.title }, { id: "image", label: m.image.title }, { id: "endpoints", label: m.endpointsTitle },
     ...ENDPOINT_GROUPS.map((g) => ({ id: `endpoints-${g}`, label: m.endpointGroups[g], sub: true })),
-    { id: "limits", label: m.limits.title }, { id: "response", label: m.responseTitle }, { id: "cost", label: m.cost.title }, { id: "errors", label: m.errorsTitle }, { id: "snippets", label: m.snippetsTitle },
+    { id: "client-keys", label: m.clientKeys.title }, { id: "limits", label: m.limits.title }, { id: "response", label: m.responseTitle }, { id: "cost", label: m.cost.title }, { id: "errors", label: m.errorsTitle }, { id: "snippets", label: m.snippetsTitle },
   ];
   const examples = [["extract", s.extract], ["search", s.search], ["settings", s.settings]] as const;
   return (
@@ -46,12 +47,26 @@ export function ApiDocs({ m, siteUrl }: { m: DocsMessages; siteUrl: string }) {
               <div className="overflow-x-auto border-t border-foreground"><Table>
                 <TableHeader><TableRow><TableHead>{m.colMethod}</TableHead><TableHead>{m.colPath}</TableHead><TableHead>{m.colDescription}</TableHead></TableRow></TableHeader>
                 <TableBody>{ENDPOINTS.filter((e) => e.group === group).map((e) => (
-                  <TableRow key={e.method + e.path}><TableCell dir="ltr"><Method m={e.method} /></TableCell><TableCell className="whitespace-nowrap font-mono text-xs" dir="ltr">{e.path}</TableCell><TableCell className="min-w-[16rem] whitespace-normal"><InlineMd text={endpoints[e.key]} /></TableCell></TableRow>
+                  <TableRow key={e.method + e.path}><TableCell dir="ltr"><Method m={e.method} /></TableCell><TableCell className="whitespace-nowrap font-mono text-xs" dir="ltr">{e.path}</TableCell><TableCell className="min-w-[16rem] whitespace-normal"><InlineMd text={endpoints[e.key].replace("{models}", MODEL_IDS)} /></TableCell></TableRow>
                 ))}</TableBody>
               </Table></div>
             </div>
           ))}
           <p className="text-sm text-muted-foreground"><InlineMd text={m.sessionOnly} /></p>
+        </section>
+        <section className="space-y-3">
+          <H2 id="client-keys">{m.clientKeys.title}</H2>
+          <p><InlineMd text={m.clientKeys.text} /></p>
+          <div className="overflow-x-auto border-t border-foreground"><Table>
+            <TableHeader><TableRow><TableHead>{m.colPath}</TableHead><TableHead>{m.clientKeys.colClient}</TableHead><TableHead>{m.clientKeys.colOwner}</TableHead></TableRow></TableHeader>
+            <TableBody>{CLIENT_KEY_ROWS.map((r) => (
+              <TableRow key={r.key}>
+                <TableCell className="whitespace-nowrap font-mono text-xs" dir="ltr">{r.paths.map((p) => <div key={p}>{p}</div>)}</TableCell>
+                <TableCell className="min-w-[12rem] whitespace-normal"><InlineMd text={clientRows[r.key].client} /></TableCell>
+                <TableCell className="min-w-[12rem] whitespace-normal"><InlineMd text={clientRows[r.key].owner} /></TableCell>
+              </TableRow>
+            ))}</TableBody>
+          </Table></div>
         </section>
         <section className="space-y-3"><H2 id="limits">{m.limits.title}</H2><ul className="list-disc space-y-1.5 ps-5">{m.limits.items.map((item, i) => <li key={i}><InlineMd text={item} /></li>)}</ul></section>
         <section className="space-y-3"><H2 id="response">{m.responseTitle}</H2><ul className="list-disc space-y-1.5 ps-5">{m.responseItems.map((item, i) => <li key={i}><InlineMd text={item} /></li>)}</ul><CodeBlock code={EXAMPLE_RESPONSE} labels={labels} /></section>

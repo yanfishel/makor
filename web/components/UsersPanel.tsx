@@ -113,7 +113,7 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
                   {u.role === "user" ? <span className="text-muted-foreground">{t("role.user")}</span> : <Badge variant="outline" className="rounded-sm">{t(`role.${u.role}`)}</Badge>}
                   {u.role === "manager" && u.keyPolicy && <div className="text-xs text-muted-foreground">{t(`keyPolicy.${u.keyPolicy}`)}</div>}
                 </TableCell>
-                <TableCell>{u.hasAnthropicKey || u.role === "admin" ? <Badge variant="outline">{trialCell(u)}</Badge> : trialCell(u)}</TableCell>
+                <TableCell>{u.payer !== "trial" ? <Badge variant="outline">{trialCell(u)}</Badge> : trialCell(u)}</TableCell>
                 <TableCell className="tabular-nums">{u.docsTotal}</TableCell>
                 <TableCell className="tabular-nums">{u.docsThisMonth}</TableCell>
                 <TableCell className="whitespace-nowrap">{formatDateTime(u.lastSeenAt, locale)}</TableCell>
@@ -154,7 +154,7 @@ export function UsersPanel({ selfId, locale, authMode }: { selfId: string; local
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("deleteUser")}</AlertDialogTitle>
-            <AlertDialogDescription>{deleting && t("confirmDelete", { user: displayName(deleting), n: deleting.docsTotal })}</AlertDialogDescription>
+            <AlertDialogDescription>{deleting && (deleting.role === "manager" ? t("confirmDeleteOwn", { user: displayName(deleting) }) : t("confirmDelete", { user: displayName(deleting), n: deleting.docsTotal }))}{deleting?.role === "manager" && ` ${t("confirmDeleteManager")}`}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{ta("cancel")}</AlertDialogCancel>

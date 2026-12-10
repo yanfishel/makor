@@ -4,10 +4,11 @@ import { finishDocument, newDocumentId, pendingWindowMs, recordDocument, reserve
 import { EngineTimeout, EngineUnavailable, extractWithEngine, type EngineOverrides, type EngineUsage } from "@/lib/engine";
 import { costUsd } from "@/lib/pricing";
 import { apiError, json } from "@/lib/http";
+import { getClient } from "@/lib/clients";
 import { chooseKey, ownKeyInput, type KeyChoice, type KeySource } from "@/lib/mode";
 import { engineChoice } from "@/lib/engine-label";
 import { checkRegistries, REGISTRIES_UNAVAILABLE, summarizeCheck, type RegistriesResult } from "@/lib/registries/check";
-import { getSettings } from "@/lib/settings";
+import { getSettings, isAllowedCloudModel, MODEL_CHOICES } from "@/lib/settings";
 import { getUser } from "@/lib/users";
 import { rateLimited, type ReadDeps } from "@/lib/usage-handlers";
 
@@ -24,6 +25,8 @@ export interface Prepared {
   principal: Principal; settings: Settings; mode: string;
   /** Whose key pays; `reserveTrial` rows are reserved already, and `trial_remaining` is reported only for `keySource` "trial". */
   choice: Extract<KeyChoice, { ok: true }>;
+  /** Whose stored key travels to the engine (`choice.send`): words the "Anthropic rejected the key" answer. */
+  keyOwner: "owner" | "client" | null;
   file: Blob; filename: string; overrides: EngineOverrides; documentId: string;
   windowMs: number; now: () => Date;
   /** Whether this request runs the registries check: the request's own `check_registries` field, else the owner's setting. */
@@ -51,11 +54,16 @@ export async function prepareExtract(request: Request, deps: ReadDeps): Promise<
     throw err;
   }
 
+  // A client key works only while its client is live (auth checked it a moment ago; a deletion in between ends here).
+  const client = principal.clientId ? getClient(deps.db, principal.userId, principal.clientId) : undefined;
+  if (principal.clientId && !client) return { reject: apiError(401, "TOKEN_INVALID", "Unknown or revoked API key") };
+
   /** A pre-engine rejection: records a `documents` row (no filename/size/hash) and returns the error body. */
   const reject = (status: number, code: string, detail: string | undefined, mode: string, keySource: KeySource | null, extra: Record<string, unknown> = {}): Preparation => {
     recordDocument(deps.db, {
       id: newDocumentId(),
       userId: principal.userId,
+      clientId: principal.clientId,
       createdAt: now().toISOString(),
       status,
       errorCode: code,
@@ -72,10 +80,11 @@ export async function prepareExtract(request: Request, deps: ReadDeps): Promise<
   const settings = getSettings(deps.db, principal.userId);
   const used = deps.config.authMode === "clerk" ? trialUsed(deps.db, principal.userId, now(), windowMs) : 0;
   // The one decision of whose Anthropic key pays (lib/mode.ts); everything below follows it.
-  const decided = chooseKey(ownKeyInput({ authMode: deps.config.authMode, user: getUser(deps.db, principal.userId), ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: deps.config.trialDocs }));
+  const decided = chooseKey(ownKeyInput({ authMode: deps.config.authMode, user: getUser(deps.db, principal.userId), ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: deps.config.trialDocs,
+    viaClient: Boolean(client), clientHasKey: Boolean(client?.anthropicKeyEnc) }));
   if (!decided.ok) {
     if (decided.refuse === "TRIAL_EXHAUSTED") return exhausted();
-    return reject(402, "ANTHROPIC_KEY_REQUIRED", "Your key policy is your own Anthropic key; add it in settings", "byok", null);
+    return reject(402, "ANTHROPIC_KEY_REQUIRED", client ? "The account owner must add an Anthropic key before this client key can be used" : "Your key policy is your own Anthropic key; add it in settings", "byok", null);
   }
   const choice = decided;
   const { mode, keySource } = choice;
@@ -104,21 +113,33 @@ export async function prepareExtract(request: Request, deps: ReadDeps): Promise<
   const resolvedBackend = engine.backend ?? undefined;
   if (resolvedBackend) overrides.backend = resolvedBackend;
   if (engine.model) overrides.model = engine.model;
+  // The request's own `model` outranks the owner's setting, for this request only — and only a cloud
+  // model on the anthropic backend: a client key cannot read settings, so it picks here.
+  const requested = form.get("model");
+  if (requested !== null) {
+    const ids = MODEL_CHOICES.map((m) => m.id).join(", ");
+    if (typeof requested !== "string" || !isAllowedCloudModel(requested)) return reject(400, "INVALID_MODEL", `choose one of: ${ids}`, mode, keySource);
+    if (resolvedBackend !== "anthropic") return reject(400, "INVALID_MODEL", `a model can be chosen only on the anthropic backend; choose one of: ${ids}`, mode, keySource);
+    overrides.model = requested;
+  }
   // The key only ever helps the anthropic backend. In none mode with no backend chosen,
   // the engine's own default is unknown to us, so the key still travels (it may go unused).
   // Only the choice's `send` names a stored key to forward: the server's own is never sent.
   const keyMayBeUsed = resolvedBackend !== "ollama";
-  if (keyMayBeUsed && settings.anthropicKeyEnc && choice.send === "owner") {
+  const sentKeyEnc = choice.send === "client" ? client?.anthropicKeyEnc : choice.send === "owner" ? settings.anthropicKeyEnc : null;
+  if (keyMayBeUsed && sentKeyEnc) {
     try {
-      overrides.anthropicKey = decrypt(settings.anthropicKeyEnc, deps.masterKey);
+      overrides.anthropicKey = decrypt(sentKeyEnc, deps.masterKey);
     } catch {
-      return reject(500, "KEY_DECRYPT_FAILED", "Stored Anthropic key cannot be decrypted — the master key changed; remove and re-enter the key in settings", mode, keySource);
+      return reject(500, "KEY_DECRYPT_FAILED", choice.send === "client"
+        ? "The client's stored Anthropic key cannot be decrypted — the master key changed; set the client's key again"
+        : "Stored Anthropic key cannot be decrypted — the master key changed; remove and re-enter the key in settings", mode, keySource);
     }
   }
 
   const documentId = newDocumentId();
   const base = {
-    id: documentId, userId: principal.userId, createdAt: now().toISOString(), mode, keySource,
+    id: documentId, userId: principal.userId, clientId: principal.clientId, createdAt: now().toISOString(), mode, keySource,
     source: principal.via === "api" ? ("api" as const) : ("ui" as const), apiKeyId: principal.apiKeyId,
     backend: overrides.backend ?? null, model: overrides.model ?? null,
   };
@@ -129,7 +150,7 @@ export async function prepareExtract(request: Request, deps: ReadDeps): Promise<
   }
   const finish = (status: number, extra: Record<string, unknown>) =>
     finishDocument(deps.db, documentId, { status, latencyMs: Date.now() - started, ...extra });
-  return { prep: { principal, settings, checkRegistries, mode, choice, file, filename, overrides, documentId, windowMs, now, finish } };
+  return { prep: { principal, settings, checkRegistries, mode, choice, keyOwner: choice.send, file, filename, overrides, documentId, windowMs, now, finish } };
 }
 
 /** A non-200 engine answer → the client's error, the row finished. */
@@ -138,7 +159,8 @@ export function failEngine(prep: Prepared, result: { status: number; body: any; 
   const detail = result.body?.detail;
   if (result.status === 502 && detail && typeof detail === "object" && detail.anthropic_status === 401) {
     prep.finish(400, { errorCode: "ANTHROPIC_KEY_INVALID" });
-    return { status: 400, error: "ANTHROPIC_KEY_INVALID", detail: "Anthropic rejected the API key saved in settings", headers: {} };
+    const detail = prep.keyOwner === "client" ? "Anthropic rejected the client's API key" : "Anthropic rejected the API key saved in settings";
+    return { status: 400, error: "ANTHROPIC_KEY_INVALID", detail, headers: {} };
   }
   if (result.status === 401 || result.status === 403) {
     prep.finish(502, { errorCode: "ENGINE_MISCONFIGURED" });
@@ -195,6 +217,10 @@ export function completeExtract(deps: ReadDeps, prep: Prepared, body: Record<str
       }
     }
 
+    // The client may have been deleted while the engine worked: its results are cleared at deletion, so none may be stored after it.
+    // (Synchronous with the write below, so a deletion cannot slip between the check and the row.)
+    const clientGone = prep.principal.clientId !== null && !getClient(deps.db, prep.principal.userId, prep.principal.clientId);
+
     const response = { ...payload, registries, meta: { mode: prep.mode, trial_remaining: remaining, backend: backend || null, model, document_id: prep.documentId } };
 
     prep.finish(200, {
@@ -207,7 +233,7 @@ export function completeExtract(deps: ReadDeps, prep: Prepared, body: Record<str
       tokensCached: usage.reduce((n: number, u: EngineUsage) => n + (u.cache_read_tokens ?? 0), 0),
       costUsd: costUsd(usage),
       registries: registries ? JSON.stringify(summarizeCheck(registries)) : null,
-      resultEnc: prep.settings.storeResults ? encrypt(JSON.stringify(response), deps.masterKey) : null,
+      resultEnc: prep.settings.storeResults && !clientGone ? encrypt(JSON.stringify(response), deps.masterKey) : null,
     });
     return { response };
   } catch (err) {

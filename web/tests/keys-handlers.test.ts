@@ -10,8 +10,8 @@ import type { Principal } from "@/lib/auth";
 import type { ReadDeps } from "@/lib/usage-handlers";
 import { handleCreateKey, handleListKeys, handleRevokeKey } from "@/lib/keys-handlers";
 
-const session: Principal = { userId: "local", apiKeyId: null, via: "session" };
-const viaKey: Principal = { userId: "local", apiKeyId: "k", via: "api" };
+const session: Principal = { userId: "local", apiKeyId: null, clientId: null, via: "session" };
+const viaKey: Principal = { userId: "local", apiKeyId: "k", clientId: null, via: "api" };
 function setup(principal: Principal = session) {
   const db = openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-kh-")), "t.sqlite3"));
   const deps: ReadDeps = { db, masterKey: randomBytes(32), principal: async () => principal, config: getConfig({ AUTH_MODE: "none", DATA_DIR: "/x" }) };
@@ -45,5 +45,15 @@ describe("keys handlers", () => {
     const res = await handleListKeys(new Request("http://x/api/keys"), deps);
     expect(res.status).toBe(403);
     expect((await res.json()).error).toBe("SESSION_REQUIRED");
+  });
+});
+
+describe("DELETE /api/keys/:id and client keys", () => {
+  it("a client's key id is 404 on the own-keys route and the key stays live", async () => {
+    const { db, deps } = setup();
+    const ck = createApiKey(db, "local", "ck", new Date(), "client-1").key;
+    const res = await handleRevokeKey(new Request("http://x/api/keys/x", { method: "DELETE" }), ck.id, deps);
+    expect(res.status).toBe(404);
+    expect(db.$client.prepare("select revoked_at r from api_keys where id = ?").get(ck.id)).toEqual({ r: null });
   });
 });

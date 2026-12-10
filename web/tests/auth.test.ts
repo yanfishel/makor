@@ -3,11 +3,14 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openDb } from "@/lib/db";
-import { apiKeys, users } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
+import { apiKeys, clients, users } from "@/lib/db/schema";
 import { hashApiKey } from "@/lib/api-keys";
 import { AuthError, getPrincipal } from "@/lib/auth";
 import { recordInvitation } from "@/lib/invitations";
-import { ensureUser, getUser } from "@/lib/users";
+import { ensureUser, getUser, updateUser } from "@/lib/users";
+import { createApiKey, revokeApiKey } from "@/lib/api-keys";
+import { createClient, deleteClient } from "@/lib/clients";
 
 const TOKEN = "ak_" + "a".repeat(43);
 
@@ -24,11 +27,11 @@ const req = (headers: Record<string, string> = {}) => new Request("http://x/api/
 
 describe("getPrincipal", () => {
   it("none mode without a header is the local user", async () => {
-    await expect(getPrincipal(req(), { db: dbWithKey(), authMode: "none" })).resolves.toEqual({ userId: "local", apiKeyId: null, via: "session" });
+    await expect(getPrincipal(req(), { db: dbWithKey(), authMode: "none" })).resolves.toEqual({ userId: "local", apiKeyId: null, clientId: null, via: "session" });
   });
   it("a valid ak_ key wins over the mode", async () => {
     await expect(getPrincipal(req({ authorization: `Bearer ${TOKEN}` }), { db: dbWithKey(), authMode: "none" }))
-      .resolves.toEqual({ userId: "user_1", apiKeyId: "k1", via: "api" });
+      .resolves.toEqual({ userId: "user_1", apiKeyId: "k1", clientId: null, via: "api" });
   });
   it("an unknown or revoked key is TOKEN_INVALID", async () => {
     await expect(getPrincipal(req({ authorization: "Bearer ak_" + "b".repeat(43) }), { db: dbWithKey(), authMode: "none" })).rejects.toMatchObject({ code: "TOKEN_INVALID" });
@@ -39,11 +42,11 @@ describe("getPrincipal", () => {
   });
   it("a valid key whose user row is gone is TOKEN_INVALID; with the row it resolves", async () => {
     await expect(getPrincipal(req({ authorization: `Bearer ${TOKEN}` }), { db: dbWithKey(false, false), authMode: "none" })).rejects.toMatchObject({ code: "TOKEN_INVALID" });
-    await expect(getPrincipal(req({ authorization: `Bearer ${TOKEN}` }), { db: dbWithKey(false, true), authMode: "none" })).resolves.toEqual({ userId: "user_1", apiKeyId: "k1", via: "api" });
+    await expect(getPrincipal(req({ authorization: `Bearer ${TOKEN}` }), { db: dbWithKey(false, true), authMode: "none" })).resolves.toEqual({ userId: "user_1", apiKeyId: "k1", clientId: null, via: "api" });
   });
   it("clerk mode resolves the session user through the injected lookup", async () => {
     await expect(getPrincipal(req(), { db: dbWithKey(), authMode: "clerk", adminEmail: "a@example.com", sessionUserId: async () => "user_2abc", userEmails: async () => [{ email: "a@example.com", verified: true }] }))
-      .resolves.toEqual({ userId: "user_2abc", apiKeyId: null, via: "session" });
+      .resolves.toEqual({ userId: "user_2abc", apiKeyId: null, clientId: null, via: "session" });
     await expect(getPrincipal(req(), { db: dbWithKey(), authMode: "clerk", sessionUserId: async () => null })).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
   });
   it("an ak_ key still wins over a session in clerk mode", async () => {
@@ -89,5 +92,72 @@ describe("getPrincipal registers session users", () => {
     const before = getUser(db, "user_1");
     await getPrincipal(req({ authorization: `Bearer ${TOKEN}` }), { db, authMode: "clerk" });
     expect(getUser(db, "user_1")).toEqual(before);
+  });
+});
+
+describe("getPrincipal with a client key", () => {
+  const NOW = new Date("2026-12-10T00:00:00Z");
+  function setup(role: "manager" | "user" = "manager") {
+    const db = openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-auth-c-")), "t.sqlite3"));
+    ensureUser(db, "adm", NOW);
+    ensureUser(db, "mgr", NOW);
+    if (role === "manager") updateUser(db, "mgr", { role: "manager" });
+    const client = createClient(db, "mgr", { name: "Acme", note: null }, NOW);
+    const { token, key } = createApiKey(db, "mgr", "k", NOW, client.id);
+    const call = () => getPrincipal(req({ authorization: `Bearer ${token}` }), { db, authMode: "clerk" });
+    return { db, client, key, call };
+  }
+  it("resolves to the owner with the client id", async () => {
+    const { client, key, call } = setup();
+    await expect(call()).resolves.toEqual({ userId: "mgr", apiKeyId: key.id, clientId: client.id, via: "api" });
+  });
+  it("dies with a deleted client", async () => {
+    const { db, client, call } = setup();
+    deleteClient(db, "mgr", client.id, NOW);
+    await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID", message: "Unknown or revoked API key" });
+  });
+  it("is suspended while the owner is a plain user and back on re-promotion", async () => {
+    const { db, call } = setup();
+    updateUser(db, "mgr", { role: "user" });
+    await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID" });
+    updateUser(db, "mgr", { role: "manager" });
+    await expect(call()).resolves.toMatchObject({ userId: "mgr" });
+  });
+  it("a revoked client key stays dead after re-promotion", async () => {
+    const { db, client, key, call } = setup();
+    revokeApiKey(db, "mgr", key.id, NOW, client.id);
+    updateUser(db, "mgr", { role: "user" });
+    updateUser(db, "mgr", { role: "manager" });
+    await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID" });
+  });
+  it("a client whose owner row is missing does not resolve", async () => {
+    const { db, call } = setup();
+    db.$client.prepare("delete from users where user_id = 'mgr'").run();
+    await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID" });
+  });
+});
+
+describe("getPrincipal — client key integrity", () => {
+  const NOW = new Date("2026-12-10T00:00:00Z");
+  function clientKeyDb() {
+    const db = openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-auth-i-")), "t.sqlite3"));
+    ensureUser(db, "adm", NOW);
+    ensureUser(db, "mgr", NOW);
+    updateUser(db, "mgr", { role: "manager" });
+    const client = createClient(db, "mgr", { name: "Acme", note: null }, NOW);
+    const { token } = createApiKey(db, "mgr", "k", NOW, client.id);
+    return { db, client, call: () => getPrincipal(req({ authorization: `Bearer ${token}` }), { db, authMode: "clerk" }) };
+  }
+  it("a deleted client kills its key even when the key was not revoked", async () => {
+    const { db, client, call } = clientKeyDb();
+    db.update(clients).set({ deletedAt: NOW.toISOString() }).where(eq(clients.id, client.id)).run();
+    await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID" });
+  });
+  it("a key whose owner is not the client's owner does not resolve", async () => {
+    const { db, client, call } = clientKeyDb();
+    ensureUser(db, "other", NOW);
+    updateUser(db, "other", { role: "manager" });
+    db.update(clients).set({ ownerId: "other" }).where(eq(clients.id, client.id)).run();
+    await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID" });
   });
 });
