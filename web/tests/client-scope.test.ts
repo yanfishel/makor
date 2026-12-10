@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { openDb } from "@/lib/db";
 import { documents, userSettings } from "@/lib/db/schema";
-import { decrypt, encrypt } from "@/lib/crypto";
+import { encrypt } from "@/lib/crypto";
 import { getConfig } from "@/lib/config";
 import { handleExtract, type HandlerDeps } from "@/lib/extract-handler";
 import type { EngineResult } from "@/lib/engine";
@@ -14,7 +14,7 @@ import { createApiKey } from "@/lib/api-keys";
 import { createClient, deleteClient, setClientKey } from "@/lib/clients";
 import { recordDocument } from "@/lib/documents";
 import { ensureUser, updateUser } from "@/lib/users";
-import { handleGetDocument, handleListDocuments, handleUsage } from "@/lib/usage-handlers";
+import { handleDeleteAllResults, handleDeleteDocument, handleGetDocument, handleListDocuments, handleUsage } from "@/lib/usage-handlers";
 import { handleApiGetSettings, handleApiPatchSettings } from "@/lib/settings-handlers";
 
 const masterKey = randomBytes(32);
@@ -85,6 +85,12 @@ describe("client key — which key pays on /api/v1/extract", () => {
     const res = await handleExtract(extractRequest(), deps);
     expect(res.status).toBe(402);
     expect(rows(db)[0]).toMatchObject({ clientId: client.id, errorCode: "ANTHROPIC_KEY_REQUIRED" });
+    expect((await res.json()).detail).toBe("The account owner must add an Anthropic key before this client key can be used");
+  });
+  it("the owner's own refusal keeps the settings wording", async () => {
+    const { deps } = setup({ policy: "own", as: "owner" });
+    const res = await handleExtract(extractRequest(), deps);
+    expect([res.status, (await res.json()).detail]).toEqual([402, "Your key policy is your own Anthropic key; add it in settings"]);
   });
   it("a pre-engine reject carries the client and its key source", async () => {
     const { db, deps, client } = setup({ clientKey: true });
@@ -202,6 +208,24 @@ describe("client key — documents, usage, settings", () => {
     expect((await handleGetDocument(get("/api/v1/documents/cl1"), "cl1", deps)).status).toBe(404);
     expect((await (await handleListDocuments(get("/api/v1/documents"), deps)).json()).items.map((d: { id: string }) => d.id)).toEqual(["own1"]);
   });
+  it("DELETE a document and DELETE all results with a client key touch only that client's rows", async () => {
+    const { db, deps, client } = seeded();
+    expect((await handleDeleteDocument(get("/api/v1/documents/own1", "DELETE"), "own1", deps)).status).toBe(404);
+    expect((await handleDeleteDocument(get("/api/v1/documents/cl1", "DELETE"), "cl1", deps)).status).toBe(204);
+    expect(rows(db).find((d) => d.id === "cl1")!.resultEnc).toBeNull();
+    recordDocument(db, { id: "own2", userId: "mgr", source: "api", createdAt: NOW.toISOString(), status: 200, mode: "byok", resultEnc: "x" });
+    recordDocument(db, { id: "cl3", userId: "mgr", clientId: client.id, source: "api", createdAt: NOW.toISOString(), status: 200, mode: "byok", resultEnc: "x" });
+    expect(await (await handleDeleteAllResults(get("/api/v1/documents", "DELETE"), deps)).json()).toEqual({ deleted: 1 });
+    expect(rows(db).find((d) => d.id === "own2")!.resultEnc).toBe("x");
+  });
+  it("the owner's own key cannot delete a client's result, and deleting all leaves it", async () => {
+    const { db, deps } = seeded();
+    deps.principal = async () => ({ userId: "mgr", apiKeyId: null, clientId: null, via: "api" });
+    expect((await handleDeleteDocument(get("/api/v1/documents/cl1", "DELETE"), "cl1", deps)).status).toBe(404);
+    expect(rows(db).find((d) => d.id === "cl1")!.resultEnc).not.toBeNull();
+    expect((await (await handleDeleteAllResults(get("/api/v1/documents", "DELETE"), deps)).json()).deleted).toBe(0);
+    expect(rows(db).find((d) => d.id === "cl1")!.resultEnc).not.toBeNull();
+  });
   it("usage counts the client's scope, trial_* are null, the client's key is byok", async () => {
     const { deps } = seeded();
     expect(await (await handleUsage(get("/api/v1/usage"), deps)).json()).toMatchObject({ mode: "byok", byok: true, unlimited: false, trial_docs: null, trial_used: null, trial_remaining: null, docs_this_month: 2, ok_this_month: 1, failed_this_month: 1, total: 2 });
@@ -217,7 +241,6 @@ describe("client key — documents, usage, settings", () => {
     const patch = await handleApiPatchSettings(get("/api/v1/settings", "PATCH", { store_results: true }), deps);
     expect([patch.status, (await patch.json()).error]).toEqual([403, "CLIENT_KEY_FORBIDDEN"]);
     expect((await handleApiPatchSettings(new Request("http://x/api/v1/settings", { method: "PATCH", body: "not json" }), deps)).status).toBe(403);
-    expect(decrypt(encrypt("ok", masterKey), masterKey)).toBe("ok");
     expect(db.select().from(userSettings).all()[0].storeResults).toBe(true);
   });
 });

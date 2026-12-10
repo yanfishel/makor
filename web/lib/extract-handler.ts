@@ -84,7 +84,7 @@ export async function prepareExtract(request: Request, deps: ReadDeps): Promise<
     viaClient: Boolean(client), clientHasKey: Boolean(client?.anthropicKeyEnc) }));
   if (!decided.ok) {
     if (decided.refuse === "TRIAL_EXHAUSTED") return exhausted();
-    return reject(402, "ANTHROPIC_KEY_REQUIRED", "Your key policy is your own Anthropic key; add it in settings", "byok", null);
+    return reject(402, "ANTHROPIC_KEY_REQUIRED", client ? "The account owner must add an Anthropic key before this client key can be used" : "Your key policy is your own Anthropic key; add it in settings", "byok", null);
   }
   const choice = decided;
   const { mode, keySource } = choice;
