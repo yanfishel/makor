@@ -129,9 +129,9 @@ describe("cached tokens", () => {
 });
 
 const rdoc = (over: Partial<ReportDocument> = {}): ReportDocument => ({
-  id: "d1", createdAt: "2026-12-05T10:00:00.000Z", status: 200, docType: "teudat_zehut", verdict: "verified", sefach: null, mode: "byok", source: "api",
-  backend: "anthropic", model: "m", tokensIn: 1000, tokensOut: 100, tokensCached: 700, latencyMs: 1200, costUsd: 0.02, errorCode: null, registries: null, keyName: "k1", payer: "client", ...over,
-} as ReportDocument);
+  id: "d1", createdAt: "2026-12-05T10:00:00.000Z", status: 200, docType: "teudat_zehut", verdict: "verified",
+  backend: "anthropic", model: "m", tokensIn: 1000, tokensOut: 100, tokensCached: 700, costUsd: 0.02, errorCode: null, keyName: "k1", payer: "client", ...over,
+});
 
 describe("ReportDocumentsTable", () => {
   it("has a verdict column with the verdict as a status badge, and the cached tokens", () => {
@@ -147,7 +147,7 @@ describe("ReportDocumentsTable", () => {
     expect(html).not.toContain(en.clients.payer.client);
   });
   it("carries no latency: the report's columns are the spec's metadata, and the cost cell is the cost alone", () => {
-    const html = wrap(<ReportDocumentsTable items={[rdoc({ latencyMs: 8000, costUsd: 0.046 })]} locale="en" perspective="self" />);
+    const html = wrap(<ReportDocumentsTable items={[{ ...rdoc({ costUsd: 0.046 }), latencyMs: 8000 } as ReportDocument]} locale="en" perspective="self" />);
     expect(html).toContain("$0.046");
     expect(html).not.toContain("8.0s");
   });
@@ -168,5 +168,10 @@ describe("OwnersTable", () => {
     expect(html).toContain("Deleted manager");
     expect(html).toContain('href="/app/reports/gone"');
     expect(wrap(<OwnersTable owners={[gone]} total={totals()} locale="he" />, "he")).toContain(he.reports.deletedManager);
+  });
+  it("prints no former user id for a deleted manager: the id lives only in the link target", () => {
+    const html = wrap(<OwnersTable owners={[owner({ ownerId: "user_formerid9", email: null, role: null, keyPolicy: null, deleted: true })]} total={totals()} locale="en" />);
+    expect(html).toContain('href="/app/reports/user_formerid9"');
+    expect(html.match(/user_formerid9/g)).toHaveLength(1);
   });
 });

@@ -153,7 +153,8 @@ export function OwnersTable({ owners, total, locale }: { owners: OwnerSummary[];
                 <Link href={`/app/reports/${encodeURIComponent(o.ownerId)}`} className={cn("font-medium underline-offset-4 hover:underline")}>
                   {o.deleted ? t("deletedManager") : <Ltr>{o.email ?? o.ownerId}</Ltr>}
                 </Link>
-                {(o.deleted || o.email) && <div className="font-mono text-xs text-muted-foreground"><bdi>{o.ownerId}</bdi></div>}
+                {/* A deleted manager's former id stays in the link target only (spec: the label is the client names and dates). */}
+                {!o.deleted && o.email && <div className="font-mono text-xs text-muted-foreground"><bdi>{o.ownerId}</bdi></div>}
               </TableCell>
               <TableCell>{o.role ? <Badge variant="outline" className="rounded-sm">{tr(o.role)}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
               <TableCell className="tabular-nums">{o.clients}</TableCell>

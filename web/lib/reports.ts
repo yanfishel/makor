@@ -2,7 +2,6 @@ import { and, count, desc, eq, gte, inArray, lte, or, sql, type SQL } from "driz
 import type { Db } from "@/lib/db";
 import { apiKeys, clients, documents, users } from "@/lib/db/schema";
 import { PENDING_STATUS, scopeWhere, type DocumentMeta, type Scope } from "@/lib/documents";
-import { parseSummary } from "@/lib/registries/check";
 import type { KeySource } from "@/lib/mode";
 import { PAGE_SIZE, clampPage } from "@/lib/paging";
 import type { KeyPolicy, Role } from "@/lib/users";
@@ -98,7 +97,10 @@ export function ownerReport(db: Db, ownerId: string, period: Period): { own: Rep
   return { own: row(null, null, false), clients: list, total: totalOf(rows) };
 }
 
-export type ReportDocument = Omit<DocumentMeta, "hasResult"> & { keyName: string | null; payer: Payer };
+/** One row of a report's document list: only what its columns render (the status tooltip shows errorCode) and the
+ * resolved payer. Data minimisation: the registries summary, sefach, mode, source and latency stay on the server. */
+export type ReportDocument = Pick<DocumentMeta, "id" | "createdAt" | "status" | "docType" | "verdict" | "backend" | "model"
+  | "tokensIn" | "tokensOut" | "tokensCached" | "costUsd" | "errorCode"> & { keyName: string | null; payer: Payer };
 
 /** The report's document list: metadata only (result_enc is never selected), newest first, 20 a page. */
 export function reportDocuments(db: Db, scope: Scope, period: Period, page: number): { items: ReportDocument[]; total: number; page: number } {
@@ -107,13 +109,13 @@ export function reportDocuments(db: Db, scope: Scope, period: Period, page: numb
   const shown = clampPage(Math.max(1, page), total);
   const rows = db.select({
     id: documents.id, createdAt: documents.createdAt, status: documents.status, docType: documents.docType, verdict: documents.verdict,
-    sefach: documents.sefach, mode: documents.mode, source: documents.source, backend: documents.backend, model: documents.model,
-    tokensIn: documents.tokensIn, tokensOut: documents.tokensOut, tokensCached: documents.tokensCached, latencyMs: documents.latencyMs,
-    costUsd: documents.costUsd, errorCode: documents.errorCode, registries: documents.registries,
-    keyName: apiKeys.name, keySource: documents.keySource,
+    backend: documents.backend, model: documents.model,
+    tokensIn: documents.tokensIn, tokensOut: documents.tokensOut, tokensCached: documents.tokensCached,
+    costUsd: documents.costUsd, errorCode: documents.errorCode,
+    keyName: apiKeys.name, keySource: documents.keySource, mode: documents.mode,
   }).from(documents).leftJoin(apiKeys, eq(apiKeys.id, documents.apiKeyId)).where(where)
     .orderBy(desc(documents.createdAt), desc(documents.id)).limit(PAGE_SIZE).offset((shown - 1) * PAGE_SIZE).all();
-  return { items: rows.map(({ keySource, ...r }) => ({ ...r, registries: parseSummary(r.registries), payer: payerOf(keySource, r.mode) })), total, page: shown };
+  return { items: rows.map(({ keySource, mode, ...r }) => ({ ...r, payer: payerOf(keySource, mode) })), total, page: shown };
 }
 
 export interface OwnerSummary { ownerId: string; email: string | null; role: Role | null; keyPolicy: KeyPolicy | null; deleted: boolean; clients: number; total: Totals }

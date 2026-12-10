@@ -306,7 +306,7 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 400 | `INVALID_BODY` | A field has the wrong type or value (e.g. `check_registries` is not `true`/`false`). |
 | 400 | `INVALID_MODEL` | `model` is not accepted. `PATCH /api/v1/settings` answers the detail `choose a model from model_choices`. An extraction's `model` field answers `choose one of: <ids>` for a value outside the model choices, and `a model can be chosen only on the anthropic backend; choose one of: <ids>` when the request would not run on the anthropic backend — `<ids>` being the choices listed under `POST /api/v1/extract`, comma-separated. |
 | 400 | `INVALID_QUERY` | A registries search needs a number, an account or two letters of a name. |
-| 400 | `ANTHROPIC_KEY_INVALID` | Anthropic rejected the key saved in settings (`Anthropic rejected the API key saved in settings`), or a client's key (`Anthropic rejected the client's API key`). |
+| 400 | `ANTHROPIC_KEY_INVALID` | Anthropic rejected the key saved in settings (`Anthropic rejected the API key saved in settings`), or a client's key (`Anthropic rejected the client's API key`). A rejected key of the service itself is `502 ENGINE_MISCONFIGURED`. |
 | 401 | `TOKEN_INVALID` | Unknown, malformed or revoked key — or a client key whose client was deleted, or whose issuing account is no longer a manager or the admin. |
 | 401 | `UNAUTHENTICATED` | No credentials (cloud mode). |
 | 402 | `TRIAL_EXHAUSTED` | Free documents used up — add an Anthropic key in settings. |
@@ -320,7 +320,7 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 429 | `RATE_LIMITED` | Over the key's request budget; retry after `Retry-After` seconds (also `retry_after` in the body). |
 | 500 | `KEY_DECRYPT_FAILED` | The server's master key changed since the value was stored. |
 | 500 | `INTERNAL` | Unexpected server error — retry later. |
-| 502 | `ENGINE_MISCONFIGURED` | The engine rejected the web app's secret (a deployment error). |
+| 502 | `ENGINE_MISCONFIGURED` | A deployment error: the engine rejected the web app's secret, or Anthropic rejected the service's own key on a document that runs on it (`The service's Anthropic key was rejected — contact the operator`). |
 | 503 | `ENGINE_UNAVAILABLE` | The engine is unreachable. |
 | 504 | `ENGINE_TIMEOUT` | Extraction did not finish within `ENGINE_TIMEOUT_MS`. |
 | — | `ENGINE_ERROR` | The engine's own status and detail passed through — e.g. `503` with `Retry-After` when its queue is full, `422` when the model refused the image. |

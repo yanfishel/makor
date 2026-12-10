@@ -114,7 +114,12 @@ describe("reportDocuments", () => {
     for (const i of r.items) {
       expect(i).not.toHaveProperty("hasResult");
       expect(i).not.toHaveProperty("resultEnc");
+      // Data minimisation: nothing a report column does not render reaches the browser — above all no
+      // registries summary of a client's document. (mode is read only to resolve the payer.)
+      for (const k of ["registries", "sefach", "mode", "source", "latencyMs", "keySource"]) expect(i).not.toHaveProperty(k);
     }
+    expect(Object.keys(withKey).sort()).toEqual(
+      ["backend", "costUsd", "createdAt", "docType", "errorCode", "id", "keyName", "model", "payer", "status", "tokensCached", "tokensIn", "tokensOut", "verdict"]);
     expect(JSON.stringify(r)).not.toContain("SECRET");
     expect(reportDocuments(d, { userId: "m1", clientId: null }, PERIOD, 1).total).toBe(2);
     expect(reportDocuments(d, { userId: "m1", clientId: "c1" }, PERIOD, 99).page).toBe(1);

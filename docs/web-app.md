@@ -478,7 +478,8 @@ Reports (`lib/reports.ts`, handlers `lib/reports-handlers.ts`): every route take
 caller's is `404`). The admin's `GET /api/admin/reports` is the overview (admin, managers, users who
 own clients, a deleted manager's group), `/api/admin/reports/:ownerId[/documents]` one owner read-only,
 also for an id with no `users` row. `/app/reports` (admin nav) and `/app/reports/:ownerId` render them
-(the page is a 404 for an id that is neither a user nor a deleted manager with clients or client documents).
+(the page is a 404 for an id that is neither a user nor a deleted manager with clients or client documents;
+a deleted manager's former id appears only in the link target, never as text).
 The owner reads the same `ReportTable` under the client list on `/app/clients` (`linkClients`: a live client's
 name opens its page; a deleted client stays listed while it has documents in the period, so the lines add up to
 the total), and a client's page shows that client's line. The UI's period is the viewer's local days (this month
@@ -490,7 +491,9 @@ so they do not read as unpriced. A row's payer is its `key_source`; a row withou
 before the column existed, or a refusal, which nobody paid for) is shown under its `mode`, as the
 spec says — `trial` → the trial, `byok` → the owner's key, `local` → local (`payerOf`) — so the
 reports never show production's older history as "Unknown"; the `unknown` bucket is left for a row
-whose mode says nothing either. The document lists are metadata only (`result_enc` is never selected), 20 a page,
+whose mode says nothing either. The document lists are metadata only (`result_enc` is never selected) and carry only what
+their columns render plus the resolved payer — no registries summary, sefach, mode, source or
+latency reaches the browser — 20 a page,
 and a client's report outlives its deletion. Cost is always displayed through `formatCost` with
 an "n unpriced" hint, and the payer split carries each payer's documents and cost (the Cost header says it is
 every payer's together); a report's document rows carry no latency; the admin users list counts own documents only (`client_id IS NULL`),

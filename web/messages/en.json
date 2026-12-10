@@ -45,7 +45,7 @@
       "KEY_DECRYPT_FAILED": "The saved key cannot be decrypted — remove and re-enter it in settings.",
       "ENGINE_UNAVAILABLE": "The extraction engine is not reachable.",
       "ENGINE_TIMEOUT": "Extraction took too long — try again.",
-      "ENGINE_MISCONFIGURED": "The engine rejected the web app (secret mismatch).",
+      "ENGINE_MISCONFIGURED": "The service is misconfigured (its engine secret or Anthropic key was rejected) — contact the operator.",
       "TOO_LARGE": "File is too large (max 30 MB)",
       "NOT_IMAGE": "File is not an image or a PDF",
       "NO_FILE": "No file was sent.",
@@ -423,7 +423,7 @@
       "TOO_LARGE": "Over 30 MB.",
       "KEY_DECRYPT_FAILED": "The server's master key changed since the value was stored.",
       "INTERNAL": "Unexpected server error — retry later.",
-      "ENGINE_MISCONFIGURED": "The engine rejected the web app's secret (deployment error).",
+      "ENGINE_MISCONFIGURED": "A deployment error: the engine rejected the web app's secret, or Anthropic rejected the service's own key on a document that runs on it.",
       "ENGINE_UNAVAILABLE": "The engine is unreachable.",
       "ENGINE_TIMEOUT": "Extraction did not finish within ENGINE_TIMEOUT_MS.",
       "ENGINE_ERROR": "The engine's own status and detail passed through — e.g. 503 with Retry-After when its queue is full, 422 when the model refused the image."

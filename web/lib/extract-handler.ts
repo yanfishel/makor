@@ -158,6 +158,12 @@ export async function prepareExtract(request: Request, deps: ReadDeps): Promise<
 export function failEngine(prep: Prepared, result: { status: number; body: any; retryAfter: string | null }): Failure {
   const detail = result.body?.detail;
   if (result.status === 502 && detail && typeof detail === "object" && detail.anthropic_status === 401) {
+    // Nothing stored was sent: the rejected key is the service's own (ANTHROPIC_API_KEY), a deployment error the
+    // caller can neither see nor fix in settings — mapped like the engine's rejected secret.
+    if (prep.keyOwner === null) {
+      prep.finish(502, { errorCode: "ENGINE_MISCONFIGURED" });
+      return { status: 502, error: "ENGINE_MISCONFIGURED", detail: "The service's Anthropic key was rejected — contact the operator", headers: {} };
+    }
     prep.finish(400, { errorCode: "ANTHROPIC_KEY_INVALID" });
     const detail = prep.keyOwner === "client" ? "Anthropic rejected the client's API key" : "Anthropic rejected the API key saved in settings";
     return { status: 400, error: "ANTHROPIC_KEY_INVALID", detail, headers: {} };
