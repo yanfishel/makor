@@ -11,6 +11,7 @@ envelope edits both.
 - [Authentication](#authentication)
 - [Image requirements](#image-requirements)
 - [Endpoints](#endpoints)
+- [Client keys](#client-keys)
 - [Limits](#limits)
 - [Examples](#examples)
 - [Response shape](#response-shape)
@@ -21,7 +22,8 @@ envelope edits both.
 ## Authentication
 
 Create a key under **API keys** in the app — it is shown once — and send it as a bearer
-token. Keys work in both the cloud and the self-hosted variant.
+token. Keys work in both the cloud and the self-hosted variant. An admin or a manager issues a
+client's keys on that client's page instead — see [Client keys](#client-keys).
 
 ```
 Authorization: Bearer ak_…
@@ -30,7 +32,7 @@ Authorization: Bearer ak_…
 On a self-hosted instance (`AUTH_MODE=none`) a request without a key is the instance's one
 local user.
 
-Key management (`/api/keys*`), the settings page's own routes (`/api/settings*`, including the
+Key management (`/api/keys*`), client management (`/api/clients*`), the settings page's own routes (`/api/settings*`, including the
 Anthropic key) and the registries status (`/api/registries`) are UI-only: they accept the
 browser session and answer `403 SESSION_REQUIRED` to a bearer key. A key reads and changes
 its owner's settings through `/api/v1/settings`.
@@ -53,12 +55,12 @@ its owner's settings through `/api/v1/settings`.
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/api/v1/extract` | Multipart `file` → the [response](#response-shape) plus `meta`: `document_id`, `mode`, `trial_remaining`, `backend`, `model`. Optional multipart `check_registries` — lower-case `true` / `false` only — runs or skips the [registries check](#registries-check) for this request, whatever the settings say. |
+| `POST` | `/api/v1/extract` | Multipart `file` → the [response](#response-shape) plus `meta`: `document_id`, `mode`, `trial_remaining`, `backend`, `model`. Optional multipart `check_registries` — lower-case `true` / `false` only — runs or skips the [registries check](#registries-check) for this request, whatever the settings say. Optional multipart `model` — one of the cloud model choices (`claude-opus-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-haiku-4-5`, the settings' `model_choices`) — reads this request with that model instead of the settings' one; it applies only on the anthropic backend, so a self-hosted instance on Ollama or with no backend chosen answers `400 INVALID_MODEL`, as does any other value. A client key cannot read the settings, so this is where it picks a model; the signed-in UI's stream takes the same field. |
 | `GET` | `/api/v1/documents?limit=&offset=` | `{ items, total }`, newest first: id, timestamp, status, document type, verdict, mode, source, latency. Never document content. |
 | `GET` | `/api/v1/documents/:id` | The stored result, decrypted — only if *store results* was on for that request (`404 NOT_STORED` otherwise). |
 | `DELETE` | `/api/v1/documents/:id` | Deletes that stored result → `204`. |
 | `DELETE` | `/api/v1/documents` | Deletes every stored result → `{ "deleted": n }`. |
-| `GET` | `/api/v1/usage` | Mode (`local` / `trial` / `byok`), trial counters (`trial_remaining` is null and `unlimited` true when the server's key pays, with no trial cap), documents this month, lifetime total. |
+| `GET` | `/api/v1/usage` | Mode (`local` / `trial` / `byok`), trial counters (`trial_remaining` is null and `unlimited` true when the server's key pays, with no trial cap), documents this month, lifetime total. With a [client key](#client-keys), that client's documents and `trial_docs` / `trial_used` / `trial_remaining` null. |
 
 ### Registries search
 
@@ -72,6 +74,29 @@ its owner's settings through `/api/v1/settings`.
 |---|---|---|
 | `GET` | `/api/v1/settings` | `store_results`, `check_registries`, `backend`, `model`, `local_model`, plus `model_choices` and `default_model`. The Anthropic key is never shown. |
 | `PATCH` | `/api/v1/settings` | JSON with any of those five fields → the same body as GET. In the cloud `model` must be one of `model_choices`; `backend` and `local_model` apply to a self-hosted instance only. A key may turn `store_results` off but not on (`403 SESSION_REQUIRED`, nothing applied): storing results is switched on in the signed-in UI only, so a leaked key cannot start keeping documents. |
+
+## Client keys
+
+An admin or a manager registers **clients** — the people or organisations whose documents they
+send — and issues each client its own `ak_` keys on that client's page in the app (at most 20
+active per client). A client has no account and never signs in. Its key works like any key,
+with these differences:
+
+| Endpoint | Client key | The account's own key |
+|---|---|---|
+| `POST /api/v1/extract` | Yes; the document is the client's. The client's Anthropic key pays when one is saved, else the key that pays for the manager's own documents (the server's, or the manager's own). | Yes; the account's own document. |
+| `GET /api/v1/registries/search` | Yes. | Yes. |
+| `GET /api/v1/documents`, `GET`/`DELETE /api/v1/documents/:id`, `DELETE /api/v1/documents` | Only this client's documents, including their stored results. | Only the account's own documents — never its clients'. |
+| `GET /api/v1/usage` | This client's counts; the `trial_*` fields are null, `unlimited` is true when the server's key pays, `byok` when the manager's or the client's key does. | The account's own counts. |
+| `GET`/`PATCH /api/v1/settings` | `403 CLIENT_KEY_FORBIDDEN`. | As above. |
+| session-only routes | `403 SESSION_REQUIRED`. | `403 SESSION_REQUIRED`. |
+
+The settings are the manager's: a client key works under them — `store_results`,
+`check_registries`, the model — but never reads or changes them; an extraction picks its model
+with the `model` field instead. A client key answers `401 TOKEN_INVALID` everywhere once it is
+revoked, once its client is deleted, and while the account that issued it is no longer a manager
+(it works again if that account is made a manager again; a revoked key never does). Each client
+key has its own request budget, like any key.
 
 ## Limits
 
@@ -279,16 +304,17 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 400 | `NO_FILE` | No `file` part in the request. |
 | 400 | `NOT_IMAGE` | The file is not an image or a PDF. |
 | 400 | `INVALID_BODY` | A field has the wrong type or value (e.g. `check_registries` is not `true`/`false`). |
-| 400 | `INVALID_MODEL` | `model` is not one of `model_choices`. |
+| 400 | `INVALID_MODEL` | `model` is not accepted. `PATCH /api/v1/settings` answers the detail `choose a model from model_choices`. An extraction's `model` field answers `choose one of: <ids>` for a value outside the model choices, and `a model can be chosen only on the anthropic backend; choose one of: <ids>` when the request would not run on the anthropic backend — `<ids>` being the choices, comma-separated (today `claude-opus-5, claude-sonnet-5-5, claude-sonnet-5, claude-haiku-4-5`). |
 | 400 | `INVALID_QUERY` | A registries search needs a number, an account or two letters of a name. |
-| 400 | `ANTHROPIC_KEY_INVALID` | Anthropic rejected the key saved in settings. |
-| 401 | `TOKEN_INVALID` | Unknown, malformed or revoked key. |
+| 400 | `ANTHROPIC_KEY_INVALID` | Anthropic rejected the key saved in settings (`Anthropic rejected the API key saved in settings`), or a client's key (`Anthropic rejected the client's API key`). |
+| 401 | `TOKEN_INVALID` | Unknown, malformed or revoked key — or a client key whose client was deleted, or whose issuing account is no longer a manager. |
 | 401 | `UNAUTHENTICATED` | No credentials (cloud mode). |
 | 402 | `TRIAL_EXHAUSTED` | Free documents used up — add an Anthropic key in settings. |
-| 402 | `ANTHROPIC_KEY_REQUIRED` | A manager whose key policy is their own Anthropic key has none saved — add it in settings. |
+| 402 | `ANTHROPIC_KEY_REQUIRED` | A manager whose key policy is their own Anthropic key has none saved — add it in settings. Through a client key with no Anthropic key of its own the detail is `The account owner must add an Anthropic key before this client key can be used`. |
 | 403 | `SESSION_REQUIRED` | A session-only route was called with an API key. |
+| 403 | `CLIENT_KEY_FORBIDDEN` | A client key called `/api/v1/settings`: the settings belong to the manager who issued it. |
 | 403 | `INVITE_REQUIRED` | A signed-in account with no invitation (cloud sign-up is invite-only). |
-| 404 | `NOT_FOUND` | No such document for this account. |
+| 404 | `NOT_FOUND` | No such document for this key: the account's own documents, or with a client key that client's. |
 | 404 | `NOT_STORED` | The document exists but its result was not stored. |
 | 413 | `TOO_LARGE` | Over 30 MB. |
 | 429 | `RATE_LIMITED` | Over the key's request budget; retry after `Retry-After` seconds (also `retry_after` in the body). |

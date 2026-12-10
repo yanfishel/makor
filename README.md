@@ -143,11 +143,11 @@ read it. Copy [`.env.example`](.env.example); its comments carry the generate co
 | `NEXT_PUBLIC_SITE_URL` | `https://$MAKOR_DOMAIN` · `http://localhost:3000` (run.sh) | — | The origin printed in the app's curl snippets |
 | **Secrets** | | | |
 | `MAKOR_ENGINE_SECRET` | — | compose, prod, `clerk` | Web ↔ engine shared secret (`openssl rand -hex 32`); a prod engine refuses to start without it |
-| `MAKOR_MASTER_KEY` | generated in `none` | `clerk` | Encrypts stored results and users' Anthropic keys (`openssl rand -base64 32`) |
+| `MAKOR_MASTER_KEY` | generated in `none` | `clerk` | Encrypts stored results and users' and clients' Anthropic keys (`openssl rand -base64 32`) |
 | **Extraction** | | | |
 | `MAKOR_BACKEND` | `anthropic` (compose) · `ollama` (run.sh) | — | Which reader the engine uses; a self-hosted user can switch it in settings |
 | `MAKOR_MODEL` | `claude-opus-5` · `qwen3-vl:8b-instruct` | — | The backend's default model; users override it in settings |
-| `ANTHROPIC_API_KEY` | — | `anthropic` | The service's key: trial documents in `clerk`, everything in `none` |
+| `ANTHROPIC_API_KEY` | — | `anthropic` | The service's key. In `clerk` it pays for users' trial documents and for everything the admin and server-key managers run — their clients' documents included, unless a client has its own key; in `none`, whatever runs without a saved key |
 | `MAKOR_CLASSIFY` | `on` | — | `off` reads every detected region without the thumbnail classifier |
 | `MAKOR_CLASSIFIER_MODEL` | `MAKOR_MODEL` | — | Keep the default: a cheaper model classes a stamped cheque as nothing |
 | `MAKOR_CLASSIFY_EFFORT` | `low` | — | The classifier's effort on Anthropic; empty = the API default |

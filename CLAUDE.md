@@ -188,7 +188,7 @@ public surface; detail in `docs/web-app.md`.
   calling `lib/` directly.
 - `handleExtract` is one chain: principal (`lib/auth.ts` — `Bearer ak_…` first, then the Clerk
   session, then the implicit `local` user in none mode) → request budget → mode (`lib/mode.ts` — `chooseKey`, the one
-  place that decides who pays: local, the server's key, the owner's, the trial, or a 402) → upload checks (≤ 30 MB, `image/*` or
+  place that decides who pays: local, the server's key, the owner's, a client's, the trial, or a 402) → upload checks (≤ 30 MB, `image/*` or
   `application/pdf`) → row reserved → engine call (`lib/engine.ts`) → `finishDocument`.
   **Every path finishes the row exactly once.** `handleExtractStream` shares those steps and
   keeps draining the engine when the browser leaves, so the row closes with its true status.
@@ -198,6 +198,16 @@ public surface; detail in `docs/web-app.md`.
   by the same `settingsPatch`, and may turn `store_results` off, never on. Every `/api/v1`
   handler spends the principal's request budget (`lib/rate-limit.ts`, in memory) after
   authentication. `requireAdmin` guards `/api/admin/*` (the admin only, never a manager).
+- Clients (`lib/clients.ts`): an admin or manager owns them, managed through the session-only,
+  owner-only `/api/clients*`. A client key (`api_keys.client_id`) resolves to its owner with
+  `Principal.clientId`, and only while the client is live and the owner still an admin or manager
+  (a demoted manager's keys sleep, they are not revoked). It extracts, searches, and reads only its
+  client's documents and stored results (`Scope`); `/api/v1/settings` answers it `403
+  CLIENT_KEY_FORBIDDEN` — it works under the owner's settings and picks a model with the extract
+  form's `model` field (`MODEL_CHOICES`, anthropic backend only, else `400 INVALID_MODEL`). A
+  client's own Anthropic key pays first. Deleting a client revokes its keys, nulls its results and
+  erases its key; the documents' metadata stays, and so does it when a manager's account is deleted.
+  Nobody's pages ever show a client's result.
 - Roles: `admin` (exactly one, never granted or revoked in the UI), `manager` (a key policy
   `server` | `own`, set by the admin, kept through a demotion) and `user`. The admin and a
   server-key manager always pay with the server's key, even with a saved key of their own

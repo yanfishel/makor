@@ -1,3 +1,5 @@
+import { MODEL_CHOICES } from "@/lib/settings";
+
 /** The /docs page's endpoint tables, one per group, in this order. */
 export const ENDPOINT_GROUPS = ["extraction", "search", "settings"] as const;
 export type EndpointGroup = (typeof ENDPOINT_GROUPS)[number];
@@ -14,6 +16,18 @@ export const ENDPOINTS: readonly { method: string; path: string; key: string; gr
   { method: "PATCH", path: "/api/v1/settings", key: "settingsPatch", group: "settings" },
 ];
 
+/** The cloud models an extraction's `model` field accepts, as the page prints them (`{models}` in the messages). */
+export const MODEL_IDS = MODEL_CHOICES.map((m) => m.id).join(", ");
+
+/** What a client key reaches compared with the account's own key (`docs.clientKeys.rows[key]`). */
+export const CLIENT_KEY_ROWS: readonly { key: string; paths: readonly string[] }[] = [
+  { key: "extract", paths: ["POST /api/v1/extract"] },
+  { key: "search", paths: ["GET /api/v1/registries/search"] },
+  { key: "documents", paths: ["GET /api/v1/documents", "GET|DELETE /api/v1/documents/:id", "DELETE /api/v1/documents"] },
+  { key: "usage", paths: ["GET /api/v1/usage"] },
+  { key: "settings", paths: ["GET|PATCH /api/v1/settings"] },
+];
+
 export const ERROR_CODES = [
   { status: 401, code: "TOKEN_INVALID", key: "TOKEN_INVALID" },
   { status: 401, code: "UNAUTHENTICATED", key: "UNAUTHENTICATED" },
@@ -26,6 +40,7 @@ export const ERROR_CODES = [
   { status: 400, code: "INVALID_QUERY", key: "INVALID_QUERY" },
   { status: 400, code: "ANTHROPIC_KEY_INVALID", key: "ANTHROPIC_KEY_INVALID" },
   { status: 403, code: "SESSION_REQUIRED", key: "SESSION_REQUIRED" },
+  { status: 403, code: "CLIENT_KEY_FORBIDDEN", key: "CLIENT_KEY_FORBIDDEN" },
   { status: 404, code: "NOT_FOUND", key: "NOT_FOUND" },
   { status: 404, code: "NOT_STORED", key: "NOT_STORED" },
   { status: 413, code: "TOO_LARGE", key: "TOO_LARGE" },
