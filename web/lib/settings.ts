@@ -64,7 +64,7 @@ export function anthropicKeyEditable(authMode: AuthMode, user: Pick<UserRow, "ro
 }
 
 /** Never includes the encrypted key. In clerk mode the backend selector and the local model are not applicable — always null. */
-export function publicSettings(row: UserSettingsRow, authMode: AuthMode, keyEditable = true): PublicSettings {
+export function publicSettings(row: UserSettingsRow, authMode: AuthMode, keyEditable: boolean): PublicSettings {
   return {
     store_results: row.storeResults,
     check_registries: row.checkRegistries,
@@ -82,6 +82,6 @@ export function publicSettings(row: UserSettingsRow, authMode: AuthMode, keyEdit
 /** What /api/v1/settings shows a key: the public settings without the Anthropic key's traces — that key is managed from the signed-in UI only. */
 export type ApiSettings = Omit<PublicSettings, "anthropic_key_last4" | "has_anthropic_key" | "key_editable">;
 export function apiSettings(row: UserSettingsRow, authMode: AuthMode): ApiSettings {
-  const s = publicSettings(row, authMode);
+  const s = publicSettings(row, authMode, true);
   return { store_results: s.store_results, check_registries: s.check_registries, backend: s.backend, model: s.model, local_model: s.local_model, model_choices: s.model_choices, default_model: s.default_model };
 }

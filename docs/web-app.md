@@ -293,8 +293,8 @@ becomes `REGISTRIES_UNAVAILABLE` and one log line naming the document id; it nev
 extraction itself.
 
 `handleExtract`: principal (`lib/auth.ts`: `Bearer ak_…` first in every mode, then the Clerk
-session or the implicit `local` user) → mode (`lib/mode.ts`: `local` / `byok` / `trial` /
-exhausted → 402) → upload checks (≤ 30 MB, `image/*` or `application/pdf`: `ACCEPTED_TYPES`)
+session or the implicit `local` user) → mode (`lib/mode.ts`: `chooseKey` decides who pays — `local` / `server` /
+`owner` / `client` / `trial`, or a refusal: trial exhausted or a manager's missing key → 402) → upload checks (≤ 30 MB, `image/*` or `application/pdf`: `ACCEPTED_TYPES`)
 → in trial mode `reserveTrial` (count + insert of a status-102 row in one `BEGIN IMMEDIATE`
 transaction, `lib/documents.ts`) else `startDocument` → engine call (`lib/engine.ts`,
 `X-Engine-Secret` + `X-Backend` / `X-Model` / `X-Anthropic-Key`; the key travels only when

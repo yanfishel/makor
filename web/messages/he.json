@@ -368,7 +368,7 @@
       "TOKEN_INVALID": "מפתח לא מוכר, פגום או מבוטל.",
       "UNAUTHENTICATED": "ללא פרטי הזדהות (מצב ענן).",
       "TRIAL_EXHAUSTED": "המסמכים החינמיים נוצלו — הוסיפו מפתח Anthropic בהגדרות.",
-      "ANTHROPIC_KEY_REQUIRED": "מדיניות המפתח של מנהל היא מפתח Anthropic משלו ואין שמור מפתח — יש להוסיף אותו בהגדרות.",
+      "ANTHROPIC_KEY_REQUIRED": "מדיניות המפתח של מנהל הלקוחות היא מפתח Anthropic משלו, ולא נשמר מפתח — יש להוסיף אותו בהגדרות.",
       "NO_FILE": "אין חלק `file` בבקשה.",
       "NOT_IMAGE": "הקובץ אינו תמונה או PDF.",
       "INVALID_BODY": "לשדה יש סוג או ערך שגוי (למשל `check_registries` שאינו true/false).",
