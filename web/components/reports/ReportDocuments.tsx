@@ -12,7 +12,7 @@ import { Tip } from "@/components/Tip";
 import { PayerChip, type ReportPayer } from "@/components/clients/PayerChip";
 import { api } from "@/lib/client-api";
 import { engineChipClass } from "@/lib/chip-tone";
-import { formatCost, formatMs, formatTokens, statusLabel } from "@/lib/format";
+import { formatCost, formatTokens, statusLabel } from "@/lib/format";
 import { PAGE_SIZE } from "@/lib/paging";
 import type { ReportDocument } from "@/lib/reports";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,8 @@ function useLabel(ns: "verdicts" | "statuses" | "engines") {
   return (value: string) => (t.has(value) ? t(value) : value);
 }
 
-/** Metadata only, and no row opens: a result stays with the account that stored it. */
+/** Metadata only, and no row opens: a result stays with the account that stored it. The columns are the spec's
+ * metadata list (no latency: a report is about volume and money, the documents list has the timings). */
 export function ReportDocumentsTable({ items, locale, perspective }: { items: ReportDocument[]; locale: string; perspective: "self" | "other" }) {
   const t = useTranslations("reports");
   const verdict = useLabel("verdicts");
@@ -50,8 +51,8 @@ export function ReportDocumentsTable({ items, locale, perspective }: { items: Re
                     {r.keyName && <span className="text-xs text-muted-foreground">{r.keyName}</span>}
                   </div>
                 </TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatTokens(r.tokensIn, r.tokensOut, locale, r.tokensCached)}</TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatCost(r.costUsd)}{r.latencyMs != null && <span className="ms-2 font-sans">{formatMs(r.latencyMs)}</span>}</TableCell>
+                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr" lang="en">{formatTokens(r.tokensIn, r.tokensOut, locale, r.tokensCached)}</TableCell>
+                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr" lang="en">{formatCost(r.costUsd)}</TableCell>
               </TableRow>
             );
           })}

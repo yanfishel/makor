@@ -7,6 +7,7 @@ import en from "@/messages/en.json";
 import he from "@/messages/he.json";
 import { ReportDocumentsTable } from "@/components/reports/ReportDocuments";
 import { OwnersTable, ReportTable } from "@/components/reports/ReportTable";
+import { shownScope } from "@/components/reports/ReportPanel";
 import type { OwnerSummary, ReportDocument, ReportRow, Totals } from "@/lib/reports";
 
 const wrap = (el: ReactElement, locale: "en" | "he" = "en") =>
@@ -48,8 +49,53 @@ describe("ReportTable", () => {
     expect(other).not.toContain("Your key");
   });
   it("renders an empty client list and Hebrew", () => {
-    expect(wrap(<ReportTable rows={[]} locale="en" perspective="self" />)).toContain(en.reports.noClients);
+    expect(wrap(<ReportTable rows={[row({ clientId: null, name: null })]} total={totals()} locale="en" perspective="self" />)).toContain(en.reports.noClients);
+    // A client's own page (no total line) is never told there are no clients.
+    expect(wrap(<ReportTable rows={[]} locale="en" perspective="self" />)).not.toContain(en.reports.noClients);
     expect(wrap(<ReportTable rows={[row()]} total={totals()} locale="he" perspective="self" />, "he")).toContain(he.reports.total);
+  });
+});
+
+/** Every LTR island must also say `lang="en"`: Lightning CSS gates logical properties by :lang(), not dir. */
+const ltrWithoutLang = (html: string) => (html.match(/<[^>]*dir="ltr"[^>]*>/g) ?? []).filter((tag) => !tag.includes('lang="en"'));
+
+describe("payer cost and LTR islands", () => {
+  it("prints each payer's cost beside its count, through the USD formatter, a dash where unpriced", () => {
+    const html = wrap(<ReportTable rows={[row()]} locale="en" perspective="self" />);
+    expect(html).toContain("$0.050");
+    // The client bucket has no price: its share is a dash, never "$0.000".
+    expect(html).not.toContain("$0.000");
+  });
+  it("explains on the Cost header that the cost is every payer's together", () => {
+    const html = wrap(<ReportTable rows={[row()]} locale="en" perspective="self" />);
+    expect(html).toContain(`data-tip="${en.reports.costHint.replace(/"/g, "&quot;").replace(/'/g, "&#x27;")}"`);
+    expect(wrap(<OwnersTable owners={[owner()]} total={totals()} locale="en" />)).toContain("data-tip=");
+  });
+  it("gives every dir=ltr island lang=en, in Hebrew too", () => {
+    const tables = [
+      <ReportTable key="r" rows={[row({ clientId: null, name: null }), row({ totals: totals({ unpriced: 2 }) }), row({ clientId: "c9", deleted: true })]} total={totals({ unpriced: 2 })} locale="he" perspective="self" linkClients />,
+      <ReportDocumentsTable key="d" items={[rdoc(), rdoc({ id: "d2", costUsd: null })]} locale="he" perspective="self" />,
+      <OwnersTable key="o" owners={[owner(), owner({ ownerId: "gone", email: null, role: null, keyPolicy: null, deleted: true })]} total={totals()} locale="he" />,
+    ];
+    for (const el of tables) {
+      const html = wrap(el, "he");
+      expect(html).toContain('dir="ltr"');
+      expect(ltrWithoutLang(html)).toEqual([]);
+    }
+  });
+});
+
+describe("the selected scope", () => {
+  const rows = [row({ clientId: null, name: null }), row()];
+  it("keeps a selection whose row is still in the report, drops one that left with the period", () => {
+    expect(shownScope(rows, "c1")).toBe("c1");
+    expect(shownScope(rows, "own")).toBe("own");
+    expect(shownScope(rows, "c2")).toBeNull();
+    expect(shownScope(null, "c1")).toBeNull();
+    expect(shownScope(rows, null)).toBeNull();
+  });
+  it("is always the client on a client's own page", () => {
+    expect(shownScope([row()], null, "c1")).toBe("c1");
   });
 });
 
@@ -74,6 +120,11 @@ describe("ReportDocumentsTable", () => {
     expect(html).toContain(">Verdict<");
     expect(html).toContain(en.labels.verdicts.verified);
     expect(html).toContain("1,000 / 100 / 700");
+  });
+  it("carries no latency: the report's columns are the spec's metadata, and the cost cell is the cost alone", () => {
+    const html = wrap(<ReportDocumentsTable items={[rdoc({ latencyMs: 8000, costUsd: 0.046 })]} locale="en" perspective="self" />);
+    expect(html).toContain("$0.046");
+    expect(html).not.toContain("8.0s");
   });
 });
 

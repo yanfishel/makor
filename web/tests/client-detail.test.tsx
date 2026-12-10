@@ -103,6 +103,11 @@ describe("ClientDetailView", () => {
   it("renders in Hebrew", () => {
     expect(wrap(<ClientDetailView {...props()} />, "he")).toContain(he.clients.details);
   });
+  it("gives every dir=ltr island lang=en (Lightning CSS gates logical properties by :lang())", () => {
+    const html = wrap(<ClientDetailView {...props({ client: detail({ keys: [key("k1", { lastUsedAt: "2026-12-02T10:00:00Z" })] }) })} />, "he");
+    expect(html).toContain('dir="ltr"');
+    expect((html.match(/<[^>]*dir="ltr"[^>]*>/g) ?? []).filter((tag) => !tag.includes('lang="en"'))).toEqual([]);
+  });
 });
 
 describe("PayerChip's last four", () => {

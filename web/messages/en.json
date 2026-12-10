@@ -231,6 +231,7 @@
     "new": "New client", "newText": "A client gets its own API keys. You can add an Anthropic key for it afterwards.",
     "namePlaceholder": "Client name", "notePlaceholder": "Note (optional)", "nameLabel": "Name", "noteLabel": "Note", "create": "Create client", "createFailed": "Could not create the client, try again.",
     "colName": "Client", "colPayer": "Paid by", "colKeys": "Active keys", "colCreated": "Created",
+    "reportTitle": "Report", "reportIntro": "Own documents, every client — a deleted one too while it has documents in the period — and the total. A line's Documents button lists its documents.",
     "payer": { "client": "Client key", "owner": "Your key", "server": "Server key", "none": "No key", "local": "Local engine", "trial": "Trial", "unknown": "Unknown", "ownerOther": "Owner's key" },
     "detailTitle": "Client", "detailIntro": "Name, Anthropic key and API keys of one client.",
     "details": "Details", "save": "Save", "saved": "Saved", "saveFailed": "Could not save, try again.",
@@ -256,7 +257,7 @@
     "own": "Own documents", "total": "Total", "deletedClient": "Deleted", "deletedManager": "Deleted manager", "noClients": "No clients yet.",
     "colOwner": "Owner", "colRole": "Role", "colClients": "Clients", "colName": "Name", "colDocs": "Documents", "colTokens": "Tokens in / out / cached", "colCost": "Cost", "colPayers": "Paid by", "colLast": "Last document",
     "docsDetail": "{ok} succeeded · {failed} failed · {pending} pending",
-    "unpriced": "{n} unpriced", "unpricedHint": "Documents that succeeded without a price (a local model, or a model missing from the price table) are not in the cost.",
+    "costHint": "Every payer together, at list price. \"Paid by\" splits the documents and the cost per payer.", "unpriced": "{n} unpriced", "unpricedHint": "Documents that succeeded without a price (a local model, or a model missing from the price table) are not in the cost.",
     "documents": "Documents", "documentsTitle": "Documents", "documentsEmpty": "No documents in this period.", "documentsFailed": "The documents could not be loaded.",
     "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colStatus": "Status", "colEngine": "Engine", "colKey": "Key", "prev": "Previous", "next": "Next", "pageOf": "Page {page} of {pages}"
   },

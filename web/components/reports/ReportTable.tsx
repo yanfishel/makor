@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,19 +17,32 @@ export type Perspective = "self" | "other";
 export const OWN_KEY = "own";
 const PAYERS: Payer[] = ["server", "owner", "client", "trial", "local"];
 
-/** The money cell: the formatted sum (never the raw float), and how many successes carry no price, so a sum never reads as complete when it is not. */
-export function CostCell({ totals }: { totals: Totals }) {
+/** A figure in an LTR island: `lang="en"` beside `dir="ltr"`, because Lightning CSS gates logical properties by :lang(). */
+const Ltr = ({ className, children }: { className?: string; children: ReactNode }) => <span dir="ltr" lang="en" className={className}>{children}</span>;
+
+/** The money cell: the formatted sum (never the raw float), and how many successes carry no price, so a sum never
+ * reads as complete when it is not. The hint is prose in the page's language, so only the figure is an LTR island,
+ * and the two are spaced by the flex gap, which needs no side. */
+function CostCell({ totals }: { totals: Totals }) {
   const t = useTranslations("reports");
   return (
-    <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums" dir="ltr">
-      {formatCost(totals.costUsd)}
-      {totals.unpriced > 0 && <Tip text={t("unpricedHint")} dir="auto"><span className="ms-1 font-sans text-muted-foreground">{t("unpriced", { n: totals.unpriced })}</span></Tip>}
+    <TableCell className="whitespace-nowrap">
+      <span className="inline-flex items-baseline gap-1 text-xs">
+        <Ltr className="font-mono tabular-nums">{formatCost(totals.costUsd)}</Ltr>
+        {totals.unpriced > 0 && <Tip text={t("unpricedHint")} dir="auto"><span className="text-muted-foreground">{t("unpriced", { n: totals.unpriced })}</span></Tip>}
+      </span>
     </TableCell>
   );
 }
 
+/** The Cost header, with a note that the figure is every payer's together (the split is in "Paid by"). */
+function CostHead() {
+  const t = useTranslations("reports");
+  return <Tip text={t("costHint")} dir="auto"><span className="cursor-help underline decoration-dotted underline-offset-4">{t("colCost")}</span></Tip>;
+}
+
 /** A line's document count, with ok / failed / pending on hover. */
-export function DocsCell({ totals }: { totals: Totals }) {
+function DocsCell({ totals }: { totals: Totals }) {
   const t = useTranslations("reports");
   return <TableCell className="tabular-nums"><Tip text={t("docsDetail", { ok: totals.ok, failed: totals.failed, pending: totals.pending })} dir="auto"><span>{totals.docs}</span></Tip></TableCell>;
 }
@@ -41,7 +55,9 @@ function PayersCell({ totals, perspective }: { totals: Totals; perspective: Pers
         {present.map((p) => (
           <span key={p} className="inline-flex items-center gap-1">
             <PayerChip payer={p} clientLast4={null} ownerLast4={null} perspective={perspective} />
-            <span className="text-xs tabular-nums text-muted-foreground">{totals.byPayer[p]!.docs}</span>
+            <span className="inline-flex items-baseline gap-1 text-xs tabular-nums text-muted-foreground">
+              {totals.byPayer[p]!.docs}<span aria-hidden>·</span><Ltr className="font-mono">{formatCost(totals.byPayer[p]!.costUsd)}</Ltr>
+            </span>
           </span>
         ))}
         {present.length === 0 && <span className="text-muted-foreground">—</span>}
@@ -50,23 +66,24 @@ function PayersCell({ totals, perspective }: { totals: Totals; perspective: Pers
   );
 }
 
-/** The figures shared by every report line: documents (ok / failed / pending on hover), tokens, cost, payer split. */
+/** The figures shared by every report line: documents (ok / failed / pending on hover), tokens, cost, payer split (each payer's count and cost). */
 function TotalsCells({ totals, locale, perspective }: { totals: Totals; locale: string; perspective: Perspective }) {
   return (
     <>
       <DocsCell totals={totals} />
-      <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatTokens(totals.tokensIn, totals.tokensOut, locale, totals.tokensCached)}</TableCell>
+      <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr" lang="en">{formatTokens(totals.tokensIn, totals.tokensOut, locale, totals.tokensCached)}</TableCell>
       <CostCell totals={totals} />
       <PayersCell totals={totals} perspective={perspective} />
     </>
   );
 }
 
-const Head = ({ labels }: { labels: string[] }) => <TableHeader><TableRow>{labels.map((h, i) => <TableHead key={i}>{h}</TableHead>)}</TableRow></TableHeader>;
+const Head = ({ labels }: { labels: ReactNode[] }) => <TableHeader><TableRow>{labels.map((h, i) => <TableHead key={i}>{h}</TableHead>)}</TableRow></TableHeader>;
 
 /**
  * Own documents and each client, then the total. `linkClients` links a client's name to its page (the owner's
  * view); `onSelect` adds a Documents button per row (the key is "own" or the client id) for the inline list.
+ * "No clients yet" belongs to the whole table (with its total), never to a client's own line.
  */
 export function ReportTable({ rows, total, locale, perspective, linkClients = false, selected = null, onSelect }: {
   rows: ReportRow[]; total?: Totals; locale: string; perspective: Perspective; linkClients?: boolean; selected?: string | null; onSelect?: (key: string) => void;
@@ -77,7 +94,7 @@ export function ReportTable({ rows, total, locale, perspective, linkClients = fa
     <div className="space-y-2">
       <div className="overflow-x-auto border-t border-foreground">
         <Table>
-          <Head labels={[t("colName"), t("colDocs"), t("colTokens"), t("colCost"), t("colPayers"), t("colLast"), ""]} />
+          <Head labels={[t("colName"), t("colDocs"), t("colTokens"), <CostHead key="cost" />, t("colPayers"), t("colLast"), ""]} />
           <TableBody>
             {rows.map((r) => {
               const key = r.clientId ?? OWN_KEY;
@@ -107,7 +124,7 @@ export function ReportTable({ rows, total, locale, perspective, linkClients = fa
           </TableBody>
         </Table>
       </div>
-      {clientRows.length === 0 && rows.length <= 1 && <p className="text-sm text-muted-foreground">{t("noClients")}</p>}
+      {total && clientRows.length === 0 && <p className="text-sm text-muted-foreground">{t("noClients")}</p>}
     </div>
   );
 }
@@ -119,13 +136,13 @@ export function OwnersTable({ owners, total, locale }: { owners: OwnerSummary[];
   return (
     <div className="overflow-x-auto border-t border-foreground">
       <Table>
-        <Head labels={[t("colOwner"), t("colRole"), t("colClients"), t("colDocs"), t("colTokens"), t("colCost"), t("colPayers")]} />
+        <Head labels={[t("colOwner"), t("colRole"), t("colClients"), t("colDocs"), t("colTokens"), <CostHead key="cost" />, t("colPayers")]} />
         <TableBody>
           {owners.map((o) => (
             <TableRow key={o.ownerId}>
               <TableCell>
                 <Link href={`/app/reports/${encodeURIComponent(o.ownerId)}`} className={cn("font-medium underline-offset-4 hover:underline")}>
-                  {o.deleted ? t("deletedManager") : <span dir="ltr">{o.email ?? o.ownerId}</span>}
+                  {o.deleted ? t("deletedManager") : <Ltr>{o.email ?? o.ownerId}</Ltr>}
                 </Link>
                 {(o.deleted || o.email) && <div className="font-mono text-xs text-muted-foreground"><bdi>{o.ownerId}</bdi></div>}
               </TableCell>

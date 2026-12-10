@@ -112,9 +112,10 @@ export function reportDocuments(db: Db, scope: Scope, period: Period, page: numb
 export interface OwnerSummary { ownerId: string; email: string | null; role: Role | null; keyPolicy: KeyPolicy | null; deleted: boolean; clients: number; total: Totals }
 
 /**
- * The admin, every manager (even with no documents), every user who owns a client or a client document (e.g. a demoted manager), plus each user_id that has client documents in
- * the period but no `users` row (a deleted manager: `deleted`, no e-mail). Plain users are not listed
- * and not in the total. `clients` counts the owner's clients that are not deleted.
+ * The admin, every manager (even with no documents), every user who owns a client or a client document
+ * (e.g. a demoted manager), plus each user_id that has client documents in the period but no `users` row
+ * (a deleted manager: `deleted`, no e-mail). Plain users are not listed and not in the total. `clients`
+ * counts the owner's clients that are not deleted.
  */
 export function adminOverview(db: Db, period: Period): { owners: OwnerSummary[]; total: Totals } {
   const rows = buckets(db, periodWhere(period));
@@ -137,6 +138,14 @@ export function adminOverview(db: Db, period: Period): { owners: OwnerSummary[];
   ].sort((a, b) => rank(a) - rank(b) || (a.email ?? a.ownerId).localeCompare(b.email ?? b.ownerId));
   const listed = new Set(owners.map((o) => o.ownerId));
   return { owners, total: totalOf(rows.filter((b) => listed.has(b.userId))) };
+}
+
+/** Whether an id can own a report: a `users` row, or a deleted manager who left clients or client documents.
+ * Anything else (a typo in the URL) is a missing page, not an empty "deleted manager" report. */
+export function isReportOwner(db: Db, ownerId: string): boolean {
+  return !!db.select({ id: users.userId }).from(users).where(eq(users.userId, ownerId)).get()
+    || !!db.select({ id: clients.id }).from(clients).where(eq(clients.ownerId, ownerId)).limit(1).get()
+    || !!db.select({ id: documents.id }).from(documents).where(and(eq(documents.userId, ownerId), sql`${documents.clientId} is not null`)).limit(1).get();
 }
 
 /** The first of this UTC month through today. */

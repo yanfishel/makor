@@ -49,7 +49,7 @@ export function ClientDetailView(p: ClientDetailViewProps) {
         <p className="text-[13px] text-muted-foreground">{t(client.keyLast4 ? "keyIntroSet" : "keyIntro")}</p>
         {client.keyLast4 && <p className="text-sm">{t("keySaved", { last4: client.keyLast4 })}</p>}
         <form onSubmit={(e) => { e.preventDefault(); p.onSetKey(); }} className="flex flex-wrap gap-2">
-          <Input type="password" autoComplete="off" value={keyInput} onChange={(e) => p.onKeyInput(e.target.value)} placeholder={t("keyPlaceholder")} aria-label={t("anthropicKey")} dir="ltr" className="max-w-xs font-mono" />
+          <Input type="password" autoComplete="off" value={keyInput} onChange={(e) => p.onKeyInput(e.target.value)} placeholder={t("keyPlaceholder")} aria-label={t("anthropicKey")} dir="ltr" lang="en" className="max-w-xs font-mono" />
           <Button type="submit" disabled={busy || !keyInput.trim()}>{t(client.keyLast4 ? "keyReplace" : "keySave")}</Button>
           {client.keyLast4 && <Button type="button" variant="outline" disabled={busy} onClick={() => p.onRemoveKey()}>{t("keyRemove")}</Button>}
         </form>
@@ -75,9 +75,9 @@ export function ClientDetailView(p: ClientDetailViewProps) {
               <TableBody>{client.keys.map((k) => (
                 <TableRow key={k.id} className={cn(k.revokedAt && "text-muted-foreground line-through")}>
                   <TableCell>{k.name}</TableCell>
-                  <TableCell className="font-mono text-xs" dir="ltr">{k.prefix}…</TableCell>
-                  <TableCell><span dir="ltr">{k.createdAt.slice(0, 10)}</span></TableCell>
-                  <TableCell><span dir="ltr">{k.lastUsedAt?.slice(0, 16).replace("T", " ") ?? "—"}</span></TableCell>
+                  <TableCell className="font-mono text-xs" dir="ltr" lang="en">{k.prefix}…</TableCell>
+                  <TableCell><span dir="ltr" lang="en">{k.createdAt.slice(0, 10)}</span></TableCell>
+                  <TableCell><span dir="ltr" lang="en">{k.lastUsedAt?.slice(0, 16).replace("T", " ") ?? "—"}</span></TableCell>
                   <TableCell className="text-end">
                     {!k.revokedAt && (
                       <AlertDialog>

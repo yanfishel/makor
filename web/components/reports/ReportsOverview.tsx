@@ -17,9 +17,11 @@ export function ReportsOverview({ locale }: { locale: string }) {
   const [data, setData] = useState<{ owners: OwnerSummary[]; total: Totals } | null>(null);
   const [failed, setFailed] = useState(false);
   const query = periodQuery(range);
+  // A new period clears the old figures at once: old numbers under a new period label are wrong numbers.
+  const [seen, setSeen] = useState(query);
+  if (seen !== query) { setSeen(query); setData(null); setFailed(false); }
   useEffect(() => {
     let live = true;
-    setFailed(false);
     api<{ owners: OwnerSummary[]; total: Totals }>(`/api/admin/reports?${query}`).then((d) => { if (live) setData(d); }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [query]);

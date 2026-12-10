@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { openDb, type Db } from "@/lib/db";
 import { apiKeys, clients, documents, users } from "@/lib/db/schema";
-import { adminOverview, defaultPeriod, ownerReport, reportDocuments } from "@/lib/reports";
+import { adminOverview, defaultPeriod, isReportOwner, ownerReport, reportDocuments } from "@/lib/reports";
 
 const db = () => openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-rp-")), "t.sqlite3"));
 const PERIOD = { from: "2026-12-01", to: "2026-12-31" };
@@ -142,6 +142,38 @@ describe("adminOverview and a demoted manager", () => {
     expect(r.owners.find((o) => o.ownerId === "u1")).toBeUndefined();
     expect(r.total.docs).toBe(9);
     expect(r.total.costUsd).toBe(9);
+  });
+});
+
+describe("period bounds", () => {
+  it("leaves out a row at the first instant of the next month", () => {
+    const d = seed();
+    doc(d, { userId: "m1", createdAt: "2027-01-01T00:00:00.000Z", tokensIn: 1000, costUsd: 7, keySource: "owner" });
+    expect(ownerReport(d, "m1", PERIOD).total).toMatchObject({ docs: 7, costUsd: 2 });
+  });
+});
+
+describe("adminOverview without any client", () => {
+  it("lists the admin and the managers on a database with no clients at all", () => {
+    const d = db();
+    user(d, "a1", "admin", "a@example.com");
+    user(d, "m1", "manager", "m1@example.com", "server");
+    doc(d, { userId: "a1", costUsd: 1, keySource: "server" });
+    const r = adminOverview(d, PERIOD);
+    expect(r.owners.map((o) => o.ownerId)).toEqual(["a1", "m1"]);
+    expect(r.total).toMatchObject({ docs: 1, costUsd: 1 });
+  });
+});
+
+describe("isReportOwner", () => {
+  it("knows a user, a deleted manager with clients or client documents, and nobody else", () => {
+    const d = seed();
+    client(d, "cz", "gone2", "Orphan", true);
+    expect(isReportOwner(d, "m1")).toBe(true);
+    expect(isReportOwner(d, "u1")).toBe(true);
+    expect(isReportOwner(d, "gone")).toBe(true);
+    expect(isReportOwner(d, "gone2")).toBe(true);
+    expect(isReportOwner(d, "typo")).toBe(false);
   });
 });
 
