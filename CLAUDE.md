@@ -192,8 +192,8 @@ public surface; detail in `docs/web-app.md`.
   `application/pdf`) → row reserved → engine call (`lib/engine.ts`) → `finishDocument`.
   **Every path finishes the row exactly once.** `handleExtractStream` shares those steps and
   keeps draining the engine when the browser leaves, so the row closes with its true status.
-- Access: `requireSession` makes `/api/keys*`, `/api/settings*` and `/api/registries`
-  session-only; a key reads and changes the five user settings (`store_results`,
+- Access: `requireSession` makes `/api/keys*`, `/api/settings*`, `/api/clients*`,
+  `/api/reports*` and `/api/registries` session-only; a key reads and changes the five user settings (`store_results`,
   `check_registries`, `backend`, `model`, `local_model`) through `/api/v1/settings`, validated
   by the same `settingsPatch`, and may turn `store_results` off, never on. Every `/api/v1`
   handler spends the principal's request budget (`lib/rate-limit.ts`, in memory) after
@@ -212,6 +212,8 @@ public surface; detail in `docs/web-app.md`.
   document metadata only. An owner reads their own (`/api/reports*`); the admin alone reads every
   owner's, read-only (`/api/admin/reports*`), including a deleted manager's group. A document that
   carries no cost is "unpriced" only when it succeeded — never fold failed rows into a cost gap.
+  A row without `key_source` (older rows, refusals) shows under its `mode` (`payerOf`), never as
+  "unknown".
 - Roles: `admin` (exactly one, never granted or revoked in the UI), `manager` (a key policy
   `server` | `own`, set by the admin, kept through a demotion) and `user`. The admin and a
   server-key manager always pay with the server's key, even with a saved key of their own
@@ -268,8 +270,8 @@ public surface; detail in `docs/web-app.md`.
   prevails): a change to what is stored, logged, sent to Anthropic/Clerk or set as a cookie
   edits both languages and bumps `LEGAL_DATE` (`lib/legal.ts`) in the same commit. Never write
   a privacy claim the code does not keep — the cloud sends every document to Anthropic.
-- Tests: unit in `web/tests/`; e2e `e2e/local.spec.ts` (extract → key → API) and
-  `e2e/registries.spec.ts` (never refreshes).
+- Tests: unit in `web/tests/`; e2e `e2e/local.spec.ts` (extract → key → API; client → client
+  key → extract → report) and `e2e/registries.spec.ts` (never refreshes).
 
 ## Domain rules
 

@@ -32,7 +32,7 @@ Authorization: Bearer ak_…
 On a self-hosted instance (`AUTH_MODE=none`) a request without a key is the instance's one
 local user.
 
-Key management (`/api/keys*`), client management (`/api/clients*`), the settings page's own routes (`/api/settings*`, including the
+Key management (`/api/keys*`), client management (`/api/clients*`), reports (`/api/reports*`), the settings page's own routes (`/api/settings*`, including the
 Anthropic key) and the registries status (`/api/registries`) are UI-only: they accept the
 browser session and answer `403 SESSION_REQUIRED` to a bearer key. A key reads and changes
 its owner's settings through `/api/v1/settings`.
@@ -84,14 +84,14 @@ with these differences:
 
 | Endpoint | Client key | The account's own key |
 |---|---|---|
-| `POST /api/v1/extract` | Yes; the document is the client's. The client's Anthropic key pays when one is saved, else the key that pays for the manager's own documents (the server's, or the manager's own). | Yes; the account's own document. |
+| `POST /api/v1/extract` | Yes; the document is the client's. The client's Anthropic key pays when one is saved, else the key that pays for the account's own documents (the server's, or the owner's own). | Yes; the account's own document. |
 | `GET /api/v1/registries/search` | Yes. | Yes. |
 | `GET /api/v1/documents`, `GET`/`DELETE /api/v1/documents/:id`, `DELETE /api/v1/documents` | Only this client's documents, including their stored results. | Only the account's own documents — never its clients'. |
-| `GET /api/v1/usage` | This client's counts; the `trial_*` fields are null, `unlimited` is true when the server's key pays, `byok` when the manager's or the client's key does. | The account's own counts. |
+| `GET /api/v1/usage` | This client's counts; the `trial_*` fields are null, `unlimited` is true when the server's key pays, `byok` when the account owner's or the client's key does. | The account's own counts. |
 | `GET`/`PATCH /api/v1/settings` | `403 CLIENT_KEY_FORBIDDEN`. | As above. |
 | session-only routes | `403 SESSION_REQUIRED`. | `403 SESSION_REQUIRED`. |
 
-The settings are the manager's: a client key works under them — `store_results`,
+The settings are the account owner's: a client key works under them — `store_results`,
 `check_registries`, the model — but never reads or changes them; an extraction picks its model
 with the `model` field instead. A client key answers `401 TOKEN_INVALID` everywhere once it is
 revoked, once its client is deleted, and while the account that issued it is no longer a manager or the admin
@@ -306,7 +306,7 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 400 | `INVALID_BODY` | A field has the wrong type or value (e.g. `check_registries` is not `true`/`false`). |
 | 400 | `INVALID_MODEL` | `model` is not accepted. `PATCH /api/v1/settings` answers the detail `choose a model from model_choices`. An extraction's `model` field answers `choose one of: <ids>` for a value outside the model choices, and `a model can be chosen only on the anthropic backend; choose one of: <ids>` when the request would not run on the anthropic backend — `<ids>` being the choices listed under `POST /api/v1/extract`, comma-separated. |
 | 400 | `INVALID_QUERY` | A registries search needs a number, an account or two letters of a name. |
-| 400 | `ANTHROPIC_KEY_INVALID` | Anthropic rejected the key saved in settings (`Anthropic rejected the API key saved in settings`), or a client's key (`Anthropic rejected the client's API key`). |
+| 400 | `ANTHROPIC_KEY_INVALID` | Anthropic rejected the key saved in settings (`Anthropic rejected the API key saved in settings`), or a client's key (`Anthropic rejected the client's API key`). A rejected key of the service itself is `502 ENGINE_MISCONFIGURED`. |
 | 401 | `TOKEN_INVALID` | Unknown, malformed or revoked key — or a client key whose client was deleted, or whose issuing account is no longer a manager or the admin. |
 | 401 | `UNAUTHENTICATED` | No credentials (cloud mode). |
 | 402 | `TRIAL_EXHAUSTED` | Free documents used up — add an Anthropic key in settings. |
@@ -320,7 +320,7 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 429 | `RATE_LIMITED` | Over the key's request budget; retry after `Retry-After` seconds (also `retry_after` in the body). |
 | 500 | `KEY_DECRYPT_FAILED` | The server's master key changed since the value was stored. |
 | 500 | `INTERNAL` | Unexpected server error — retry later. |
-| 502 | `ENGINE_MISCONFIGURED` | The engine rejected the web app's secret (a deployment error). |
+| 502 | `ENGINE_MISCONFIGURED` | A deployment error: the engine rejected the web app's secret, or Anthropic rejected the service's own key on a document that runs on it (`The service's Anthropic key was rejected — contact the operator`). |
 | 503 | `ENGINE_UNAVAILABLE` | The engine is unreachable. |
 | 504 | `ENGINE_TIMEOUT` | Extraction did not finish within `ENGINE_TIMEOUT_MS`. |
 | — | `ENGINE_ERROR` | The engine's own status and detail passed through — e.g. `503` with `Retry-After` when its queue is full, `422` when the model refused the image. |

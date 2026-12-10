@@ -92,8 +92,9 @@ describe("handleExtractStream", () => {
     const { db, deps } = setup({ engine: { status: 502, stream: null, body: { detail: { anthropic_status: 401 } }, retryAfter: null } });
     const res = await handleExtractStream(request(), deps);
     expect(res.status).toBe(200);
-    expect(await events(res)).toEqual([{ type: "error", error: "ANTHROPIC_KEY_INVALID", detail: "Anthropic rejected the API key saved in settings" }]);
-    expect(db.select().from(documents).all()[0]).toMatchObject({ status: 400, errorCode: "ANTHROPIC_KEY_INVALID" });
+    // Nothing stored was sent (no saved key), so the rejected key is the service's own.
+    expect(await events(res)).toEqual([{ type: "error", error: "ENGINE_MISCONFIGURED", detail: "The service's Anthropic key was rejected — contact the operator" }]);
+    expect(db.select().from(documents).all()[0]).toMatchObject({ status: 502, errorCode: "ENGINE_MISCONFIGURED" });
   });
   it("maps an engine error line and finishes the row with its status", async () => {
     const { db, deps } = setup({ engine: { status: 200, stream: lines([{ type: "regions", seq: 1, t: 1, regions: [] }, { type: "error", seq: 2, t: 2, status: 422, detail: "refused" }]), body: null, retryAfter: null } });

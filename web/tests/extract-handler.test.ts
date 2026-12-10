@@ -194,6 +194,13 @@ describe("handleExtract — clerk mode (trial/byok)", () => {
     expect((await res.json()).error).toBe("ANTHROPIC_KEY_INVALID");
     expect(db.select().from(documents).all()[0].errorCode).toBe("ANTHROPIC_KEY_INVALID");
   });
+  it("a trial user on the server's key whose key Anthropic rejects gets 502 ENGINE_MISCONFIGURED, not a settings hint", async () => {
+    const { db, deps } = setup({ authMode: "clerk", principal: p, engine: { status: 502, body: { detail: { message: "rejected", anthropic_status: 401 } }, retryAfter: null } });
+    const res = await handleExtract(request(), deps);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "ENGINE_MISCONFIGURED", detail: "The service's Anthropic key was rejected — contact the operator" });
+    expect(db.select().from(documents).all()[0]).toMatchObject({ status: 502, errorCode: "ENGINE_MISCONFIGURED", mode: "trial", keySource: "trial" });
+  });
   it("unauthenticated is 401", async () => {
     const { AuthError } = await import("@/lib/auth");
     const { deps } = setup({ authMode: "clerk" });

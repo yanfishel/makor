@@ -223,6 +223,57 @@ curl -si https://$MAKOR_DOMAIN/api/v1/usage   # 401 (clerk) or 200 (none) = the 
   `DEPLOY_KNOWN_HOSTS` and the variable `MAKOR_DOMAIN`. **Roll back** by running the workflow by
   hand on an earlier release's tag (*Actions → Test and deploy → Run workflow*, `gh workflow run
   deploy.yml --ref v1.1.0`); run on a branch it only tests.
+- **Back up the database before a release that migrates it** (the clients release does), and
+  before any rollback. The database is `makor.sqlite3` in the `makor_web_data` volume
+  (`/srv/data` inside the web container; on the host under `/var/lib/docker/volumes/`, readable
+  by root only), it runs in WAL mode (a plain `cp` must take `makor.sqlite3-wal` and `-shm` with
+  it), and the web image carries no `sqlite3`, so a throw-away container runs it. On the server,
+  as `deploy`, define once per shell:
+
+  ```bash
+  cd /srv/makor
+  # sqlite3 on the live database; the web app runs as uid 10001, so whatever the CLI leaves stays its own
+  makor_sql() { docker run --rm -i -v makor_web_data:/srv/data -w /srv/data alpine:3 sh -c \
+    'apk add --no-cache sqlite >/dev/null && sqlite3 -bail makor.sqlite3; s=$?; chown 10001:10001 makor.sqlite3*; exit $s'; }
+  echo ".backup makor.sqlite3.backup-$(date -u +%Y%m%dT%H%M%SZ)" | makor_sql   # safe while the app runs
+  ```
+
+  The copy stays in the same volume, next to the database.
+- **Rolling back past the clients release.** The release that adds clients also adds `client_id` to
+  `api_keys` and `documents` (and keeps the retired `users.trial_unlimited` column); an older
+  release ignores those columns, so it starts on the same database, but it would treat a client's
+  key as its manager's own full-access key and show the client's documents, and any stored
+  result, among the manager's own. On the server, as `deploy`, with `makor_sql` defined as above,
+  in this order:
+  1. stop the web app, so nothing writes from here on — an extraction still in flight (up to
+     `ENGINE_TIMEOUT_MS`) would store a client's result after step 3, and a client key created
+     between steps 3 and 4 would stay live; the site answers 502 until step 4:
+     `docker compose stop web`
+  2. back up (the line above; with the app stopped the WAL files are folded into the copy);
+  3. revoke every client key and drop the clients' stored results, then check that both counts
+     print `0`:
+
+     ```bash
+     makor_sql <<'SQL'
+     UPDATE api_keys SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE client_id IS NOT NULL AND revoked_at IS NULL;
+     UPDATE documents SET result_enc = NULL WHERE client_id IS NOT NULL;
+     SELECT count(*) FROM api_keys WHERE client_id IS NOT NULL AND revoked_at IS NULL;
+     SELECT count(*) FROM documents WHERE client_id IS NOT NULL AND result_enc IS NOT NULL;
+     SQL
+     ```
+
+  4. redeploy the old tag from your machine and approve it: `gh workflow run deploy.yml --ref
+     v0.2.4`; its `docker compose up -d` starts the web app again on the old image. To abandon the
+     rollback instead, `docker compose start web` (the client keys stay revoked).
+
+  What the old release still does that these steps cannot undo: a manager is a plain user to it,
+  so a saved Anthropic key of theirs (or of the admin) pays again and, without one, the documents they and their clients
+  ran on the server's key count against their trial; the manager's pages list the clients'
+  document records (metadata only after step 3); deleting an account deletes its clients'
+  document records too, so delete no account while rolled back. The clients, their documents'
+  metadata and the reports stay in the database for the next release to pick up — rolling
+  forward does not un-revoke anything: every client needs a new key from its page, and the
+  dropped results exist only in the backup.
 - **A server for the deploy workflow** needs, once: Docker with Compose v2; a `deploy` user in the
   `docker` group whose `authorized_keys` holds the public half of `DEPLOY_SSH_KEY`;
   `/srv/makor/.env` written by hand (the workflow never sends secrets); a swapfile on a small

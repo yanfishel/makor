@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { mkdtempSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { openDb } from "@/lib/db";
 import { documents, userSettings } from "@/lib/db/schema";
 import { startDocument, PENDING_STATUS } from "@/lib/documents";
@@ -46,6 +49,57 @@ describe("openDb", () => {
         "deleted_at",
       ]),
     );
+  });
+  it("0006 on a populated pre-0006 database keeps every row, with the new columns null; the old migrator still starts on it", () => {
+    // The release before clients, as a migrations folder: 0000–0005 and a journal that stops there.
+    const dir = mkdtempSync(path.join(tmpdir(), "makor-db-old-"));
+    const old = path.join(dir, "drizzle");
+    mkdirSync(path.join(old, "meta"), { recursive: true });
+    const journal = JSON.parse(readFileSync(path.join("drizzle", "meta", "_journal.json"), "utf8")) as { entries: { idx: number; tag: string }[] };
+    const before = journal.entries.filter((e) => e.idx <= 5);
+    expect(before.map((e) => e.tag).at(-1)).toMatch(/^0005_/);
+    writeFileSync(path.join(old, "meta", "_journal.json"), JSON.stringify({ ...journal, entries: before }));
+    for (const e of before) copyFileSync(path.join("drizzle", `${e.tag}.sql`), path.join(old, `${e.tag}.sql`));
+
+    const file = path.join(dir, "makor.sqlite3");
+    const runOld = () => {
+      const sqlite = new Database(file);
+      migrate(drizzle(sqlite), { migrationsFolder: old });
+      return sqlite;
+    };
+    const seed = runOld();
+    seed.prepare("INSERT INTO users (user_id, role, trial_unlimited, email, created_at, last_seen_at) VALUES (?, ?, 0, ?, ?, ?)")
+      .run("a1", "admin", "a@example.com", "2026-11-01T00:00:00.000Z", "2026-11-01T00:00:00.000Z");
+    seed.prepare("INSERT INTO users (user_id, role, trial_unlimited, email, created_at, last_seen_at) VALUES (?, ?, 0, ?, ?, ?)")
+      .run("u1", "user", "u@example.com", "2026-11-02T00:00:00.000Z", "2026-11-02T00:00:00.000Z");
+    seed.prepare("INSERT INTO api_keys (id, user_id, name, prefix, hash, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run("k1", "u1", "ci", "ak_abc", "h1", "2026-11-03T00:00:00.000Z");
+    const insertDoc = seed.prepare("INSERT INTO documents (id, user_id, created_at, status, mode, source, cost_usd, result_enc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    insertDoc.run("d1", "a1", "2026-11-04T00:00:00.000Z", 200, "trial", "ui", 0.02, "enc-a");
+    insertDoc.run("d2", "u1", "2026-11-05T00:00:00.000Z", 200, "byok", "api", 0.03, null);
+    seed.close();
+
+    const db = openDb(file);
+    expect(db.$client.prepare("SELECT user_id, role, key_policy FROM users ORDER BY user_id").all()).toEqual([
+      { user_id: "a1", role: "admin", key_policy: null }, { user_id: "u1", role: "user", key_policy: null },
+    ]);
+    expect(db.$client.prepare("SELECT id, user_id, revoked_at, client_id FROM api_keys").all()).toEqual([
+      { id: "k1", user_id: "u1", revoked_at: null, client_id: null },
+    ]);
+    expect(db.$client.prepare("SELECT id, mode, cost_usd, result_enc, client_id, key_source FROM documents ORDER BY id").all()).toEqual([
+      { id: "d1", mode: "trial", cost_usd: 0.02, result_enc: "enc-a", client_id: null, key_source: null },
+      { id: "d2", mode: "byok", cost_usd: 0.03, result_enc: null, client_id: null, key_source: null },
+    ]);
+    db.$client.close();
+
+    // Rolling back: the older release starts on the migrated file, re-applies nothing, and its inserts still fit.
+    const rolledBack = runOld();
+    expect(rolledBack.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get()).toEqual({ n: 7 });
+    // An insert in the old release's shape (it names none of the new columns).
+    rolledBack.prepare("INSERT INTO documents (id, user_id, created_at, status, mode, source) VALUES (?, ?, ?, ?, ?, ?)")
+      .run("d3", "u1", "2026-12-12T00:00:00.000Z", 200, "trial", "ui");
+    expect(rolledBack.prepare("SELECT client_id, key_source FROM documents WHERE id = 'd3'").get()).toEqual({ client_id: null, key_source: null });
+    rolledBack.close();
   });
   it("openDb leaves rows alone; the sweep is getDb's job", () => {
     const db = openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-db-")), "t.sqlite3"));

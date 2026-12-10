@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { LocalTime } from "@/components/LocalTime";
 import { Tip } from "@/components/Tip";
 import { PayerChip } from "@/components/clients/PayerChip";
 import { Link } from "@/i18n/routing";
-import { formatCost, formatTokens } from "@/lib/format";
+import { formatCost } from "@/lib/format";
 import type { OwnerSummary, Payer, ReportRow, Totals } from "@/lib/reports";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +19,14 @@ const PAYERS: Payer[] = ["server", "owner", "client", "trial", "local"];
 
 /** A figure in an LTR island: `lang="en"` beside `dir="ltr"`, because Lightning CSS gates logical properties by :lang(). */
 const Ltr = ({ className, children }: { className?: string; children: ReactNode }) => <span dir="ltr" lang="en" className={className}>{children}</span>;
+
+/** In / out / cached, in the page's direction: each number is its own LTR run (`<bdi lang="en">`) and the separators
+ * stay in the flow, so in Hebrew the first number sits under the first header word, as the header reads right to left. */
+export function TokensTriple({ tokensIn, tokensOut, tokensCached, locale }: { tokensIn: number; tokensOut: number; tokensCached: number; locale: string }) {
+  const n = new Intl.NumberFormat(locale);
+  const parts = [tokensIn, tokensOut, tokensCached];
+  return <>{parts.map((v, i) => <Fragment key={i}>{i > 0 && " / "}<bdi lang="en">{n.format(v)}</bdi></Fragment>)}</>;
+}
 
 /** The money cell: the formatted sum (never the raw float), and how many successes carry no price, so a sum never
  * reads as complete when it is not. The hint is prose in the page's language, so only the figure is an LTR island,
@@ -71,7 +79,7 @@ function TotalsCells({ totals, locale, perspective }: { totals: Totals; locale: 
   return (
     <>
       <DocsCell totals={totals} />
-      <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr" lang="en">{formatTokens(totals.tokensIn, totals.tokensOut, locale, totals.tokensCached)}</TableCell>
+      <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground"><TokensTriple tokensIn={totals.tokensIn} tokensOut={totals.tokensOut} tokensCached={totals.tokensCached} locale={locale} /></TableCell>
       <CostCell totals={totals} />
       <PayersCell totals={totals} perspective={perspective} />
     </>
@@ -83,10 +91,11 @@ const Head = ({ labels }: { labels: ReactNode[] }) => <TableHeader><TableRow>{la
 /**
  * Own documents and each client, then the total. `linkClients` links a client's name to its page (the owner's
  * view); `onSelect` adds a Documents button per row (the key is "own" or the client id) for the inline list.
- * "No clients yet" belongs to the whole table (with its total), never to a client's own line.
+ * "No clients yet" belongs to the whole table (with its total), never to a client's own line; the clients page
+ * (`linkClients`) already says it in its own empty state, so the note is off there.
  */
-export function ReportTable({ rows, total, locale, perspective, linkClients = false, selected = null, onSelect }: {
-  rows: ReportRow[]; total?: Totals; locale: string; perspective: Perspective; linkClients?: boolean; selected?: string | null; onSelect?: (key: string) => void;
+export function ReportTable({ rows, total, locale, perspective, linkClients = false, noClientsNote = !linkClients, selected = null, onSelect }: {
+  rows: ReportRow[]; total?: Totals; locale: string; perspective: Perspective; linkClients?: boolean; noClientsNote?: boolean; selected?: string | null; onSelect?: (key: string) => void;
 }) {
   const t = useTranslations("reports");
   const clientRows = rows.filter((r) => r.clientId !== null);
@@ -124,7 +133,7 @@ export function ReportTable({ rows, total, locale, perspective, linkClients = fa
           </TableBody>
         </Table>
       </div>
-      {total && clientRows.length === 0 && <p className="text-sm text-muted-foreground">{t("noClients")}</p>}
+      {noClientsNote && total && clientRows.length === 0 && <p className="text-sm text-muted-foreground">{t("noClients")}</p>}
     </div>
   );
 }
@@ -144,7 +153,8 @@ export function OwnersTable({ owners, total, locale }: { owners: OwnerSummary[];
                 <Link href={`/app/reports/${encodeURIComponent(o.ownerId)}`} className={cn("font-medium underline-offset-4 hover:underline")}>
                   {o.deleted ? t("deletedManager") : <Ltr>{o.email ?? o.ownerId}</Ltr>}
                 </Link>
-                {(o.deleted || o.email) && <div className="font-mono text-xs text-muted-foreground"><bdi>{o.ownerId}</bdi></div>}
+                {/* A deleted manager's former id stays in the link target only (spec: the label is the client names and dates). */}
+                {!o.deleted && o.email && <div className="font-mono text-xs text-muted-foreground"><bdi>{o.ownerId}</bdi></div>}
               </TableCell>
               <TableCell>{o.role ? <Badge variant="outline" className="rounded-sm">{tr(o.role)}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
               <TableCell className="tabular-nums">{o.clients}</TableCell>

@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 
 /** `local` is none mode: no Anthropic key pays, the local engine runs (the neutral chip). */
 export type Payer = "client" | "owner" | "server" | "none" | "local";
-/** What a report's payer split also carries: a trial document (the server's key, counted against the trial) and one with no recorded source. */
+/** What a report's payer split also carries: a trial document (the server's key, counted against the trial) and one
+ * whose payer cannot be told (no key_source and no known mode — `payerOf` in lib/reports.ts). */
 export type ReportPayer = Payer | "trial" | "unknown";
 
 /** Who pays for a client's extractions: the client's own key, the owner's key (the viewer's — these pages

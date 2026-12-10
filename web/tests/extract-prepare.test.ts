@@ -47,12 +47,21 @@ describe("prepareExtract", () => {
 });
 
 describe("failEngine / failTransport / completeExtract", () => {
-  it("maps a rejected Anthropic key and finishes the row at 400", async () => {
+  it("maps a rejected stored key (the account's) to 400 ANTHROPIC_KEY_INVALID and finishes the row at 400", async () => {
     const d = deps();
     const { prep } = await prepareExtract(request(), d);
-    const f = failEngine(prep!, { status: 502, body: { detail: { anthropic_status: 401 } }, retryAfter: null });
-    expect(f).toMatchObject({ status: 400, error: "ANTHROPIC_KEY_INVALID" });
+    const f = failEngine({ ...prep!, keyOwner: "owner" }, { status: 502, body: { detail: { anthropic_status: 401 } }, retryAfter: null });
+    expect(f).toMatchObject({ status: 400, error: "ANTHROPIC_KEY_INVALID", detail: "Anthropic rejected the API key saved in settings" });
     expect(d.db.select().from(documents).all()[0]).toMatchObject({ status: 400, errorCode: "ANTHROPIC_KEY_INVALID" });
+  });
+  it("maps a rejected SERVER key (nothing stored was sent) to 502 ENGINE_MISCONFIGURED, never to the caller's settings", async () => {
+    const d = deps();
+    const { prep } = await prepareExtract(request(), d);
+    expect(prep!.keyOwner).toBeNull();
+    const f = failEngine(prep!, { status: 502, body: { detail: { anthropic_status: 401 } }, retryAfter: null });
+    expect(f).toEqual({ status: 502, error: "ENGINE_MISCONFIGURED", detail: "The service's Anthropic key was rejected — contact the operator", headers: {} });
+    expect(f.detail).not.toMatch(/settings/);
+    expect(d.db.select().from(documents).all()[0]).toMatchObject({ status: 502, errorCode: "ENGINE_MISCONFIGURED" });
   });
   it("passes a retry-after through and finishes with the engine's status", async () => {
     const d = deps();
