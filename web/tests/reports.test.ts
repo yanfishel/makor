@@ -34,7 +34,7 @@ function seed() {
   doc(d, { userId: "m1", tokensIn: 100, tokensOut: 10, tokensCached: 5, costUsd: 0.5, keySource: "owner" });
   doc(d, { userId: "m1", status: 102, createdAt: "2026-12-06T10:00:00.000Z", keySource: "owner" });
   doc(d, { userId: "m1", createdAt: "2026-11-30T23:59:59.999Z", tokensIn: 999, costUsd: 9, keySource: "owner" });
-  // c1: ok priced (server), ok unpriced (client), failed (null source, a cost-less row), a row on the last day
+  // c1: ok priced (server), ok unpriced (client), failed (null source and mode byok: the owner's bucket), a row on the last day
   doc(d, { userId: "m1", clientId: "c1", tokensIn: 200, tokensOut: 20, tokensCached: 10, costUsd: 0.25, keySource: "server" });
   doc(d, { userId: "m1", clientId: "c1", createdAt: "2026-12-07T10:00:00.000Z", tokensIn: 50, tokensOut: 5, keySource: "client" });
   doc(d, { userId: "m1", clientId: "c1", status: 500, createdAt: "2026-12-08T10:00:00.000Z", tokensIn: 7, keySource: null });
@@ -63,14 +63,14 @@ describe("ownerReport", () => {
     expect(c1).toMatchObject({ name: "Alpha", deleted: false, lastDocumentAt: "2026-12-31T23:59:59.999Z" });
     expect(c1.totals).toEqual({
       docs: 4, ok: 3, failed: 1, pending: 0, tokensIn: 257, tokensOut: 25, tokensCached: 10, costUsd: 0.5, unpriced: 1,
-      byPayer: { server: { docs: 2, costUsd: 0.5 }, client: { docs: 1, costUsd: null }, unknown: { docs: 1, costUsd: null } },
+      byPayer: { server: { docs: 2, costUsd: 0.5 }, client: { docs: 1, costUsd: null }, owner: { docs: 1, costUsd: null } },
     });
     const c2 = r.clients.find((c) => c.clientId === "c2")!;
     expect(c2).toMatchObject({ name: "Beta", deleted: true });
     expect(c2.totals).toMatchObject({ docs: 1, costUsd: 1, unpriced: 0, byPayer: { client: { docs: 1, costUsd: 1 } } });
     expect(r.total).toEqual({
       docs: 7, ok: 5, failed: 1, pending: 1, tokensIn: 358, tokensOut: 35, tokensCached: 15, costUsd: 2, unpriced: 1,
-      byPayer: { owner: { docs: 2, costUsd: 0.5 }, server: { docs: 2, costUsd: 0.5 }, client: { docs: 2, costUsd: 1 }, unknown: { docs: 1, costUsd: null } },
+      byPayer: { owner: { docs: 3, costUsd: 0.5 }, server: { docs: 2, costUsd: 0.5 }, client: { docs: 2, costUsd: 1 } },
     });
   });
   it("lists a live client with no rows (zeros, null cost) and hides a deleted one with none", () => {
@@ -78,6 +78,19 @@ describe("ownerReport", () => {
     expect(r.clients.map((c) => c.clientId).sort()).toEqual(["c1", "c2", "c3"]);
     expect(r.clients.find((c) => c.clientId === "c3")).toMatchObject({
       lastDocumentAt: null, totals: { docs: 0, costUsd: null, unpriced: 0, byPayer: {} },
+    });
+  });
+  it("shows a row with no key_source (pre-migration, or a refusal) under its mode: trial, byok = the owner's key, local", () => {
+    const d = db();
+    doc(d, { userId: "o", mode: "trial", keySource: null, costUsd: 0.5 });
+    doc(d, { userId: "o", mode: "byok", keySource: null, costUsd: 0.25 });
+    doc(d, { userId: "o", mode: "local", keySource: null });
+    doc(d, { userId: "o", mode: "trial", status: 402, errorCode: "TRIAL_EXHAUSTED", keySource: null });
+    doc(d, { userId: "o", mode: "something-else", keySource: null });
+    doc(d, { userId: "o", mode: "trial", keySource: "server", costUsd: 1 });
+    expect(ownerReport(d, "o", PERIOD).own.totals.byPayer).toEqual({
+      trial: { docs: 2, costUsd: 0.5 }, owner: { docs: 1, costUsd: 0.25 }, local: { docs: 1, costUsd: null },
+      unknown: { docs: 1, costUsd: null }, server: { docs: 1, costUsd: 1 },
     });
   });
   it("an empty period gives zero totals and a null cost", () => {
@@ -96,7 +109,8 @@ describe("reportDocuments", () => {
     expect(r.total).toBe(5);
     expect(r.items[0]).toMatchObject({ createdAt: "2026-12-31T23:59:59.999Z" });
     const withKey = r.items.find((i) => i.keyName === "Alpha key")!;
-    expect(withKey).toMatchObject({ keySource: "server", tokensIn: 3, costUsd: 0.1 });
+    expect(withKey).toMatchObject({ payer: "server", tokensIn: 3, costUsd: 0.1 });
+    expect(r.items.find((i) => i.status === 500)).toMatchObject({ payer: "owner" }); // key_source null, mode byok
     for (const i of r.items) {
       expect(i).not.toHaveProperty("hasResult");
       expect(i).not.toHaveProperty("resultEnc");

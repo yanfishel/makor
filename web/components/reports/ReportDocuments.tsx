@@ -9,7 +9,7 @@ import { LocalTime } from "@/components/LocalTime";
 import { Pagination } from "@/components/Pagination";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Tip } from "@/components/Tip";
-import { PayerChip, type ReportPayer } from "@/components/clients/PayerChip";
+import { PayerChip } from "@/components/clients/PayerChip";
 import { api } from "@/lib/client-api";
 import { engineChipClass } from "@/lib/chip-tone";
 import { formatCost, statusLabel } from "@/lib/format";
@@ -48,7 +48,7 @@ export function ReportDocumentsTable({ items, locale, perspective }: { items: Re
                 <TableCell>{r.backend ? <Tip text={r.model} mono><StatusBadge value={engine(r.backend)} tone="neutral" className={cn("font-sans", engineChipClass(r.backend))} /></Tip> : "—"}</TableCell>
                 <TableCell>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <PayerChip payer={(r.keySource ?? "unknown") as ReportPayer} clientLast4={null} ownerLast4={null} perspective={perspective} />
+                    <PayerChip payer={r.payer} clientLast4={null} ownerLast4={null} perspective={perspective} />
                     {r.keyName && <span className="text-xs text-muted-foreground">{r.keyName}</span>}
                   </div>
                 </TableCell>

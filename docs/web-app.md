@@ -483,11 +483,14 @@ The owner reads the same `ReportTable` under the client list on `/app/clients` (
 name opens its page; a deleted client stays listed while it has documents in the period, so the lines add up to
 the total), and a client's page shows that client's line. The UI's period is the viewer's local days (this month
 by default), sent as UTC days; the API's default is the UTC month. Rows are bucketed per (owner,
-client, payer) and folded in code: `ok` is status 200, `pending` 102, `failed` every other status;
+client, `key_source`, `mode`) and folded in code: `ok` is status 200, `pending` 102, `failed` every other status;
 tokens sum over every row, cost over the priced ones only (null when none is). `unpriced` counts
 only 200 rows without a cost (a local or unknown model) — failed and pending rows never carry one,
-so they do not read as unpriced; `byPayer` has an `unknown` bucket for rows with no recorded
-`key_source`. The document lists are metadata only (`result_enc` is never selected), 20 a page,
+so they do not read as unpriced. A row's payer is its `key_source`; a row without one (written
+before the column existed, or a refusal, which nobody paid for) is shown under its `mode`, as the
+spec says — `trial` → the trial, `byok` → the owner's key, `local` → local (`payerOf`) — so the
+reports never show production's older history as "Unknown"; the `unknown` bucket is left for a row
+whose mode says nothing either. The document lists are metadata only (`result_enc` is never selected), 20 a page,
 and a client's report outlives its deletion. Cost is always displayed through `formatCost` with
 an "n unpriced" hint, and the payer split carries each payer's documents and cost (the Cost header says it is
 every payer's together); a report's document rows carry no latency; the admin users list counts own documents only (`client_id IS NULL`),

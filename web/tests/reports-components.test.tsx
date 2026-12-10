@@ -111,7 +111,7 @@ describe("cached tokens", () => {
   it("renders the triple in the page's direction, each number its own LTR run, so the first number sits under the first header word", () => {
     const triple = '<bdi lang="en">1,200</bdi> / <bdi lang="en">300</bdi> / <bdi lang="en">450</bdi>';
     for (const locale of ["en", "he"] as const) {
-      const html = wrap(<ReportTable rows={[row({ totals: totals({ tokensCached: 450 }) })]} locale="en" perspective="self" />, locale);
+      const html = wrap(<ReportTable rows={[row({ totals: totals({ tokensCached: 450 }) })]} locale={locale} perspective="self" />, locale);
       expect(html).toContain(triple);
       expect(html).not.toMatch(/<td[^>]*dir="ltr"[^>]*>\s*<bdi/);
     }
@@ -130,7 +130,7 @@ describe("cached tokens", () => {
 
 const rdoc = (over: Partial<ReportDocument> = {}): ReportDocument => ({
   id: "d1", createdAt: "2026-12-05T10:00:00.000Z", status: 200, docType: "teudat_zehut", verdict: "verified", sefach: null, mode: "byok", source: "api",
-  backend: "anthropic", model: "m", tokensIn: 1000, tokensOut: 100, tokensCached: 700, latencyMs: 1200, costUsd: 0.02, errorCode: null, registries: null, keyName: "k1", keySource: "client", ...over,
+  backend: "anthropic", model: "m", tokensIn: 1000, tokensOut: 100, tokensCached: 700, latencyMs: 1200, costUsd: 0.02, errorCode: null, registries: null, keyName: "k1", payer: "client", ...over,
 } as ReportDocument);
 
 describe("ReportDocumentsTable", () => {
@@ -139,6 +139,12 @@ describe("ReportDocumentsTable", () => {
     expect(html).toContain(">Verdict<");
     expect(html).toContain(en.labels.verdicts.verified);
     expect(html).toContain('<bdi lang="en">1,000</bdi> / <bdi lang="en">100</bdi> / <bdi lang="en">700</bdi>');
+  });
+  it("names each row's payer as reportDocuments resolved it (a pre-migration byok row reads as the owner's key, not Unknown)", () => {
+    const html = wrap(<ReportDocumentsTable items={[rdoc({ payer: "owner", keyName: null })]} locale="en" perspective="self" />);
+    expect(html).toContain(en.clients.payer.owner);
+    expect(html).not.toContain(en.clients.payer.unknown);
+    expect(html).not.toContain(en.clients.payer.client);
   });
   it("carries no latency: the report's columns are the spec's metadata, and the cost cell is the cost alone", () => {
     const html = wrap(<ReportDocumentsTable items={[rdoc({ latencyMs: 8000, costUsd: 0.046 })]} locale="en" perspective="self" />);

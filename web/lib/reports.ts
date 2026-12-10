@@ -11,6 +11,13 @@ import type { KeyPolicy, Role } from "@/lib/users";
 export interface Period { from: string; to: string }
 
 export type Payer = KeySource | "unknown";
+
+/** A row with no key_source (written before the column existed, or a refusal, which nobody paid for) is
+ * shown under its mode (spec, "Which key pays"): trial is the trial, byok the owner's key, local the local
+ * engine. "unknown" is left for a mode that says nothing either. */
+const PAYER_OF_MODE = new Map<string, Payer>([["trial", "trial"], ["byok", "owner"], ["local", "local"]]);
+export const payerOf = (keySource: string | null, mode: string | null): Payer =>
+  (keySource as KeySource | null) ?? PAYER_OF_MODE.get(mode ?? "") ?? "unknown";
 export interface PayerTotals { docs: number; costUsd: number | null }
 
 /**
@@ -37,9 +44,9 @@ const emptyTotals = (): Totals => ({ docs: 0, ok: 0, failed: 0, pending: 0, toke
 
 const addCost = (a: number | null, b: number | null): number | null => (b === null ? a : (a ?? 0) + b);
 
-/** One bucket per (owner, client, payer): the only aggregation the database does; everything else folds these. */
+/** One bucket per (owner, client, key_source, mode): the only aggregation the database does; everything else folds these. */
 interface Bucket {
-  userId: string; clientId: string | null; keySource: string | null;
+  userId: string; clientId: string | null; keySource: string | null; mode: string;
   docs: number; ok: number; pending: number; tokensIn: number; tokensOut: number; tokensCached: number;
   costUsd: number | null; unpriced: number; last: string | null;
 }
@@ -47,7 +54,7 @@ interface Bucket {
 function buckets(db: Db, where: SQL): Bucket[] {
   const sum = (c: SQL) => sql<number>`coalesce(sum(${c}), 0)`;
   return db.select({
-    userId: documents.userId, clientId: documents.clientId, keySource: documents.keySource,
+    userId: documents.userId, clientId: documents.clientId, keySource: documents.keySource, mode: documents.mode,
     docs: count(),
     ok: sum(sql`${documents.status} = 200`),
     pending: sum(sql`${documents.status} = ${PENDING_STATUS}`),
@@ -55,7 +62,7 @@ function buckets(db: Db, where: SQL): Bucket[] {
     costUsd: sql<number | null>`sum(${documents.costUsd})`,
     unpriced: sum(sql`${documents.costUsd} is null and ${documents.status} = 200`),
     last: sql<string | null>`max(${documents.createdAt})`,
-  }).from(documents).where(where).groupBy(documents.userId, documents.clientId, documents.keySource).all();
+  }).from(documents).where(where).groupBy(documents.userId, documents.clientId, documents.keySource, documents.mode).all();
 }
 
 function fold(rows: Bucket[]): { totals: Totals; last: string | null } {
@@ -65,7 +72,7 @@ function fold(rows: Bucket[]): { totals: Totals; last: string | null } {
     t.docs += b.docs; t.ok += b.ok; t.pending += b.pending; t.failed += b.docs - b.ok - b.pending;
     t.tokensIn += b.tokensIn; t.tokensOut += b.tokensOut; t.tokensCached += b.tokensCached;
     t.costUsd = addCost(t.costUsd, b.costUsd); t.unpriced += b.unpriced;
-    const payer = (b.keySource ?? "unknown") as Payer;
+    const payer = payerOf(b.keySource, b.mode);
     const p = t.byPayer[payer] ?? { docs: 0, costUsd: null };
     p.docs += b.docs; p.costUsd = addCost(p.costUsd, b.costUsd);
     t.byPayer[payer] = p;
@@ -91,7 +98,7 @@ export function ownerReport(db: Db, ownerId: string, period: Period): { own: Rep
   return { own: row(null, null, false), clients: list, total: totalOf(rows) };
 }
 
-export type ReportDocument = Omit<DocumentMeta, "hasResult"> & { keyName: string | null; keySource: string | null };
+export type ReportDocument = Omit<DocumentMeta, "hasResult"> & { keyName: string | null; payer: Payer };
 
 /** The report's document list: metadata only (result_enc is never selected), newest first, 20 a page. */
 export function reportDocuments(db: Db, scope: Scope, period: Period, page: number): { items: ReportDocument[]; total: number; page: number } {
@@ -106,7 +113,7 @@ export function reportDocuments(db: Db, scope: Scope, period: Period, page: numb
     keyName: apiKeys.name, keySource: documents.keySource,
   }).from(documents).leftJoin(apiKeys, eq(apiKeys.id, documents.apiKeyId)).where(where)
     .orderBy(desc(documents.createdAt), desc(documents.id)).limit(PAGE_SIZE).offset((shown - 1) * PAGE_SIZE).all();
-  return { items: rows.map((r) => ({ ...r, registries: parseSummary(r.registries) })), total, page: shown };
+  return { items: rows.map(({ keySource, ...r }) => ({ ...r, registries: parseSummary(r.registries), payer: payerOf(keySource, r.mode) })), total, page: shown };
 }
 
 export interface OwnerSummary { ownerId: string; email: string | null; role: Role | null; keyPolicy: KeyPolicy | null; deleted: boolean; clients: number; total: Totals }

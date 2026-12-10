@@ -128,7 +128,7 @@ test("local mode: extract → dashboard → key → API → revoke", async ({ pa
   await page.goto("/app/keys");
   await page.getByPlaceholder(/name/i).fill(keyName);
   await page.getByRole("button", { name: /create/i }).click();
-  const token = (await page.locator("code").first().textContent())!.trim();
+  const token = (await page.locator('[data-slot="key-reveal"] code').textContent())!.trim();
   expect(token.startsWith("ak_")).toBe(true);
 
   const usage = await request.get("/api/v1/usage", { headers: { Authorization: `Bearer ${token}` } });
@@ -163,10 +163,11 @@ test("local mode: client → client key → extract → report", async ({ page, 
   const clientId = page.url().split("/").pop()!;
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(clientName);
 
-  // The shown-once token sits in KeyReveal's <code>.
-  await page.getByPlaceholder(/key name/i).fill("e2e client key");
-  await page.getByRole("button", { name: /create/i }).last().click();
-  const token = (await page.locator("code").first().textContent())!.trim();
+  // The shown-once token sits in KeyReveal's <code>; the button is the one in the key-name form.
+  const keyName = page.getByPlaceholder(/key name/i);
+  await keyName.fill("e2e client key");
+  await page.locator("form", { has: keyName }).getByRole("button", { name: /create/i }).click();
+  const token = (await page.locator('[data-slot="key-reveal"] code').textContent())!.trim();
   expect(token.startsWith("ak_")).toBe(true);
   const auth = { Authorization: `Bearer ${token}` };
 
@@ -177,6 +178,20 @@ test("local mode: client → client key → extract → report", async ({ page, 
     multipart: { file: { name: `doc.${ext}`, mimeType: `image/${ext === "jpg" ? "jpeg" : ext}`, buffer: readFileSync(SAMPLE!) } },
   });
   expect(extract.status()).toBe(200);
+  const documentId = ((await extract.json()) as { meta: { document_id: string } }).meta.document_id;
+  expect(documentId).toBeTruthy();
+
+  // No result through the app: the owner's own scope does not see the client's document at all, while
+  // the client's key does (200 when store results is on — the owner's setting the first test turns on —
+  // otherwise 404 NOT_STORED, never NOT_FOUND).
+  const asOwner = await page.request.get(`/api/v1/documents/${documentId}`);
+  expect(asOwner.status()).toBe(404);
+  expect((await asOwner.json()).error).toBe("NOT_FOUND");
+  const asClient = await request.get(`/api/v1/documents/${documentId}`, { headers: auth });
+  if (asClient.status() !== 200) {
+    expect(asClient.status()).toBe(404);
+    expect((await asClient.json()).error).toBe("NOT_STORED");
+  }
 
   const settings = await request.get("/api/v1/settings", { headers: auth });
   expect(settings.status()).toBe(403);
@@ -188,8 +203,6 @@ test("local mode: client → client key → extract → report", async ({ page, 
   await expect(docsCell).toHaveText("1");
   // ...and the owner's own documents did not grow.
   expect(await ownTotal()).toBe(before);
-  await page.goto("/app/documents");
-  await expect(page.getByText(clientName)).toHaveCount(0);
 
   await page.goto(`/app/clients/${clientId}`);
   await page.getByRole("button", { name: /delete client/i }).click();
