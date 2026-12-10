@@ -47,3 +47,13 @@ describe("keys handlers", () => {
     expect((await res.json()).error).toBe("SESSION_REQUIRED");
   });
 });
+
+describe("DELETE /api/keys/:id and client keys", () => {
+  it("a client's key id is 404 on the own-keys route and the key stays live", async () => {
+    const { db, deps } = setup();
+    const ck = createApiKey(db, "local", "ck", new Date(), "client-1").key;
+    const res = await handleRevokeKey(new Request("http://x/api/keys/x", { method: "DELETE" }), ck.id, deps);
+    expect(res.status).toBe(404);
+    expect(db.$client.prepare("select revoked_at r from api_keys where id = ?").get(ck.id)).toEqual({ r: null });
+  });
+});

@@ -56,3 +56,16 @@ describe("client keys", () => {
     expect(activeKeyCount(d, "u1", "c2")).toBe(0);
   });
 });
+
+describe("revokeApiKey scope", () => {
+  it("revokes a client's key only when told the client; the own-keys call cannot reach it", () => {
+    const d = db();
+    const c = createApiKey(d, "u1", "ck", new Date(), "client-1").key;
+    expect(revokeApiKey(d, "u1", c.id)).toBe(false);
+    expect(revokeApiKey(d, "u1", c.id, new Date(), "client-2")).toBe(false);
+    expect(revokeApiKey(d, "u1", c.id, new Date(), "client-1")).toBe(true);
+    const own = createApiKey(d, "u1", "own").key;
+    expect(revokeApiKey(d, "u1", own.id, new Date(), "client-1")).toBe(false);
+    expect(revokeApiKey(d, "u1", own.id)).toBe(true);
+  });
+});

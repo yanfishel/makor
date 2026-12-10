@@ -2,7 +2,8 @@ import { AuthError, type Principal } from "@/lib/auth";
 import type { Config } from "@/lib/config";
 import { decrypt } from "@/lib/crypto";
 import type { Db } from "@/lib/db";
-import { deleteAllResults, deleteDocumentResult, getDocumentResult, listDocuments, pendingWindowMs, trialUsed, usageSummary } from "@/lib/documents";
+import { getClient } from "@/lib/clients";
+import { deleteAllResults, deleteDocumentResult, getDocumentResult, listDocuments, pendingWindowMs, trialUsed, usageSummary, type Scope } from "@/lib/documents";
 import { apiError, json } from "@/lib/http";
 import type { ClerkAdminPort } from "@/lib/invitations";
 import { chooseKey, ownKeyInput, type KeyChoice } from "@/lib/mode";
@@ -55,22 +56,33 @@ export function trialRemaining(choice: KeyChoice, trialDocs: number, used: numbe
   return onTrial ? Math.max(trialDocs - used, 0) : null;
 }
 
-export function currentMode(deps: ReadDeps, userId: string) {
+/** Who pays for `p`'s next document: the owner's own request, or — with a client key — the client's. */
+export function currentMode(deps: ReadDeps, p: { userId: string; clientId?: string | null }) {
+  const userId = p.userId;
   const now = (deps.now ?? (() => new Date()))();
   const settings = getSettings(deps.db, userId);
   const used = trialUsed(deps.db, userId, now, pendingWindowMs(deps.config.engineTimeoutMs));
-  const choice = chooseKey(ownKeyInput({ authMode: deps.config.authMode, user: getUser(deps.db, userId), ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: deps.config.trialDocs }));
+  const client = p.clientId ? getClient(deps.db, userId, p.clientId) : undefined;
+  const choice = chooseKey(ownKeyInput({
+    authMode: deps.config.authMode, user: getUser(deps.db, userId), ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: deps.config.trialDocs,
+    viaClient: Boolean(p.clientId), clientHasKey: Boolean(client?.anthropicKeyEnc),
+  }));
   const remaining = trialRemaining(choice, deps.config.trialDocs, used);
   return { settings, used, choice, remaining, now };
 }
 
+/** The documents a principal sees: the owner's own, or one client's. */
+const scopeOf = (p: Principal): Scope => ({ userId: p.userId, clientId: p.clientId });
+
 export const handleUsage = (request: Request, deps: ReadDeps) => withApiPrincipal(request, deps, "api", (p) => {
-  const { used, choice, remaining, now } = currentMode(deps, p.userId);
-  const s = usageSummary(deps.db, { userId: p.userId, clientId: null }, pendingWindowMs(deps.config.engineTimeoutMs), now);
+  const { used, choice, remaining, now } = currentMode(deps, p);
+  const s = usageSummary(deps.db, scopeOf(p), pendingWindowMs(deps.config.engineTimeoutMs), now);
   // A refusal (spent trial, an own-key manager without a key) is still reported as "trial": the next call would not be paid by any key.
   const mode = choice.ok ? choice.mode : "trial";
   const source = choice.ok ? choice.keySource : null;
-  return json(200, { mode, trial_docs: deps.config.trialDocs, trial_used: used, trial_remaining: remaining, unlimited: source === "server", byok: source === "owner" || source === "client" || (source === "local" && choice.ok && choice.send !== null),
+  // The trial belongs to the account itself: a client key reports none of it.
+  const onClient = p.clientId !== null;
+  return json(200, { mode, trial_docs: onClient ? null : deps.config.trialDocs, trial_used: onClient ? null : used, trial_remaining: onClient ? null : remaining, unlimited: source === "server", byok: source === "owner" || source === "client" || (source === "local" && choice.ok && choice.send !== null),
     month: s.month, docs_this_month: s.docsThisMonth, ok_this_month: s.okThisMonth, failed_this_month: s.failedThisMonth, total: s.total });
 });
 
@@ -78,11 +90,11 @@ export const handleListDocuments = (request: Request, deps: ReadDeps) => withApi
   const url = new URL(request.url);
   const limit = Number(url.searchParams.get("limit") ?? 50);
   const offset = Number(url.searchParams.get("offset") ?? 0);
-  return json(200, listDocuments(deps.db, { userId: p.userId, clientId: null }, { limit: Number.isFinite(limit) ? limit : 50, offset: Number.isFinite(offset) ? offset : 0 }));
+  return json(200, listDocuments(deps.db, scopeOf(p), { limit: Number.isFinite(limit) ? limit : 50, offset: Number.isFinite(offset) ? offset : 0 }));
 });
 
 export const handleGetDocument = (request: Request, id: string, deps: ReadDeps) => withApiPrincipal(request, deps, "api", (p) => {
-  const { found, resultEnc } = getDocumentResult(deps.db, { userId: p.userId, clientId: null }, id);
+  const { found, resultEnc } = getDocumentResult(deps.db, scopeOf(p), id);
   if (!found) return apiError(404, "NOT_FOUND");
   if (!resultEnc) return apiError(404, "NOT_STORED", "This document's result was not stored (see settings → store results)");
   try {
@@ -93,7 +105,7 @@ export const handleGetDocument = (request: Request, id: string, deps: ReadDeps) 
 });
 
 export const handleDeleteDocument = (request: Request, id: string, deps: ReadDeps) => withApiPrincipal(request, deps, "api", (p) =>
-  deleteDocumentResult(deps.db, { userId: p.userId, clientId: null }, id) ? new Response(null, { status: 204 }) : apiError(404, "NOT_FOUND"));
+  deleteDocumentResult(deps.db, scopeOf(p), id) ? new Response(null, { status: 204 }) : apiError(404, "NOT_FOUND"));
 
 export const handleDeleteAllResults = (request: Request, deps: ReadDeps) => withApiPrincipal(request, deps, "api", (p) =>
-  json(200, { deleted: deleteAllResults(deps.db, { userId: p.userId, clientId: null }) }));
+  json(200, { deleted: deleteAllResults(deps.db, scopeOf(p)) }));

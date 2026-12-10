@@ -3,7 +3,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openDb } from "@/lib/db";
-import { apiKeys, users } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
+import { apiKeys, clients, users } from "@/lib/db/schema";
 import { hashApiKey } from "@/lib/api-keys";
 import { AuthError, getPrincipal } from "@/lib/auth";
 import { recordInvitation } from "@/lib/invitations";
@@ -123,8 +124,8 @@ describe("getPrincipal with a client key", () => {
     await expect(call()).resolves.toMatchObject({ userId: "mgr" });
   });
   it("a revoked client key stays dead after re-promotion", async () => {
-    const { db, key, call } = setup();
-    revokeApiKey(db, "mgr", key.id, NOW);
+    const { db, client, key, call } = setup();
+    revokeApiKey(db, "mgr", key.id, NOW, client.id);
     updateUser(db, "mgr", { role: "user" });
     updateUser(db, "mgr", { role: "manager" });
     await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID" });
@@ -132,6 +133,31 @@ describe("getPrincipal with a client key", () => {
   it("a client whose owner row is missing does not resolve", async () => {
     const { db, call } = setup();
     db.$client.prepare("delete from users where user_id = 'mgr'").run();
+    await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID" });
+  });
+});
+
+describe("getPrincipal — client key integrity", () => {
+  const NOW = new Date("2026-12-10T00:00:00Z");
+  function clientKeyDb() {
+    const db = openDb(path.join(mkdtempSync(path.join(tmpdir(), "makor-auth-i-")), "t.sqlite3"));
+    ensureUser(db, "adm", NOW);
+    ensureUser(db, "mgr", NOW);
+    updateUser(db, "mgr", { role: "manager" });
+    const client = createClient(db, "mgr", { name: "Acme", note: null }, NOW);
+    const { token } = createApiKey(db, "mgr", "k", NOW, client.id);
+    return { db, client, call: () => getPrincipal(req({ authorization: `Bearer ${token}` }), { db, authMode: "clerk" }) };
+  }
+  it("a deleted client kills its key even when the key was not revoked", async () => {
+    const { db, client, call } = clientKeyDb();
+    db.update(clients).set({ deletedAt: NOW.toISOString() }).where(eq(clients.id, client.id)).run();
+    await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID" });
+  });
+  it("a key whose owner is not the client's owner does not resolve", async () => {
+    const { db, client, call } = clientKeyDb();
+    ensureUser(db, "other", NOW);
+    updateUser(db, "other", { role: "manager" });
+    db.update(clients).set({ ownerId: "other" }).where(eq(clients.id, client.id)).run();
     await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID" });
   });
 });

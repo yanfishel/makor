@@ -1,5 +1,5 @@
 import type { AuthMode } from "@/lib/config";
-import { and, count, desc, eq, isNull, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, max, sql } from "drizzle-orm";
 import { applyClientDeletion } from "@/lib/clients";
 import { chooseKey, ownKeyInput } from "@/lib/mode";
 import { modeSummary, type ModeSummary } from "@/lib/mode-summary";
@@ -98,6 +98,8 @@ export function deleteUserData(db: Db, userId: string): boolean {
     const now = new Date();
     for (const c of t.select({ id: clients.id }).from(clients).where(eq(clients.ownerId, userId)).all()) applyClientDeletion(t, c.id, now);
     t.delete(documents).where(and(eq(documents.userId, userId), isNull(documents.clientId))).run();
+    // Whatever client rows remain (including ones no live client points at) keep their metadata but never a result.
+    t.update(documents).set({ resultEnc: null }).where(and(eq(documents.userId, userId), isNotNull(documents.clientId))).run();
     t.delete(apiKeys).where(eq(apiKeys.userId, userId)).run();
     t.delete(userSettings).where(eq(userSettings.userId, userId)).run();
     t.update(invitations).set({ acceptedUserId: null }).where(eq(invitations.acceptedUserId, userId)).run();

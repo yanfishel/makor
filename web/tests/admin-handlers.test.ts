@@ -8,7 +8,7 @@ import { getConfig } from "@/lib/config";
 import { recordDocument } from "@/lib/documents";
 import type { Principal } from "@/lib/auth";
 import { ensureUser, getUser, updateUser } from "@/lib/users";
-import { createClient } from "@/lib/clients";
+import { createClient, setClientKey } from "@/lib/clients";
 import { createApiKey, listApiKeys } from "@/lib/api-keys";
 import { documents } from "@/lib/db/schema";
 import { handleDeleteUser, handleGetUser, handleListUsers, handlePatchUser } from "@/lib/admin-handlers";
@@ -127,12 +127,16 @@ describe("DELETE /api/admin/users/:id", () => {
     const c = createClient(db, "user_plain", { name: "Acme", note: null }, T0);
     createApiKey(db, "user_plain", "own", T0);
     createApiKey(db, "user_plain", "ck", T0, c.id);
+    setClientKey(db, "user_plain", c.id, "ENC", "abcd", T0);
     const base = { userId: "user_plain", status: 200, mode: "byok", source: "api", resultEnc: "enc" };
     recordDocument(db, { id: "own", createdAt: "2026-09-02T00:00:00Z", ...base });
     recordDocument(db, { id: "cd", createdAt: "2026-09-02T00:00:00Z", ...base, clientId: c.id });
+    // A client row that no client row points at any more (e.g. its client was removed by hand) must not keep a result either.
+    recordDocument(db, { id: "orphan", createdAt: "2026-09-02T00:00:00Z", ...base, clientId: "gone-client" });
     expect((await handleDeleteUser(del(), "user_plain", { ...deps, clerkAdmin: clerkPort().port })).status).toBe(204);
     const rows = db.select().from(documents).all();
-    expect(rows.map((r) => [r.id, r.resultEnc])).toEqual([["cd", null]]);
+    expect(rows.map((r) => [r.id, r.resultEnc])).toEqual([["cd", null], ["orphan", null]]);
+    expect(db.$client.prepare("select deleted_at d, anthropic_key_enc k, anthropic_key_last4 l from clients where id = ?").get(c.id)).toEqual({ d: expect.any(String), k: null, l: null });
     expect(listApiKeys(db, "user_plain")).toEqual([]);
     expect(db.$client.prepare("select count(*) n from api_keys where user_id = 'user_plain'").get()).toEqual({ n: 0 });
   });

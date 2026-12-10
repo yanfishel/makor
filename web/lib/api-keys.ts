@@ -41,7 +41,8 @@ export function activeKeyCount(db: Db, userId: string, clientId: string | null =
   return db.select({ n: count() }).from(apiKeys).where(and(scope(userId, clientId), isNull(apiKeys.revokedAt))).get()?.n ?? 0;
 }
 
-export function revokeApiKey(db: Db, userId: string, id: string, now: Date = new Date()): boolean {
+/** Revokes within one scope: the account's own keys (`clientId` null) or one client's — a route for one cannot reach the other's. */
+export function revokeApiKey(db: Db, userId: string, id: string, now: Date = new Date(), clientId: string | null = null): boolean {
   return db.update(apiKeys).set({ revokedAt: now.toISOString() })
-    .where(and(eq(apiKeys.id, id), eq(apiKeys.userId, userId), isNull(apiKeys.revokedAt))).run().changes > 0;
+    .where(and(eq(apiKeys.id, id), scope(userId, clientId), isNull(apiKeys.revokedAt))).run().changes > 0;
 }
