@@ -32,9 +32,9 @@ export function formatCost(usd: number | null, digits: 2 | 3 = 3): string {
   return `$${usd.toFixed(digits)}`;
 }
 /** The documents table's token cell: input / output. */
-export function formatTokens(tokensIn: number, tokensOut: number, locale: string): string {
+export function formatTokens(tokensIn: number, tokensOut: number, locale: string, cached?: number): string {
   const n = new Intl.NumberFormat(locale);
-  return `${n.format(tokensIn)} / ${n.format(tokensOut)}`;
+  return `${n.format(tokensIn)} / ${n.format(tokensOut)}${cached === undefined ? "" : ` / ${n.format(cached)}`}`;
 }
 
 /** A reading that IS a date, as the documents themselves print it: "2023-02-19" → "19.02.2023".

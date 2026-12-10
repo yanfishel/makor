@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,6 +36,8 @@ function setup(as = "mgr") {
   doc(db, { userId: "mgr", costUsd: 0.5, keySource: "owner" });
   doc(db, { userId: "mgr", clientId: "c1", costUsd: 0.25, keySource: "server" });
   doc(db, { userId: "mgr2", clientId: "c2", costUsd: 1, keySource: "server" });
+  client(db, "cx", "gone", "Vanished");
+  db.update(clients).set({ deletedAt: "2026-12-08T00:00:00.000Z" }).where(eq(clients.id, "cx")).run();
   doc(db, { userId: "gone", clientId: "cx", costUsd: 2, keySource: "server" });
   const state = { principal: session(as) };
   const deps: ReadDeps = {
@@ -114,6 +117,11 @@ describe("admin reports", () => {
     const gone = await handleAdminOwnerReport(get(), "gone", deps);
     expect(gone.status).toBe(200);
     expect((await gone.json()).total.docs).toBe(1);
+  });
+  it("an unknown client id, or another owner's client, is 404 on the admin documents route", async () => {
+    const { deps } = setup("boss");
+    expect((await handleAdminOwnerDocuments(get("?client=nope"), "mgr", deps)).status).toBe(404);
+    expect((await handleAdminOwnerDocuments(get("?client=c2"), "mgr", deps)).status).toBe(404);
   });
   it("one owner's documents, for a deleted manager too; a bad period is 400", async () => {
     const { deps } = setup("boss");

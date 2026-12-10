@@ -254,11 +254,11 @@
     "clientReportTitle": "Report", "reportCrumb": "Report",
     "loadFailed": "The report could not be loaded.", "period": "Period",
     "own": "Own documents", "total": "Total", "deletedClient": "Deleted", "deletedManager": "Deleted manager", "noClients": "No clients yet.",
-    "colOwner": "Owner", "colRole": "Role", "colClients": "Clients", "colName": "Name", "colDocs": "Documents", "colTokens": "Tokens in / out", "colCost": "Cost", "colPayers": "Paid by", "colLast": "Last document",
+    "colOwner": "Owner", "colRole": "Role", "colClients": "Clients", "colName": "Name", "colDocs": "Documents", "colTokens": "Tokens in / out / cached", "colCost": "Cost", "colPayers": "Paid by", "colLast": "Last document",
     "docsDetail": "{ok} succeeded · {failed} failed · {pending} pending",
     "unpriced": "{n} unpriced", "unpricedHint": "Documents that succeeded without a price (a local model, or a model missing from the price table) are not in the cost.",
     "documents": "Documents", "documentsTitle": "Documents", "documentsEmpty": "No documents in this period.", "documentsFailed": "The documents could not be loaded.",
-    "colDate": "Date", "colType": "Type", "colStatus": "Status", "colEngine": "Engine", "colKey": "Key", "prev": "Previous", "next": "Next", "pageOf": "Page {page} of {pages}"
+    "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colStatus": "Status", "colEngine": "Engine", "colKey": "Key", "prev": "Previous", "next": "Next", "pageOf": "Page {page} of {pages}"
   },
   "users": {
     "title": "Users", "loading": "Loading users…", "loadFailed": "Could not load users.",

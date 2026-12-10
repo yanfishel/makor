@@ -250,15 +250,15 @@
   },
   "reports": {
     "title": "דוחות", "intro": "מסמכים, טוקנים ועלות של כל מנהל לקוחות ושל הלקוחות של מנהל המערכת, לתקופה. לחצו על בעלים כדי לקרוא את הדוח שלו.",
-    "ownerTitle": "דוח", "ownerIntro": "הדוח של בעלים אחד, לקריאה בלבד: מסמכים עצמיים, כל לקוח וסך הכול.",
+    "ownerTitle": "דוח", "ownerIntro": "הדוח של בעלים אחד, לקריאה בלבד: מסמכים אישיים, כל לקוח וסך הכול.",
     "clientReportTitle": "דוח", "reportCrumb": "דוח",
     "loadFailed": "לא ניתן היה לטעון את הדוח.", "period": "תקופה",
-    "own": "מסמכים עצמיים", "total": "סך הכול", "deletedClient": "נמחק", "deletedManager": "מנהל לקוחות שנמחק", "noClients": "אין עדיין לקוחות.",
-    "colOwner": "בעלים", "colRole": "תפקיד", "colClients": "לקוחות", "colName": "שם", "colDocs": "מסמכים", "colTokens": "טוקנים נכנסים / יוצאים", "colCost": "עלות", "colPayers": "מי שילם", "colLast": "מסמך אחרון",
+    "own": "מסמכים אישיים", "total": "סך הכול", "deletedClient": "נמחק", "deletedManager": "מנהל לקוחות שנמחק", "noClients": "אין עדיין לקוחות.",
+    "colOwner": "בעלים", "colRole": "תפקיד", "colClients": "לקוחות", "colName": "שם", "colDocs": "מסמכים", "colTokens": "טוקנים קלט / פלט / במטמון", "colCost": "עלות", "colPayers": "מי שילם", "colLast": "מסמך אחרון",
     "docsDetail": "{ok} הצליחו · {failed} נכשלו · {pending} בעיבוד",
     "unpriced": "{n} ללא מחיר", "unpricedHint": "מסמכים שהצליחו בלי מחיר (מודל מקומי, או מודל שאינו בטבלת המחירים) אינם נכללים בעלות.",
     "documents": "מסמכים", "documentsTitle": "מסמכים", "documentsEmpty": "אין מסמכים בתקופה הזו.", "documentsFailed": "לא ניתן היה לטעון את המסמכים.",
-    "colDate": "תאריך", "colType": "סוג", "colStatus": "סטטוס", "colEngine": "מנוע", "colKey": "מפתח", "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}"
+    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colStatus": "סטטוס", "colEngine": "מנוע", "colKey": "מפתח", "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}"
   },
   "users": {
     "title": "משתמשים", "loading": "טוען משתמשים…", "loadFailed": "לא ניתן היה לטעון את המשתמשים.",

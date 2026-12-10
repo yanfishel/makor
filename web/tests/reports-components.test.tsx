@@ -5,8 +5,9 @@ import { NextIntlClientProvider } from "next-intl";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import en from "@/messages/en.json";
 import he from "@/messages/he.json";
+import { ReportDocumentsTable } from "@/components/reports/ReportDocuments";
 import { OwnersTable, ReportTable } from "@/components/reports/ReportTable";
-import type { OwnerSummary, ReportRow, Totals } from "@/lib/reports";
+import type { OwnerSummary, ReportDocument, ReportRow, Totals } from "@/lib/reports";
 
 const wrap = (el: ReactElement, locale: "en" | "he" = "en") =>
   renderToStaticMarkup(<NextIntlClientProvider locale={locale} messages={locale === "en" ? en : he} timeZone="UTC"><TooltipProvider>{el}</TooltipProvider></NextIntlClientProvider>);
@@ -49,6 +50,30 @@ describe("ReportTable", () => {
   it("renders an empty client list and Hebrew", () => {
     expect(wrap(<ReportTable rows={[]} locale="en" perspective="self" />)).toContain(en.reports.noClients);
     expect(wrap(<ReportTable rows={[row()]} total={totals()} locale="he" perspective="self" />, "he")).toContain(he.reports.total);
+  });
+});
+
+describe("cached tokens", () => {
+  it("shows in / out / cached in a report line and a document row, and names all three in the header", () => {
+    const html = wrap(<ReportTable rows={[row({ totals: totals({ tokensCached: 450 }) })]} locale="en" perspective="self" />);
+    expect(html).toContain("1,200 / 300 / 450");
+    expect(html).toContain("Tokens in / out / cached");
+    expect(wrap(<ReportTable rows={[row()]} locale="he" perspective="self" />, "he")).toContain(he.reports.colTokens);
+    expect(he.reports.own).toBe("מסמכים אישיים");
+  });
+});
+
+const rdoc = (over: Partial<ReportDocument> = {}): ReportDocument => ({
+  id: "d1", createdAt: "2026-12-05T10:00:00.000Z", status: 200, docType: "teudat_zehut", verdict: "verified", sefach: null, mode: "byok", source: "api",
+  backend: "anthropic", model: "m", tokensIn: 1000, tokensOut: 100, tokensCached: 700, latencyMs: 1200, costUsd: 0.02, errorCode: null, registries: null, keyName: "k1", keySource: "client", ...over,
+} as ReportDocument);
+
+describe("ReportDocumentsTable", () => {
+  it("has a verdict column with the verdict as a status badge, and the cached tokens", () => {
+    const html = wrap(<ReportDocumentsTable items={[rdoc(), rdoc({ id: "d2", verdict: null })]} locale="en" perspective="self" />);
+    expect(html).toContain(">Verdict<");
+    expect(html).toContain(en.labels.verdicts.verified);
+    expect(html).toContain("1,000 / 100 / 700");
   });
 });
 

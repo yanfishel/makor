@@ -55,10 +55,11 @@ export const handleAdminOwnerReport = (request: Request, ownerId: string, deps: 
   return period instanceof Response ? period : json(200, { period, ...ownerReport(deps.db, ownerId, period) });
 });
 
-/** GET ?client=<id>|own&page= — an owner's documents; the client id is not checked against a client row, which a deleted manager no longer has. */
+/** GET ?client=<id>|own&page= — an owner's documents; a client that is not this owner's is 404. Client rows are only soft-deleted, so a deleted manager's clients still carry their owner_id. */
 export const handleAdminOwnerDocuments = (request: Request, ownerId: string, deps: ReadDeps) => requireAdmin(request, deps, () => {
   const period = periodOf(request, deps);
   if (period instanceof Response) return period;
   const client = clientParam(request);
+  if (client !== OWN && !getClient(deps.db, ownerId, client, { includeDeleted: true })) return apiError(404, "NOT_FOUND");
   return json(200, { period, ...reportDocuments(deps.db, { userId: ownerId, clientId: client === OWN ? null : client }, period, pageParam(request)) });
 });

@@ -55,7 +55,7 @@ function TotalsCells({ totals, locale, perspective }: { totals: Totals; locale: 
   return (
     <>
       <DocsCell totals={totals} />
-      <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatTokens(totals.tokensIn, totals.tokensOut, locale)}</TableCell>
+      <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatTokens(totals.tokensIn, totals.tokensOut, locale, totals.tokensCached)}</TableCell>
       <CostCell totals={totals} />
       <PayersCell totals={totals} perspective={perspective} />
     </>

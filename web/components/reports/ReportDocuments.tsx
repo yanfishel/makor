@@ -18,7 +18,7 @@ import type { ReportDocument } from "@/lib/reports";
 import { cn } from "@/lib/utils";
 
 /** A translated label for an enumerated value, the raw value when the vocabulary has grown past the messages. */
-function useLabel(ns: "statuses" | "engines") {
+function useLabel(ns: "verdicts" | "statuses" | "engines") {
   const t = useTranslations(`labels.${ns}`);
   return (value: string) => (t.has(value) ? t(value) : value);
 }
@@ -26,13 +26,14 @@ function useLabel(ns: "statuses" | "engines") {
 /** Metadata only, and no row opens: a result stays with the account that stored it. */
 export function ReportDocumentsTable({ items, locale, perspective }: { items: ReportDocument[]; locale: string; perspective: "self" | "other" }) {
   const t = useTranslations("reports");
+  const verdict = useLabel("verdicts");
   const status = useLabel("statuses");
   const engine = useLabel("engines");
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{t("documentsEmpty")}</p>;
   return (
     <div className="overflow-x-auto border-t border-foreground">
       <Table>
-        <TableHeader><TableRow>{[t("colDate"), t("colType"), t("colStatus"), t("colEngine"), t("colKey"), t("colTokens"), t("colCost")].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+        <TableHeader><TableRow>{[t("colDate"), t("colType"), t("colVerdict"), t("colStatus"), t("colEngine"), t("colKey"), t("colTokens"), t("colCost")].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
         <TableBody>
           {items.map((r) => {
             const s = statusLabel(r);
@@ -40,6 +41,7 @@ export function ReportDocumentsTable({ items, locale, perspective }: { items: Re
               <TableRow key={r.id}>
                 <TableCell className="whitespace-nowrap"><LocalTime iso={r.createdAt} locale={locale} /></TableCell>
                 <TableCell><DocTypeChip type={r.docType} /></TableCell>
+                <TableCell>{r.verdict ? <StatusBadge value={verdict(r.verdict)} tone={r.verdict} className="font-sans" /> : "—"}</TableCell>
                 <TableCell><Tip text={s === "failed" ? r.errorCode ?? String(r.status) : null} mono><StatusBadge value={status(s)} tone={s} className="font-sans" /></Tip></TableCell>
                 <TableCell>{r.backend ? <Tip text={r.model} mono><StatusBadge value={engine(r.backend)} tone="neutral" className={cn("font-sans", engineChipClass(r.backend))} /></Tip> : "—"}</TableCell>
                 <TableCell>
@@ -48,7 +50,7 @@ export function ReportDocumentsTable({ items, locale, perspective }: { items: Re
                     {r.keyName && <span className="text-xs text-muted-foreground">{r.keyName}</span>}
                   </div>
                 </TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatTokens(r.tokensIn, r.tokensOut, locale)}</TableCell>
+                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatTokens(r.tokensIn, r.tokensOut, locale, r.tokensCached)}</TableCell>
                 <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatCost(r.costUsd)}{r.latencyMs != null && <span className="ms-2 font-sans">{formatMs(r.latencyMs)}</span>}</TableCell>
               </TableRow>
             );
