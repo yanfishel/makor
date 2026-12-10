@@ -5,7 +5,7 @@ import type { Db } from "@/lib/db";
 import { deleteAllResults, deleteDocumentResult, getDocumentResult, listDocuments, pendingWindowMs, trialUsed, usageSummary } from "@/lib/documents";
 import { apiError, json } from "@/lib/http";
 import type { ClerkAdminPort } from "@/lib/invitations";
-import { chooseKey, ownKeyInput } from "@/lib/mode";
+import { chooseKey, ownKeyInput, type KeyChoice } from "@/lib/mode";
 import type { RegistriesDb } from "@/lib/registries/db";
 import { getSettings } from "@/lib/settings";
 import { getUser } from "@/lib/users";
@@ -46,12 +46,21 @@ export function withApiPrincipal(request: Request, deps: ReadDeps, bucket: ApiBu
   return withPrincipal(request, deps, (p) => rateLimited(deps, p, bucket) ?? fn(p));
 }
 
+/**
+ * The capped trial's counter: reported while the account is on the trial, spent or not (a spent trial is 0, never null);
+ * null for every other payer and for a refusal that is not the trial's. The one rule, so every answer shares it.
+ */
+export function trialRemaining(choice: KeyChoice, trialDocs: number, used: number): number | null {
+  const onTrial = choice.ok ? choice.keySource === "trial" : choice.refuse === "TRIAL_EXHAUSTED";
+  return onTrial ? Math.max(trialDocs - used, 0) : null;
+}
+
 export function currentMode(deps: ReadDeps, userId: string) {
   const now = (deps.now ?? (() => new Date()))();
   const settings = getSettings(deps.db, userId);
   const used = trialUsed(deps.db, userId, now, pendingWindowMs(deps.config.engineTimeoutMs));
   const choice = chooseKey(ownKeyInput({ authMode: deps.config.authMode, user: getUser(deps.db, userId), ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: deps.config.trialDocs }));
-  const remaining = choice.ok && choice.keySource === "trial" ? Math.max(deps.config.trialDocs - used, 0) : null;
+  const remaining = trialRemaining(choice, deps.config.trialDocs, used);
   return { settings, used, choice, remaining, now };
 }
 
@@ -61,7 +70,7 @@ export const handleUsage = (request: Request, deps: ReadDeps) => withApiPrincipa
   // A refusal (spent trial, an own-key manager without a key) is still reported as "trial": the next call would not be paid by any key.
   const mode = choice.ok ? choice.mode : "trial";
   const source = choice.ok ? choice.keySource : null;
-  return json(200, { mode, trial_docs: deps.config.trialDocs, trial_used: used, trial_remaining: remaining, unlimited: source === "server", byok: source === "owner" || source === "client",
+  return json(200, { mode, trial_docs: deps.config.trialDocs, trial_used: used, trial_remaining: remaining, unlimited: source === "server", byok: source === "owner" || source === "client" || (source === "local" && choice.ok && choice.send !== null),
     month: s.month, docs_this_month: s.docsThisMonth, ok_this_month: s.okThisMonth, failed_this_month: s.failedThisMonth, total: s.total });
 });
 

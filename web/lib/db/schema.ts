@@ -49,7 +49,7 @@ export const documents = sqliteTable(
     resultEnc: text("result_enc"),
     registries: text("registries"), // JSON summary of the registries check (sources, kinds, counts — no values); null when no check ran
     clientId: text("client_id"), // the client the document was extracted for; null = the owner's own
-    keySource: text("key_source"), // whose Anthropic key paid: server | own | client; null on older rows
+    keySource: text("key_source"), // whose Anthropic key paid: trial | server | owner | client | local; null on older rows
   },
   (t) => [
     index("documents_user_created").on(t.userId, t.createdAt),
@@ -64,7 +64,7 @@ export type UserSettingsRow = typeof userSettings.$inferSelect;
 /** Everyone who has signed in at least once. The first row ever inserted is the admin. */
 export const users = sqliteTable("users", {
   userId: text("user_id").primaryKey(),
-  role: text("role").notNull().default("user"), // user | admin
+  role: text("role").notNull().default("user"), // user | manager | admin
   trialUnlimited: integer("trial_unlimited", { mode: "boolean" }).notNull().default(false),
   keyPolicy: text("key_policy"), // server | own: whose Anthropic key a manager's documents use; null = not decided
   email: text("email"),

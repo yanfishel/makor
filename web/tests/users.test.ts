@@ -124,6 +124,12 @@ describe("listUsers paging", () => {
 });
 
 describe("listUsers — payer", () => {
+  it("in none mode the payer is local, not the server (unlimited)", () => {
+    const db = fresh();
+    ensureUser(db, "adm", T0);
+    db.insert(userSettings).values({ userId: "adm", anthropicKeyEnc: "x", updatedAt: "x" }).run();
+    expect(listUsers(db, T0, 60_000, { authMode: "none" }).users[0].payer).toBe("local");
+  });
   it("follows chooseKey: the server pays an admin and a server manager even with a key, an own-key manager without one needs a key", () => {
     const db = fresh();
     ensureUser(db, "adm", T0);

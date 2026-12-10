@@ -101,6 +101,19 @@ describe("handleUsage — unlimited users", () => {
 });
 
 describe("handleUsage — the key that pays", () => {
+  it("a plain user whose trial is spent still reports trial_remaining 0", async () => {
+    const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
+    const { db, deps } = setup("clerk", p, 1);
+    ensureUser(db, "boss", deps.now!());
+    ensureUser(db, "user_1", deps.now!());
+    recordDocument(db, { ...base, userId: "user_1", id: "a", status: 200, mode: "trial" });
+    expect(await (await handleUsage(req("/api/v1/usage"), deps)).json()).toMatchObject({ mode: "trial", trial_used: 1, trial_remaining: 0, unlimited: false, byok: false });
+  });
+  it("none mode with a saved key still reports byok", async () => {
+    const { db, deps } = setup("none");
+    db.insert(userSettings).values({ userId: "local", anthropicKeyEnc: "x", updatedAt: "x" }).run();
+    expect(await (await handleUsage(req("/api/v1/usage"), deps)).json()).toMatchObject({ byok: true });
+  });
   it("a user's own key reports byok, no unlimited", async () => {
     const p: Principal = { userId: "user_1", apiKeyId: null, via: "session" };
     const { db, deps } = setup("clerk", p, 5);

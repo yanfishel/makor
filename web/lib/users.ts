@@ -1,3 +1,4 @@
+import type { AuthMode } from "@/lib/config";
 import { count, desc, eq, max, sql } from "drizzle-orm";
 import { chooseKey, ownKeyInput } from "@/lib/mode";
 import { modeSummary, type ModeSummary } from "@/lib/mode-summary";
@@ -140,20 +141,20 @@ export interface AdminUserSummary {
 }
 
 /** One page of registered users (newest sign-in first) with per-user document counts, plus the total. */
-export function listUsers(db: Db, now: Date, windowMs: number, opts: { limit?: number; offset?: number } = {}): { users: AdminUserSummary[]; total: number } {
+export function listUsers(db: Db, now: Date, windowMs: number, opts: { limit?: number; offset?: number; authMode?: AuthMode } = {}): { users: AdminUserSummary[]; total: number } {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   const offset = Math.max(opts.offset ?? 0, 0);
   const rows = db.select().from(users).orderBy(desc(users.createdAt), desc(users.userId)).limit(limit).offset(offset).all();
   const total = db.select({ n: count() }).from(users).get()?.n ?? 0;
-  return { users: summarize(db, rows, now, windowMs), total };
+  return { users: summarize(db, rows, now, windowMs, opts.authMode), total };
 }
 
-function payerOf(u: UserRow, ownerHasKey: boolean): ModeSummary["kind"] {
-  const choice = chooseKey(ownKeyInput({ authMode: "clerk", user: u, ownerHasKey, trialUsed: 0, trialDocs: Infinity }));
+function payerOf(u: UserRow, ownerHasKey: boolean, authMode: AuthMode): ModeSummary["kind"] {
+  const choice = chooseKey(ownKeyInput({ authMode, user: u, ownerHasKey, trialUsed: 0, trialDocs: Infinity }));
   return modeSummary({ choice, trialDocs: 0, trialUsed: 0 }).kind;
 }
 
-function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number): AdminUserSummary[] {
+function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number, authMode: AuthMode = "clerk"): AdminUserSummary[] {
   const month = now.toISOString().slice(0, 7);
   const monthStart = `${month}-01T00:00:00.000Z`;
   const agg = db.select({
@@ -169,7 +170,7 @@ function summarize(db: Db, rows: UserRow[], now: Date, windowMs: number): AdminU
     const a = byUser.get(u.userId);
     return {
       userId: u.userId, email: u.email, role: u.role as Role, keyPolicy: u.keyPolicy as KeyPolicy | null,
-      hasAnthropicKey: keys.has(u.userId), payer: payerOf(u, keys.has(u.userId)), createdAt: u.createdAt, lastSeenAt: u.lastSeenAt,
+      hasAnthropicKey: keys.has(u.userId), payer: payerOf(u, keys.has(u.userId), authMode), createdAt: u.createdAt, lastSeenAt: u.lastSeenAt,
       docsTotal: a?.total ?? 0, docsOk: Number(a?.ok ?? 0), docsThisMonth: Number(a?.month ?? 0),
       trialUsed: trialUsed(db, u.userId, now, windowMs), lastDocumentAt: a?.last ?? null,
     };
@@ -187,10 +188,10 @@ export interface AdminUserDetail extends AdminUserSummary {
 }
 
 /** One user's dashboard as the admin sees it: metadata and counts only, never a stored result. */
-export function userDetail(db: Db, userId: string, now: Date, windowMs: number, opts: { page?: number; pageSize?: number } = {}): AdminUserDetail | undefined {
+export function userDetail(db: Db, userId: string, now: Date, windowMs: number, opts: { page?: number; pageSize?: number; authMode?: AuthMode } = {}): AdminUserDetail | undefined {
   const row = getUser(db, userId);
   if (!row) return undefined;
-  const [summary] = summarize(db, [row], now, windowMs);
+  const [summary] = summarize(db, [row], now, windowMs, opts.authMode);
   const pageSize = opts.pageSize ?? PAGE_SIZE;
   const stats = dashboardStats(db, ownScope(userId), now);
   const recentPage = clampPage(opts.page ?? 1, stats.total, pageSize);

@@ -19,14 +19,14 @@ export const handleListUsers = (request: Request, deps: ReadDeps) => requireAdmi
   const url = new URL(request.url);
   const limit = Number(url.searchParams.get("limit") ?? 50);
   const offset = Number(url.searchParams.get("offset") ?? 0);
-  const page = listUsers(deps.db, now(deps), pendingWindowMs(deps.config.engineTimeoutMs), { limit: Number.isFinite(limit) ? limit : 50, offset: Number.isFinite(offset) ? offset : 0 });
+  const page = listUsers(deps.db, now(deps), pendingWindowMs(deps.config.engineTimeoutMs), { limit: Number.isFinite(limit) ? limit : 50, offset: Number.isFinite(offset) ? offset : 0, authMode: deps.config.authMode });
   return json(200, { ...page, trial_docs: deps.config.trialDocs });
 });
 
 /** GET ?page= pages the user's recent documents (20 per page, clamped to the last page). */
 export const handleGetUser = (request: Request, id: string, deps: ReadDeps) => requireAdmin(request, deps, () => {
   const page = parsePage(new URL(request.url).searchParams.get("page"));
-  const detail = userDetail(deps.db, id, now(deps), pendingWindowMs(deps.config.engineTimeoutMs), { page });
+  const detail = userDetail(deps.db, id, now(deps), pendingWindowMs(deps.config.engineTimeoutMs), { page, authMode: deps.config.authMode });
   return detail ? json(200, detail) : apiError(404, "NOT_FOUND");
 });
 
@@ -51,7 +51,7 @@ export const handlePatchUser = (request: Request, id: string, deps: ReadDeps) =>
   if (!target) return apiError(404, "NOT_FOUND");
   if (patch.keyPolicy !== undefined && (patch.role ?? target.role) !== "manager") return apiError(409, "NOT_A_MANAGER", "A key policy belongs to managers");
   updateUser(deps.db, id, patch);
-  const detail = userDetail(deps.db, id, now(deps), pendingWindowMs(deps.config.engineTimeoutMs));
+  const detail = userDetail(deps.db, id, now(deps), pendingWindowMs(deps.config.engineTimeoutMs), { authMode: deps.config.authMode });
   return json(200, detail);
 });
 
