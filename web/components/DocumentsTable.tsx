@@ -6,7 +6,8 @@ import { DocTypeChip } from "@/components/DocTypeChip";
 import { LocalTime } from "@/components/LocalTime";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Tip } from "@/components/Tip";
-import type { DocumentMeta } from "@/lib/documents";
+import { Badge } from "@/components/ui/badge";
+import type { DocumentMeta, OwnerDocumentMeta } from "@/lib/documents";
 import { engineChipClass, sourceChipClass } from "@/lib/chip-tone";
 import { formatCost, formatMs, formatTokens, statusLabel } from "@/lib/format";
 import { summaryTip, type Translate } from "@/lib/registries/section";
@@ -18,9 +19,15 @@ function useLabel(ns: "verdicts" | "statuses" | "engines" | "sources") {
   return (value: string) => (t.has(value) ? t(value) : value);
 }
 
-/** One row per document; a row with a stored result opens it (the whole row is the target, no link). */
-export function DocumentsTable({ rows, locale }: { rows: DocumentMeta[]; locale: string }) {
+/**
+ * One row per document; a row with a stored result opens it (the whole row is the target, no link). With `clients`
+ * (an admin's or manager's list) a column names each row's client, and a client's row never opens: its result stays
+ * with the client, read only through its own key. The source rides in the date cell, the latency in the tokens' tip.
+ */
+export function DocumentsTable({ rows, locale, clients = false }: { rows: (DocumentMeta | OwnerDocumentMeta)[]; locale: string; clients?: boolean }) {
   const t = useTranslations("dashboard");
+  const td = useTranslations("documents");
+  const tr = useTranslations("reports");
   const tc = useTranslations("registries.check") as unknown as Translate;
   const ts = useTranslations("registries.sources") as unknown as Translate;
   const verdict = useLabel("verdicts");
@@ -43,24 +50,36 @@ export function DocumentsTable({ rows, locale }: { rows: DocumentMeta[]; locale:
   return (
     <div className="overflow-x-auto border-t border-foreground">
       <Table>
-        <TableHeader><TableRow>{[t("colDate"), t("colType"), t("colVerdict"), t("colRegistries"), t("colStatus"), t("colBackend"), t("colSource"), t("colLatency"), t("colTokens"), t("colCost")].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+        <TableHeader><TableRow>{[t("colDate"), ...(clients ? [td("colClient")] : []), t("colType"), t("colVerdict"), t("colRegistries"), t("colStatus"), t("colBackend"), t("colTokens"), t("colCost")].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
         <TableBody>
           {rows.map((r) => {
             const s = statusLabel(r);
-            const href = r.hasResult ? `/app/documents/${r.id}` : null;
+            const client = "clientId" in r && r.clientId ? r : null;
+            const href = r.hasResult && !client ? `/app/documents/${r.id}` : null;
             const open = () => { if (href) router.push(href); };
             return (
               <TableRow key={r.id} data-href={href ?? undefined} className={cn(href && "cursor-pointer")} tabIndex={href ? 0 : undefined}
                 onClick={open} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) open(); }}>
-                <TableCell className="whitespace-nowrap"><LocalTime iso={r.createdAt} locale={locale} className={cn(href && "text-highlight")} /></TableCell>
+                <TableCell className="whitespace-nowrap">
+                  <span className="inline-flex items-center gap-2">
+                    <LocalTime iso={r.createdAt} locale={locale} className={cn(href && "text-highlight")} />
+                    <StatusBadge value={source(r.source)} tone="neutral" className={cn("px-1 py-0 font-sans text-[10px]", sourceChipClass(r.source))} />
+                  </span>
+                </TableCell>
+                {clients && (
+                  <TableCell className="whitespace-nowrap">
+                    {/* A table cell ignores max-width, so the name itself is capped: a long one truncates, the badge stays whole. */}
+                    {client
+                      ? <Tip text={td("resultWithClient")} dir="auto"><span className="inline-flex items-center gap-1.5"><span dir="auto" className="inline-block max-w-40 truncate align-bottom">{client.clientName}</span>{client.clientDeleted && <Badge variant="outline" className="shrink-0 rounded-sm text-muted-foreground">{tr("deletedClient")}</Badge>}</span></Tip>
+                      : <span className="text-muted-foreground">{td("ownClient")}</span>}
+                  </TableCell>
+                )}
                 <TableCell><DocTypeChip type={r.docType} /></TableCell>
                 <TableCell>{r.verdict ? <StatusBadge value={verdict(r.verdict)} tone={r.verdict} className="font-sans" /> : "—"}</TableCell>
                 <TableCell>{registriesCell(r)}</TableCell>
                 <TableCell><Tip text={s === "failed" ? r.errorCode ?? String(r.status) : null} mono><StatusBadge value={status(s)} tone={s} className="font-sans" /></Tip></TableCell>
                 <TableCell>{r.backend ? <Tip text={r.model} mono><StatusBadge value={engine(r.backend)} tone="neutral" className={cn("font-sans", engineChipClass(r.backend))} /></Tip> : "—"}</TableCell>
-                <TableCell><StatusBadge value={source(r.source)} tone="neutral" className={cn("font-sans", sourceChipClass(r.source))} /></TableCell>
-                <TableCell className="font-mono text-xs tabular-nums text-muted-foreground">{formatMs(r.latencyMs)}</TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatTokens(r.tokensIn, r.tokensOut, locale)}</TableCell>
+                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground"><Tip text={formatMs(r.latencyMs)} mono><span dir="ltr" lang="en">{formatTokens(r.tokensIn, r.tokensOut, locale)}</span></Tip></TableCell>
                 <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatCost(r.costUsd)}</TableCell>
               </TableRow>
             );

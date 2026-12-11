@@ -5,7 +5,7 @@ export const DOCUMENTS_PATH = "/app/documents";
 export const STATUS_FILTERS = ["ok", "pending", "failed"] as const;
 export const FILTER_PARAMS: { param: string; key: keyof DocumentFilters }[] = [
   { param: "type", key: "family" }, { param: "verdict", key: "verdict" }, { param: "status", key: "status" },
-  { param: "engine", key: "backend" }, { param: "source", key: "source" }, { param: "from", key: "from" }, { param: "to", key: "to" },
+  { param: "engine", key: "backend" }, { param: "source", key: "source" }, { param: "client", key: "client" }, { param: "from", key: "from" }, { param: "to", key: "to" },
 ];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 

@@ -7,25 +7,27 @@ import { DocumentsTable } from "@/components/DocumentsTable";
 
 /* The row click navigates through the app router, which a static render has no instance of. */
 vi.mock("@/i18n/routing", async (orig) => ({ ...(await orig<typeof import("@/i18n/routing")>()), useRouter: () => ({ push: () => {} }) }));
-import type { DocumentMeta } from "@/lib/documents";
+import type { DocumentMeta, OwnerDocumentMeta } from "@/lib/documents";
 
 const row = (over: Partial<DocumentMeta>): DocumentMeta => ({
   id: "d1", createdAt: "2026-09-06T12:00:00Z", status: 200, docType: "cheque", verdict: "partial", sefach: false, mode: "trial", source: "ui",
   backend: "anthropic", model: "claude-opus-5", tokensIn: 1500, tokensOut: 400, tokensCached: 0, latencyMs: 21000, costUsd: 0.0452, errorCode: null, hasResult: false, registries: null, ...over,
 });
-const render = (rows: DocumentMeta[]) =>
+const render = (rows: DocumentMeta[], clients = false) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
       <TooltipProvider>
-        <DocumentsTable rows={rows} locale="en" />
+        <DocumentsTable rows={rows} locale="en" clients={clients} />
       </TooltipProvider>
     </NextIntlClientProvider>,
   );
 
 describe("DocumentsTable", () => {
-  it("shows tokens as in / out and the cost after latency", () => {
+  it("shows tokens as in / out, the latency as their tip, and the cost after them — no latency or source column", () => {
     const html = render([row({})]);
-    expect(html.indexOf("Latency")).toBeLessThan(html.indexOf("Tokens"));
+    expect(html).not.toContain(">Latency<");
+    expect(html).not.toContain(">Source<");
+    expect(html).toContain('data-tip="21.0s"');
     expect(html.indexOf("Tokens")).toBeLessThan(html.indexOf("Cost"));
     expect(html).toContain("1,500 / 400");
     expect(html).toContain("$0.045");
@@ -44,7 +46,7 @@ describe("DocumentsTable", () => {
     expect(html).toContain(">OK<");
     expect(html).toContain(">Ollama<");
     expect(html).toContain('data-tip="qwen3-vl:8b-instruct"');
-    expect(html).toContain(">API<");
+    expect(html).toMatch(/<td[^>]*>[\s\S]*?2026[\s\S]*?>API<[\s\S]*?<\/td>/); // the source rides in the date cell
     expect(html).toContain("text-doc-cheque");
     expect(html).toContain("text-engine-ollama");
     expect(html).toContain("text-source-api");
@@ -95,5 +97,30 @@ describe("DocumentsTable", () => {
     expect(cells({ alerts: [], infos: [], checked: [] })).not.toContain("—");
     expect(cells({ alerts: [], infos: [], checked: ["id_number"] })).toContain("—");
     expect(cells({ alerts: [], infos: [] })).toContain("—");
+  });
+});
+
+const owned = (over: Partial<OwnerDocumentMeta>): OwnerDocumentMeta => ({ ...row({}), clientId: null, clientName: null, clientDeleted: false, ...over });
+
+describe("DocumentsTable with clients", () => {
+  it("names each row's client second, own documents as such, a deleted client marked", () => {
+    const html = render([owned({ id: "o" }), owned({ id: "a", clientId: "c1", clientName: "Acme Ltd" }), owned({ id: "g", clientId: "c2", clientName: "Gone Ltd", clientDeleted: true })], true);
+    expect(html.indexOf(">Client<")).toBeGreaterThan(html.indexOf(">Date<"));
+    expect(html.indexOf(">Client<")).toBeLessThan(html.indexOf(">Type<"));
+    expect(html).toContain(en.documents.ownClient);
+    expect(html).toMatch(/<span[^>]*dir="auto"[^>]*>Acme Ltd<\/span>/);
+    expect(html).toContain(en.reports.deletedClient);
+  });
+  it("never opens a client's document, even one with a stored result, and says where the result stays", () => {
+    const html = render([owned({ id: "a", clientId: "c1", clientName: "Acme Ltd", hasResult: true })], true);
+    expect(html).not.toContain("data-href");
+    expect(html).not.toContain("cursor-pointer");
+    expect(html).toContain(`data-tip="${en.documents.resultWithClient.replace(/'/g, "&#x27;")}"`);
+  });
+  it("still opens the owner's own stored result", () => {
+    expect(render([owned({ id: "o", hasResult: true })], true)).toContain('data-href="/app/documents/o"');
+  });
+  it("has no client column without clients", () => {
+    expect(render([row({})])).not.toContain(">Client<");
   });
 });

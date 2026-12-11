@@ -2,7 +2,7 @@ import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne,
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/lib/db";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
-import { documents, type DocumentRow } from "@/lib/db/schema";
+import { clients, documents, type DocumentRow } from "@/lib/db/schema";
 import { DOC_FAMILIES, docFamily, familyTypes, type DocFamily } from "@/lib/doc-types";
 import { parseSummary, type RegistriesSummary } from "@/lib/registries/check";
 
@@ -144,6 +144,8 @@ export interface DocumentFilters {
   source?: string;
   from?: string;
   to?: string;
+  /** An owner's list only (`listOwnerDocuments`): "own", or one of the owner's client ids. */
+  client?: string;
 }
 
 function filterClauses(f: DocumentFilters): SQL[] {
@@ -171,7 +173,44 @@ export function listDocuments(db: Db, scope: Scope, opts: { limit?: number; offs
   return { items: rows.map((r) => ({ ...r, hasResult: Boolean(r.hasResult), registries: parseSummary(r.registries) })), total };
 }
 
+/** A row of an owner's list: whose document it is — the owner's own (clientId null) or a client's, by name. */
+export type OwnerDocumentMeta = DocumentMeta & { clientId: string | null; clientName: string | null; clientDeleted: boolean };
+
+/**
+ * An admin's or manager's documents page: their own documents and every client's, newest first, each row naming its
+ * client (a deleted client's too — its history stays). Metadata only, as everywhere: the public API's list
+ * (`listDocuments`) keeps its own scope and shape. `filters.client` narrows to "own" or one client.
+ */
+export function listOwnerDocuments(db: Db, ownerId: string, opts: { limit?: number; offset?: number; filters?: DocumentFilters } = {}): { items: OwnerDocumentMeta[]; total: number } {
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
+  const offset = Math.max(opts.offset ?? 0, 0);
+  const f = opts.filters ?? {};
+  const byClient = !f.client ? [] : f.client === "own" ? [isNull(documents.clientId)] : [eq(documents.clientId, f.client)];
+  const where = and(eq(documents.userId, ownerId), ...byClient, ...filterClauses(f));
+  const rows = db.select({ ...META_COLUMNS, clientId: documents.clientId, clientName: clients.name, clientDeletedAt: clients.deletedAt })
+    .from(documents).leftJoin(clients, and(eq(clients.id, documents.clientId), eq(clients.ownerId, ownerId))).where(where)
+    .orderBy(desc(documents.createdAt), desc(documents.id)).limit(limit).offset(offset).all();
+  const total = db.select({ n: count() }).from(documents).where(where).get()?.n ?? 0;
+  return {
+    items: rows.map(({ clientDeletedAt, ...r }) => ({ ...r, hasResult: Boolean(r.hasResult), registries: parseSummary(r.registries), clientName: r.clientId ? r.clientName : null, clientDeleted: Boolean(r.clientId && clientDeletedAt) })),
+    total,
+  };
+}
+
 export interface DocumentFacets { families: DocFamily[]; verdicts: string[]; backends: string[]; sources: string[] }
+
+/** The client filter's choices on an owner's list: the live clients and the deleted ones that left documents, by name. */
+export function ownerDocumentFacets(db: Db, ownerId: string): DocumentFacets & { clients: { id: string; name: string; deleted: boolean }[] } {
+  const distinct = (col: AnySQLiteColumn) => db.selectDistinct({ v: col }).from(documents)
+    .where(and(eq(documents.userId, ownerId), isNotNull(col))).orderBy(col).all().map((r) => String(r.v));
+  const present = new Set(distinct(documents.docType).map(docFamily));
+  const withDocs = new Set(distinct(documents.clientId));
+  const owned = db.select({ id: clients.id, name: clients.name, deletedAt: clients.deletedAt }).from(clients).where(eq(clients.ownerId, ownerId)).orderBy(clients.name).all();
+  return {
+    families: DOC_FAMILIES.filter((fam) => present.has(fam)), verdicts: distinct(documents.verdict), backends: distinct(documents.backend), sources: distinct(documents.source),
+    clients: owned.filter((c) => !c.deletedAt || withDocs.has(c.id)).map((c) => ({ id: c.id, name: c.name, deleted: Boolean(c.deletedAt) })),
+  };
+}
 
 /** The distinct values the list's filter selects offer: only what the user's own rows carry —
  * families in display order, the rest sorted. */

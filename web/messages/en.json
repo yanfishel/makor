@@ -54,9 +54,8 @@
       "generic": "Extraction failed: {detail}"
     }
   },
-  "documents": {
+  "documents": { "colClient": "Client", "ownClient": "Own documents", "resultWithClient": "The result stays with the client: only its own API key reads it.", 
     "title": "Documents",
-    "intro": "Every document you ran, newest first.",
     "dates": "Dates", "any": "Any", "reset": "Reset",
     "range": { "all": "All time", "from": "from {date}", "until": "until {date}", "presets": { "today": "Today", "7d": "Last 7 days", "30d": "Last 30 days", "all": "All time" } },
     "count": "{n} documents",

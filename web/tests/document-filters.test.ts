@@ -7,6 +7,10 @@ describe("parseFilters", () => {
       .toEqual({ family: "cheque", status: "ok", backend: "ollama", source: "api", from: "2026-09-01", to: "2026-09-10" });
     expect(parseFilters({})).toEqual({});
   });
+  it("reads the client filter: own, or a client's id", () => {
+    expect(parseFilters({ client: "own" })).toEqual({ client: "own" });
+    expect(parseFilters({ client: "c1" })).toEqual({ client: "c1" });
+  });
   it("takes the first value of a repeated parameter", () => {
     expect(parseFilters({ type: ["cheque", "other"] })).toEqual({ family: "cheque" });
   });
@@ -23,5 +27,6 @@ describe("filtersHref", () => {
   it("serialises the active filters under their query names, page last", () => {
     expect(filtersHref({ family: "cheque", backend: "ollama" }, 3)).toBe("/app/documents?type=cheque&engine=ollama&page=3");
     expect(filtersHref({ from: "2026-09-01" })).toBe("/app/documents?from=2026-09-01");
+    expect(filtersHref({ client: "c1", family: "cheque" })).toBe("/app/documents?type=cheque&client=c1");
   });
 });

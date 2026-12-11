@@ -35,7 +35,9 @@ as `primary` (paper in dark), one teal `highlight` (links, scanner beam, key chi
   `19.02.2023`, `2014-03` → `03.2014`); everything else passes through untouched, and the
   JSON tab keeps the ISO the API returns.
 - `DocumentsTable` is a client component: a row with a stored result is the click target
-  (`data-href`, `cursor-pointer`, Enter), there is no link. The date is `LocalTime` — the
+  (`data-href`, `cursor-pointer`, Enter), there is no link — except a client's row on an owner's list (`clients`),
+  which never opens: the result stays with the client. The source is a small chip in the date cell and the latency
+  the tokens' tooltip; with `clients` a Client column follows the date. The date is `LocalTime` — the
   viewer's zone, 24 h, no suffix, UTC on the server render and swapped after mount, ISO in
   the tooltip (`formatStamp`). Latencies are `formatMs` ("1.2s", "850ms") everywhere they
   appear. Its Registries column (`lib/registries/section.ts` `summaryTip`): a "match" pill
@@ -478,8 +480,9 @@ A client key (`api_keys.client_id`) authenticates as its owner with `Principal.c
 only while its client exists, is live and belongs to that owner, and the owner is still an admin
 or manager — a demoted manager's client keys sleep (`401 TOKEN_INVALID`) and wake on
 re-promotion, a revoked one never. Every document query takes a `Scope` (`lib/documents.ts`:
-`{ userId, clientId }`, `ownScope` = `clientId` null), so own pages and own keys see only
-`client_id IS NULL` and a client key only its client's documents and stored results;
+`{ userId, clientId }`, `ownScope` = `clientId` null), so own keys and the dashboard see only
+`client_id IS NULL` and a client key only its client's documents and stored results — the one wider read is an
+owner's documents page (`listOwnerDocuments`: own and every client's rows, metadata only, by user id);
 `/api/keys*` lists and revokes the account's own keys only. A client key extracts as the
 client (`documents.client_id`; `chooseKey` with `viaClient`, so the client's Anthropic key pays
 first), reads its client's counts from `/api/v1/usage` (trial fields null), and gets `403
@@ -568,12 +571,13 @@ above; `documents.registries` holds its value-free summary text (or the unavaila
 null when no check ran).
 
 The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager) and links to
-`/app/documents`, the full list: filters (type, verdict, status, engine, source, date range)
-live in the URL (`lib/document-filters.ts`: `parseFilters` / `filtersHref`, the query names
-`type` `verdict` `status` `engine` `source` `from` `to`), the selects offer only the values
-the user's own rows carry (`documentFacets`) and `DocumentsFilters` is a plain GET form —
-selects submit on change, dates on Apply, empty fields dropped — so a filtered view is a
-bookmarkable link. Paging (`lib/paging.ts`, `components/Pagination`): `?page=` in the URL,
+`/app/documents`, the full list — for an admin or manager their own documents and every client's
+(`listOwnerDocuments`, `ownerDocumentFacets`), for a user their own: filters (type, verdict, status, engine, source,
+client for an owner, date range) live in the URL (`lib/document-filters.ts`: `parseFilters` / `filtersHref`, the query
+names `type` `verdict` `status` `engine` `source` `client` (`own` or a client id) `from` `to`), the selects offer only
+the values the rows carry and `DocumentsFilters` is a plain GET form — selects submit on change, empty fields dropped
+— so a filtered view is a bookmarkable link. The dates are `DocumentsDates`, a GET form of its own in the page header
+opposite the title, carrying the other filters as hidden fields (and the filter bar carries the dates). Paging (`lib/paging.ts`, `components/Pagination`): `?page=` in the URL,
 20 rows (`PAGE_SIZE`), a page past the end is clamped; the pager renders links (`hrefFor`)
 or buttons (`onPage`) where a navigation would close the view (the stats modal).
 
