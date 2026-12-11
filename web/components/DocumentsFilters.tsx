@@ -1,5 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
+import { SELECT_CLASS } from "@/components/NativeSelect";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,6 @@ import type { DocumentFacets, DocumentFilters as Filters } from "@/lib/documents
 type ClientFacet = { id: string; name: string; deleted: boolean };
 
 /** A native select in the shadcn trigger's clothes: the filter bar submits its form on every change. */
-const SELECT_CLASS = "h-8 w-full appearance-none rounded-lg border border-input bg-transparent pe-7 ps-2.5 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 const CHEVRON = "pointer-events-none absolute end-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {

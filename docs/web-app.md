@@ -623,11 +623,16 @@ once per process — one `setTimeout` per enabled source aimed at its mask's nex
 time after each run like the registries' daily timer; a run further away than `setTimeout`'s
 ~24.8-day ceiling (a monthly mask) wakes once on the way and runs nothing then. Off by default, so a development machine
 never polls. `startRateRefresh` keeps one run per source: a tick that finds its source still
-running is logged as skipped. The admin's Settings → Rates tab edits each source's switch, mask
-(validated: five fields; it shows the next three runs and the runs in a 31-day month — the figure
-a quota will be weighed against once Makor polls providers itself) and URL, and refreshes one
-source or all; it warns when the server has no `MAKOR_RATES_BASE_URL` and on any source left
-without an address. The base URL rides on the database connection, not in module state: Next dev
+running is logged as skipped. The admin's Settings → Rates tab is one table — each source's
+status, its schedule in words (`describeSchedule`, a custom mask shown as itself) with the next run,
+its last fetch, refresh and Edit — and warns when the server has no `MAKOR_RATES_BASE_URL` and in
+the row of a source left without an address. Edit opens a dialog: the switch, the schedule as a
+preset (`lib/rates/presets.ts`: every 5–30 minutes from a minute, hourly at a minute, every 2–12
+hours, daily at a time) or a custom five-field mask, with a one-line preview of the next run and
+the runs in a 31-day month (computed in the browser by the same `cron.ts`; the server validates
+again on save) — the figure a quota will be weighed against once Makor polls providers itself —
+and the address folded under "Address", next to its default; `PATCH … { url: null }` drops a saved
+address, and `GET /api/admin/rates` gives each source its `defaultUrl`. The base URL rides on the database connection, not in module state: Next dev
 loads `lib/rates/db.ts` once per route while the connection is shared through `globalThis`.
 
 The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager). An owner's dashboard counts and lists

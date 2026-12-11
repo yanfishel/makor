@@ -86,6 +86,9 @@ export function listRateSources(db: RatesDb): RateSourceState[] {
   return RATE_SOURCE_IDS.map((id) => toState(id, rows.get(id), baseOf(db)));
 }
 
+/** The address a source falls back to when no URL is saved for it. */
+export const defaultRateUrl = (db: RatesDb, id: RateSourceId) => defaultUrl(id, baseOf(db));
+
 export function getRates(db: RatesDb, id: RateSourceId): RateRow[] {
   return db.prepare("select code, name, unit, rate from rates where source = ? order by position").all(id) as RateRow[];
 }
@@ -113,18 +116,20 @@ export function markRateFailed(db: RatesDb, id: RateSourceId, error: string, dur
 }
 
 /**
- * Stores the admin's settings as given (the handler validates them). A different URL clears
- * last_update, so the first file from the new address is not refused as going back in time.
+ * Stores the admin's settings as given (the handler validates them); `url: null` drops a saved
+ * address. A different effective URL clears last_update, so the first file from the new address is not refused as going back in time.
  */
-export function updateRateSettings(db: RatesDb, id: RateSourceId, patch: { enabled?: boolean; cron?: string; url?: string }): RateSourceState {
+export function updateRateSettings(db: RatesDb, id: RateSourceId, patch: { enabled?: boolean; cron?: string; url?: string | null }): RateSourceState {
   db.transaction(() => {
     const before = getRateSource(db, id);
     ensureRow(db, id);
     if (patch.enabled !== undefined) db.prepare("update rate_sources set enabled = ? where id = ?").run(patch.enabled ? 1 : 0, id);
     if (patch.cron !== undefined) db.prepare("update rate_sources set cron = ? where id = ?").run(patch.cron, id);
     if (patch.url !== undefined) {
+      // null drops the saved address: the source reads its default again.
       db.prepare("update rate_sources set url = ? where id = ?").run(patch.url, id);
-      if (patch.url !== before.url) db.prepare("update rate_sources set last_update = null where id = ?").run(id);
+      const after = patch.url ?? defaultUrl(id, baseOf(db));
+      if (after !== before.url) db.prepare("update rate_sources set last_update = null where id = ?").run(id);
     }
   })();
   return getRateSource(db, id);

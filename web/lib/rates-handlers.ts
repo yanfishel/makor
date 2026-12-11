@@ -2,7 +2,7 @@ import { requireAdmin } from "@/lib/admin-handlers";
 import { apiError, json, readJson } from "@/lib/http";
 import { nextRuns, runsPerMonth, validateCron } from "@/lib/rates/cron";
 import type { RateRow } from "@/lib/rates/parse";
-import { getRateSource, getRates, listRateSources, updateRateSettings, type RateSourceState, type RatesDb } from "@/lib/rates/db";
+import { defaultRateUrl, getRateSource, getRates, listRateSources, updateRateSettings, type RateSourceState, type RatesDb } from "@/lib/rates/db";
 import { runningRateSources, startRateRefresh } from "@/lib/rates/refresh";
 import { RATE_SOURCE_IDS, isRateSourceId, type RateSourceId } from "@/lib/rates/sources";
 import type { Http } from "@/lib/registries/fetch";
@@ -38,24 +38,30 @@ export interface RatesAdminDeps extends RatesDeps {
 }
 
 /** A source for the admin's tab: its settings and last run, whether it runs now, and what its mask means. */
-export interface AdminRateSource extends RateSourceState { running: boolean; nextRuns: string[]; runsPerMonth: number | null }
+export interface AdminRateSource extends RateSourceState {
+  running: boolean; nextRuns: string[]; runsPerMonth: number | null;
+  /** What `url` falls back to when no address is saved ("" without MAKOR_RATES_BASE_URL). */
+  defaultUrl: string;
+}
 /** `baseUrl`: MAKOR_RATES_BASE_URL, so the tab can warn when the server names none. */
 export interface AdminRatesBody { schedule: boolean; baseUrl: string | null; sources: AdminRateSource[] }
 
-function toAdmin(state: RateSourceState, now: Date): AdminRateSource {
+function toAdmin(state: RateSourceState, now: Date, defaultUrl: string): AdminRateSource {
   const active = state.enabled && validateCron(state.cron) === null;
   return {
     ...state,
     running: runningRateSources().includes(state.id),
     nextRuns: active ? nextRuns(state.cron, now, 3).map((d) => d.toISOString()) : [],
     runsPerMonth: active ? runsPerMonth(state.cron) : null,
+    defaultUrl,
   };
 }
 
 /** GET /api/admin/rates — every source; `schedule` says whether MAKOR_RATES_SCHEDULE arms the timers at all. */
 export const handleAdminRates = (request: Request, deps: RatesAdminDeps) => requireAdmin(request, deps, () => {
   const now = nowOf(deps);
-  return json(200, { schedule: deps.config.ratesSchedule, baseUrl: deps.config.ratesBaseUrl, sources: listRateSources(deps.ratesDb()).map((s) => toAdmin(s, now)) } satisfies AdminRatesBody);
+  const db = deps.ratesDb();
+  return json(200, { schedule: deps.config.ratesSchedule, baseUrl: deps.config.ratesBaseUrl, sources: listRateSources(db).map((s) => toAdmin(s, now, defaultRateUrl(db, s.id))) } satisfies AdminRatesBody);
 });
 
 function isHttpUrl(v: string): boolean {
@@ -67,7 +73,7 @@ function isHttpUrl(v: string): boolean {
   }
 }
 
-/** PATCH /api/admin/rates/{source} — `{enabled?, cron?, url?}`, all validated before anything is saved. */
+/** PATCH /api/admin/rates/{source} — `{enabled?, cron?, url?}` (`url: null` goes back to the default), all validated before anything is saved. */
 export const handleAdminRateSettings = (request: Request, source: string, deps: RatesAdminDeps) => requireAdmin(request, deps, async () => {
   if (!isRateSourceId(source)) return apiError(404, "UNKNOWN_SOURCE", `No rate source "${source}"`);
   const body = await readJson<Record<string, unknown>>(request);
@@ -76,15 +82,16 @@ export const handleAdminRateSettings = (request: Request, source: string, deps: 
   if (enabled === undefined && cron === undefined && url === undefined) return apiError(400, "INVALID_BODY", "Nothing to change");
   if (enabled !== undefined && typeof enabled !== "boolean") return apiError(400, "INVALID_BODY", "enabled must be true or false");
   if (cron !== undefined && typeof cron !== "string") return apiError(400, "INVALID_BODY", "cron must be a string");
-  if (url !== undefined && typeof url !== "string") return apiError(400, "INVALID_BODY", "url must be a string");
+  if (url !== undefined && url !== null && typeof url !== "string") return apiError(400, "INVALID_BODY", "url must be a string or null");
   const mask = cron?.trim().split(/\s+/).join(" ");
   const cronError = mask === undefined ? null : validateCron(mask);
   if (cronError) return apiError(400, "INVALID_CRON", cronError);
-  const address = url?.trim();
-  if (address !== undefined && !isHttpUrl(address)) return apiError(400, "INVALID_URL", "An http or https address");
-  const state = updateRateSettings(deps.ratesDb(), source, { enabled, cron: mask, url: address });
+  const address = typeof url === "string" ? url.trim() : url;
+  if (typeof address === "string" && !isHttpUrl(address)) return apiError(400, "INVALID_URL", "An http or https address");
+  const db = deps.ratesDb();
+  const state = updateRateSettings(db, source, { enabled, cron: mask, url: address });
   deps.rearm?.(source);
-  return json(200, toAdmin(state, nowOf(deps)) satisfies AdminRateSource);
+  return json(200, toAdmin(state, nowOf(deps), defaultRateUrl(db, source)) satisfies AdminRateSource);
 });
 
 /** POST /api/admin/rates/refresh — `{source?}`: one source (409 while it runs), or every source not running. Answers at once. */

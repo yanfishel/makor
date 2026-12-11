@@ -75,6 +75,16 @@ describe("rates db", () => {
     expect(second.listRateSources(db)[0].url).toBe("https://rates.example/data/boi.xml");
   });
 
+  it("url null drops the saved address and falls back to the default; lastUpdate clears only if the address changes", () => {
+    const db = openRatesDb(tmpRatesFile(), { baseUrl: BASE_URL });
+    saveSnapshot(db, "fixer", snap(3), 1, T0);
+    updateRateSettings(db, "fixer", { url: "https://mirror.example/fixer.xml" });
+    saveSnapshot(db, "fixer", snap(3), 1, T0);
+    expect(updateRateSettings(db, "fixer", { url: null })).toMatchObject({ url: "https://rates.example/data/fixer.xml", lastUpdate: null });
+    saveSnapshot(db, "fixer", snap(3), 1, T0);
+    expect(updateRateSettings(db, "fixer", { url: null })).toMatchObject({ url: "https://rates.example/data/fixer.xml", lastUpdate: "2026-12-11T17:00:02Z" });
+  });
+
   it("keeps settings across a reopen", () => {
     const file = tmpRatesFile();
     const db = openRatesDb(file, { baseUrl: BASE_URL });
