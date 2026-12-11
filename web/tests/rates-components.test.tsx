@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import en from "@/messages/en.json";
 import { navItems } from "@/components/app/nav-items";
-import { RatesControls, RatesSourceEditor } from "@/components/RatesPanel";
+import { RatesControls, RatesSourceEditor, editorKey } from "@/components/RatesPanel";
 import { RatesSourcePanel, RatesView, type RatesViewSource } from "@/components/rates/RatesView";
 import { resolveSettingsTabs } from "@/components/SettingsPanel";
 import type { AdminRateSource } from "@/lib/rates-handlers";
@@ -57,6 +57,12 @@ describe("RatesSourcePanel", () => {
     expect(html).toContain("1.105206");
   });
 
+  it("shows why a source never loaded when its fetch failed", () => {
+    const html = render(<RatesSourcePanel source={{ ...never, error: "HTTP 404" }} locale="en" isAdmin={false} />);
+    expect(html).toContain("Not loaded yet");
+    expect(html).toContain("Last fetch failed: HTTP 404");
+  });
+
   it("shows an empty state for a source never loaded, with the settings link for the admin only", () => {
     expect(render(<RatesSourcePanel source={never} locale="en" isAdmin />)).toContain("Not loaded yet");
     expect(render(<RatesSourcePanel source={never} locale="en" isAdmin />)).toContain("tab=rates");
@@ -79,6 +85,14 @@ const adminSource = (over: Partial<AdminRateSource> = {}): AdminRateSource => ({
 });
 
 describe("Settings → Rates", () => {
+  it("keys each editor by its own stored settings, so saving one source keeps the others' unsaved edits", () => {
+    const a = adminSource();
+    expect(editorKey(a)).toBe(editorKey({ ...a, fetchedAt: "2026-12-11T18:00:00.000Z", running: true }));
+    expect(editorKey(a)).not.toBe(editorKey({ ...a, cron: "*/10 * * * *" }));
+    expect(editorKey(a)).not.toBe(editorKey({ ...a, url: "https://mirror.example/fixer.xml" }));
+    expect(editorKey(a)).not.toBe(editorKey({ ...a, enabled: false }));
+  });
+
   it("offers the rates tab to the admin only", () => {
     expect(resolveSettingsTabs("rates", false)).toEqual({ tabs: ["key", "engine", "storage", "registries"], initialTab: "key" });
     expect(resolveSettingsTabs("rates", true)).toEqual({ tabs: ["key", "engine", "storage", "registries", "rates"], initialTab: "rates" });

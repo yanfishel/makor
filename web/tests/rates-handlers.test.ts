@@ -110,6 +110,13 @@ describe("GET /api/v1/rates/{source}", () => {
     expect((await res.json()).error).toBe("RATES_NOT_LOADED");
   });
 
+  it("names the last failure in the 503 of a source that never loaded", async () => {
+    const rates = openRatesDb(tmpRatesFile());
+    markRateFailed(rates, "oxr", "HTTP 404", 3, T0);
+    const body = await (await handleApiRatesSource(get("/api/v1/rates/oxr"), "oxr", setup(viaKey, rates))).json();
+    expect(body).toMatchObject({ error: "RATES_NOT_LOADED", last_error: "HTTP 404" });
+  });
+
   it("answers 404 UNKNOWN_SOURCE for an id that is not a source", async () => {
     const res = await handleApiRatesSource(get("/api/v1/rates/nope"), "nope", setup(viaKey));
     expect(res.status).toBe(404);

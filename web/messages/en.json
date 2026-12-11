@@ -447,7 +447,7 @@
       "INVALID_BODY": "A field has the wrong type or value (e.g. `check_registries` is not true/false).",
       "INVALID_MODEL": "`model` is not one of the model choices (`model_choices` in the settings; the list under `POST /api/v1/extract`), or an extraction named a model on a backend other than anthropic.",
       "UNKNOWN_SOURCE": "No rate source by that id; the ids are listed by `GET /api/v1/rates`.",
-      "RATES_NOT_LOADED": "That rate source has not been loaded yet; `GET /api/v1/rates` shows its state.",
+      "RATES_NOT_LOADED": "That rate source has not been loaded yet; `last_error` names its last failed fetch (or is null), and `GET /api/v1/rates` shows its state.",
       "INVALID_QUERY": "A registries search needs a number, an account or two letters of a name.",
       "RATE_LIMITED": "Over the key's request budget: 30 requests a minute on /api/v1/*, a separate 20 for the registries search and 60 for the rates, by default. Retry after the `Retry-After` seconds (also `retry_after` in the body).",
       "ANTHROPIC_KEY_INVALID": "Anthropic rejected the key saved in settings, or the client's key. A rejected key of the service itself is 502 ENGINE_MISCONFIGURED.",

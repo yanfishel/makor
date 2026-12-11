@@ -27,7 +27,7 @@ export const handleApiRatesSource = (request: Request, source: string, deps: Rat
   const db = deps.ratesDb();
   const state = getRateSource(db, source);
   // Nothing to show must not read as an empty, successful answer.
-  if (!state.fetchedAt) return apiError(503, "RATES_NOT_LOADED", `The ${source} rates have not been loaded yet`);
+  if (!state.fetchedAt) return apiError(503, "RATES_NOT_LOADED", `The ${source} rates have not been loaded yet`, { last_error: state.error });
   return json(200, { ...toApiSource(state, nowOf(deps)), rates: getRates(db, source) } satisfies ApiRatesSourceBody);
 });
 

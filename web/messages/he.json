@@ -447,7 +447,7 @@
       "INVALID_BODY": "לשדה יש סוג או ערך שגוי (למשל `check_registries` שאינו true/false).",
       "INVALID_MODEL": "`model` אינו אחד מהמודלים לבחירה (`model_choices` בהגדרות; הרשימה תחת `POST /api/v1/extract`), או שחילוץ ביקש מודל ב-backend שאינו anthropic.",
       "UNKNOWN_SOURCE": "אין מקור שערים במזהה הזה; המזהים מופיעים ב-`GET /api/v1/rates`.",
-      "RATES_NOT_LOADED": "מקור השערים הזה עוד לא נטען; `GET /api/v1/rates` מציג את מצבו.",
+      "RATES_NOT_LOADED": "מקור השערים הזה עוד לא נטען; `last_error` מציין את המשיכה האחרונה שנכשלה (או null), ו-`GET /api/v1/rates` מציג את מצבו.",
       "INVALID_QUERY": "חיפוש במאגרים דורש מספר, חשבון או שתי אותיות של שם.",
       "RATE_LIMITED": "חריגה ממכסת הבקשות של המפתח: כברירת מחדל 30 בקשות בדקה ל-/api/v1/*, מכסה נפרדת של 20 לחיפוש במאגרים ו-60 לשערי המטבע. יש לנסות שוב אחרי מספר השניות ב-`Retry-After` (גם `retry_after` בגוף התשובה).",
       "ANTHROPIC_KEY_INVALID": "Anthropic דחתה את המפתח השמור בהגדרות, או את המפתח של הלקוח. מפתח של השירות עצמו שנדחה הוא 502 ENGINE_MISCONFIGURED.",

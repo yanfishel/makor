@@ -76,7 +76,7 @@ merges nor chooses between them. Not counted as usage.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/v1/rates` | Every source in order (`boi`, `fixer`, `oxr`, `frankfurter`, `coinmarket`) → `sources[]`: `source`, `base`, `direction`, `last_update`, `fetched_at`, `stale`, `count`, `error`. A source never loaded has nulls and `stale: true`. |
-| `GET` | `/api/v1/rates/:source` | One source: the fields above without `count`, plus `rates[]` (`code`, `name` — null for `boi` —, `unit`, `rate`) in file order. A source never loaded → `503 RATES_NOT_LOADED`; an unknown id → `404 UNKNOWN_SOURCE`. |
+| `GET` | `/api/v1/rates/:source` | One source: the fields above without `count`, plus `rates[]` (`code`, `name` — null for `boi` —, `unit`, `rate`) in file order. A source never loaded → `503 RATES_NOT_LOADED`, with `last_error` naming its last failed fetch (or null); an unknown id → `404 UNKNOWN_SOURCE`. |
 
 - `direction` says how to read a row: `units_per_base` — 1 `base` buys `rate` units of `code`
   (`fixer`, `oxr`, `frankfurter`, base ILS); `base_per_unit` — `unit` units of `code` cost `rate`
@@ -349,7 +349,7 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 500 | `INTERNAL` | Unexpected server error — retry later. |
 | 502 | `ENGINE_MISCONFIGURED` | A deployment error: the engine rejected the web app's secret, or Anthropic rejected the service's own key on a document that runs on it (`The service's Anthropic key was rejected — contact the operator`). |
 | 503 | `ENGINE_UNAVAILABLE` | The engine is unreachable. |
-| 503 | `RATES_NOT_LOADED` | That rate source has not been loaded yet. |
+| 503 | `RATES_NOT_LOADED` | That rate source has not been loaded yet; `last_error` names its last failed fetch, or is null. |
 | 504 | `ENGINE_TIMEOUT` | Extraction did not finish within `ENGINE_TIMEOUT_MS`. |
 | — | `ENGINE_ERROR` | The engine's own status and detail passed through — e.g. `503` with `Retry-After` when its queue is full, `422` when the model refused the image. |
 

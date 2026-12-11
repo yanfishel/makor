@@ -69,11 +69,26 @@ describe("parseRatesXml", () => {
     ["a rate that is not a number", good([{ code: "AAA", rate: "n/a" }, ...rows(99)])],
     ["a non-integer unit", good([{ code: "AAA", unit: "1.5", rate: 1 }, ...rows(99)])],
     ["an empty code", good([{ code: " ", rate: 1 }, ...rows(99)])],
+    ["a hexadecimal rate", good([{ code: "AAA", rate: "0x1A" }, ...rows(99)])],
+    ["a binary rate", good([{ code: "AAA", rate: "0b101" }, ...rows(99)])],
+    ["a rate with a sign", good([{ code: "AAA", rate: "+3.5" }, ...rows(99)])],
+    ["a day that does not exist", exchangeXml("2026-02-31 19:00:02", rows(100))],
+    ["an hour past 23", exchangeXml("2026-12-11 24:00:00", rows(100))],
+    ["a minute past 59", exchangeXml("2026-12-11 19:60:00", rows(100))],
     ["a missing LAST_UPDATE", exchangeXml(null, rows(100))],
     ["a malformed LAST_UPDATE", exchangeXml("2026-12-11", rows(100))],
     ["the wrong row element", exchangeXml("2026-12-11 19:00:02", rows(100), "CURRENCY")],
   ])("refuses %s", (_, xml) => {
     expect(() => parseRatesXml(fixer, xml)).toThrow();
+  });
+
+  it("refuses a rate date that does not exist in boi.xml", () => {
+    expect(() => parseRatesXml(boi, currencyXml("2026-13-01", rows(10)))).toThrow();
+  });
+
+  it("still takes decimals and exponents as currency prints them", () => {
+    const p = parseRatesXml(fixer, good([{ code: "AAA", rate: "1.5E-7" }, { code: "BBB", rate: "12" }, { code: "CCC", rate: ".5" }, ...rows(97)]));
+    expect(p.rows.slice(0, 3).map((r) => r.rate)).toEqual([1.5e-7, 12, 0.5]);
   });
 
   it("refuses a datetime LAST_UPDATE in boi.xml", () => {

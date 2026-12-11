@@ -207,7 +207,7 @@ query, not metered, nothing logged.
 tab each: what a row's `rate` means (`direction`, `base`), the source's own `last_update`, when Makor
 fetched it, a current / stale / failed / not-loaded chip (`rateState`, `rateSourceTone`), the last
 error, and the rows in file order. A never-loaded source shows an empty state with the admin's link
-to Settings → Rates. The providers are credited under the tabs.
+to Settings → Rates, and its last error when it tried and failed. The providers are credited under the tabs.
 
 ## The extract page
 
