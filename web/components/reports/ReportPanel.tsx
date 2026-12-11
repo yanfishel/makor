@@ -90,7 +90,7 @@ export function ReportPanel({ reportUrl, docsUrl, locale, perspective, linkClien
         : <ReportTable rows={rows} total={data.total} locale={locale} perspective={perspective} linkClients={linkClients} selected={shown}
             onSelect={setSelected} documentsHref={linkClients ? (r) => ownerDocumentsHref(r, query) : undefined} />}
       <Sheet open={shown !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-        <SheetContent side={locale === "he" ? "left" : "right"} className="w-full gap-0 overflow-y-auto data-[side=left]:sm:max-w-3xl data-[side=right]:sm:max-w-3xl">
+        <SheetContent side={locale === "he" ? "left" : "right"} className="w-full gap-0 overflow-y-auto data-[side=left]:sm:max-w-4xl data-[side=right]:sm:max-w-4xl">
           {/* The close button sits at the end corner: the header keeps clear of it, and a Latin name on a Hebrew page
               is sized to its text so it starts where the page reads from, not under the button. */}
           <SheetHeader className="pe-12">

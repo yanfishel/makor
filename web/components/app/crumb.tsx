@@ -2,9 +2,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 /**
- * The breadcrumb's last item, named by the page that knows it (a client page, once its client loads). The top bar
- * and the page are siblings in the app layout, so they share it through this context; a page that names nothing
- * leaves the generic title.
+ * The breadcrumb's last item, named by the page that knows it (a client page once its client loads, the admin's report
+ * of one owner). The top bar and the page are siblings in the app layout, so they share it through this context; a page
+ * that names nothing leaves the generic title.
  */
 const Ctx = createContext<{ crumb: string | null; setCrumb: (c: string | null) => void }>({ crumb: null, setCrumb: () => {} });
 
@@ -22,4 +22,10 @@ export function useNameCrumb(name: string | null | undefined) {
     setCrumb(name ?? null);
     return () => setCrumb(null);
   }, [name, setCrumb]);
+}
+
+/** useNameCrumb for a server page: renders nothing, names the breadcrumb while it is mounted. */
+export function NameCrumb({ name }: { name: string }) {
+  useNameCrumb(name);
+  return null;
 }

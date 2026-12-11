@@ -259,7 +259,7 @@
   "users": {
     "title": "Users", "loading": "Loading users…", "loadFailed": "Could not load users.",
     "intro": "Everyone who has signed in. The trial cap is {n} documents; the admin, and any manager on the server's Anthropic key, run without a cap.",
-    "colUser": "User", "colRole": "Role", "colTrial": "Trial", "colDocs": "Documents", "colMonth": "This month", "colLastSeen": "Last seen",
+    "colUser": "User", "colRole": "Role", "colTrial": "Trial", "colDocs": "Own documents", "colMonth": "This month", "colLastSeen": "Last seen",
     "role": { "admin": "Admin", "manager": "Manager", "user": "User" }, "keyPolicy": { "server": "Server key", "own": "Own key" },
     "you": "you", "unlimited": "unlimited", "keyRequired": "key required", "ofN": "{used} of {n}", "byok": "own key",
     "report": "Report", "stats": "Stats", "makeManager": "Make manager", "makeUser": "Make user",

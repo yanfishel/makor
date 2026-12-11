@@ -134,4 +134,9 @@ describe("the breadcrumb's last item", () => {
     expect(leafLabel("/app/documents/d1", labels, "Acme Ltd")).toBe("Stored result");
     expect(leafLabel("/app/clients", labels, "Acme Ltd")).toBeNull();
   });
+  it("names the owner on the admin's report of one owner, the generic title before", () => {
+    expect(leafLabel("/app/reports/user_1", labels, "manager@example.com")).toBe("manager@example.com");
+    expect(leafLabel("/app/reports/user_1", labels, null)).toBe("Report");
+    expect(leafLabel("/app/reports", labels, "manager@example.com")).toBeNull();
+  });
 });
