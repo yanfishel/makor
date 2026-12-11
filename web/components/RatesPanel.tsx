@@ -22,7 +22,7 @@ type Patch = { enabled?: boolean; cron?: string; url?: string };
 export const editorKey = (s: AdminRateSource) => `${s.id}|${s.enabled}|${s.cron}|${s.url}`;
 
 /** The heading, the schedule-off note and "Refresh all" — split out so a test can render it without the fetch. */
-export function RatesControls({ schedule, anyRunning, onRefreshAll }: { schedule: boolean; anyRunning: boolean; onRefreshAll: () => void }) {
+export function RatesControls({ schedule, baseUrl, anyRunning, onRefreshAll }: { schedule: boolean; /** undefined while loading: no warning until the server has answered */ baseUrl: string | null | undefined; anyRunning: boolean; onRefreshAll: () => void }) {
   const t = useTranslations("settings.rates");
   return (
     <>
@@ -30,6 +30,7 @@ export function RatesControls({ schedule, anyRunning, onRefreshAll }: { schedule
         <h2 className="flex items-center gap-2 text-base font-medium"><Coins className="size-4 text-highlight" aria-hidden />{t("section")}</h2>
         <p className="mt-1 text-[13px] text-muted-foreground">{t("intro")}</p>
       </div>
+      {baseUrl === null && <p className="text-sm text-warning">{t("noBaseUrl")}</p>}
       {!schedule && <p className="text-sm text-warning">{t("scheduleOff")}</p>}
       <div>
         <Button variant="highlight" onClick={onRefreshAll} disabled={anyRunning}>
@@ -74,6 +75,7 @@ export function RatesSourceEditor({ source, locale, error, onSave, onRefresh }: 
           {source.durationMs !== null && <span className="font-mono"> · {formatMs(source.durationMs)}</span>}
         </span>
       </div>
+      {!source.url && <p className="text-xs text-warning">{t("noAddress")}</p>}
       {source.status === "error" && source.error && <p className="text-xs break-words text-destructive">{source.error}</p>}
       <div className="flex items-center gap-2">
         <Switch id={`${id}-enabled`} checked={enabled} disabled={busy} onCheckedChange={setEnabled} />
@@ -161,7 +163,7 @@ export function RatesPanel({ locale }: { locale: string }) {
 
   return (
     <section className="space-y-4">
-      <RatesControls schedule={data?.schedule ?? true} anyRunning={anyRunning} onRefreshAll={() => void refresh()} />
+      <RatesControls schedule={data?.schedule ?? true} baseUrl={data?.baseUrl} anyRunning={anyRunning} onRefreshAll={() => void refresh()} />
       {failed && <p className="text-sm text-destructive">{t("loadFailed")}</p>}
       {data?.sources.map((s) => (
         <RatesSourceEditor key={editorKey(s)} source={s} locale={locale} error={errors[s.id] ?? null} onSave={(p) => save(s.id, p)} onRefresh={() => void refresh(s.id)} />

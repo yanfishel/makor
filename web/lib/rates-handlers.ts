@@ -39,7 +39,8 @@ export interface RatesAdminDeps extends RatesDeps {
 
 /** A source for the admin's tab: its settings and last run, whether it runs now, and what its mask means. */
 export interface AdminRateSource extends RateSourceState { running: boolean; nextRuns: string[]; runsPerMonth: number | null }
-export interface AdminRatesBody { schedule: boolean; sources: AdminRateSource[] }
+/** `baseUrl`: MAKOR_RATES_BASE_URL, so the tab can warn when the server names none. */
+export interface AdminRatesBody { schedule: boolean; baseUrl: string | null; sources: AdminRateSource[] }
 
 function toAdmin(state: RateSourceState, now: Date): AdminRateSource {
   const active = state.enabled && validateCron(state.cron) === null;
@@ -54,7 +55,7 @@ function toAdmin(state: RateSourceState, now: Date): AdminRateSource {
 /** GET /api/admin/rates — every source; `schedule` says whether MAKOR_RATES_SCHEDULE arms the timers at all. */
 export const handleAdminRates = (request: Request, deps: RatesAdminDeps) => requireAdmin(request, deps, () => {
   const now = nowOf(deps);
-  return json(200, { schedule: deps.config.ratesSchedule, sources: listRateSources(deps.ratesDb()).map((s) => toAdmin(s, now)) } satisfies AdminRatesBody);
+  return json(200, { schedule: deps.config.ratesSchedule, baseUrl: deps.config.ratesBaseUrl, sources: listRateSources(deps.ratesDb()).map((s) => toAdmin(s, now)) } satisfies AdminRatesBody);
 });
 
 function isHttpUrl(v: string): boolean {

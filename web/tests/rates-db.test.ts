@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getRateSource, getRates, listRateSources, markRateFailed, openRatesDb, saveSnapshot, updateRateSettings } from "@/lib/rates/db";
 import { RATE_SOURCE_IDS } from "@/lib/rates/sources";
 import { BASE_URL, tmpRatesFile } from "./rates-fixtures";
@@ -63,6 +63,16 @@ describe("rates db", () => {
     const db = openRatesDb(tmpRatesFile());
     expect(getRateSource(db, "fixer").url).toBe("");
     expect(updateRateSettings(db, "fixer", { url: "https://mirror.example/fixer.xml" }).url).toBe("https://mirror.example/fixer.xml");
+  });
+
+  it("reads the base URL through another copy of the module, as Next dev loads one per route", async () => {
+    const first = await import("@/lib/rates/db");
+    vi.resetModules();
+    const second = await import("@/lib/rates/db");
+    expect(second).not.toBe(first);
+    const db = first.openRatesDb(tmpRatesFile(), { baseUrl: BASE_URL });
+    expect(second.getRateSource(db, "fixer").url).toBe("https://rates.example/data/fixer.xml");
+    expect(second.listRateSources(db)[0].url).toBe("https://rates.example/data/boi.xml");
   });
 
   it("keeps settings across a reopen", () => {
