@@ -89,6 +89,22 @@ describe("admin rates routes", () => {
     expect((await handleAdminRateSettings(req("PATCH", { enabled: false }), "nope", setup(admin).deps)).status).toBe(404);
   });
 
+  it("GET gives each source its default address, so the dialog can offer to go back to it", async () => {
+    const { deps, rates } = setup(admin, { env: { MAKOR_RATES_BASE_URL: "https://rates.example/data/" } });
+    await handleAdminRateSettings(req("PATCH", { url: "https://mirror.example/fixer.xml" }), "fixer", deps);
+    const body = await (await handleAdminRates(req("GET"), deps)).json();
+    expect(body.sources[1]).toMatchObject({ url: "https://mirror.example/fixer.xml", defaultUrl: "https://rates.example/data/fixer.xml" });
+    void rates;
+  });
+
+  it("PATCH url null goes back to the default address", async () => {
+    const { deps } = setup(admin);
+    await handleAdminRateSettings(req("PATCH", { url: "https://mirror.example/fixer.xml" }), "fixer", deps);
+    const res = await handleAdminRateSettings(req("PATCH", { url: null }), "fixer", deps);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ url: "https://rates.example/data/fixer.xml", defaultUrl: "https://rates.example/data/fixer.xml" });
+  });
+
   it("PATCH a new URL clears lastUpdate", async () => {
     const rates = openRatesDb(tmpRatesFile(), { baseUrl: BASE_URL });
     saveSnapshot(rates, "fixer", { lastUpdate: "2026-12-11T17:00:02Z", rows: [{ code: "A", name: null, unit: 1, rate: 1 }] }, 1, T0);

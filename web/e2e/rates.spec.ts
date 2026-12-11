@@ -12,8 +12,15 @@ test("rates: the page, the admin's settings tab and the API answer render", asyn
   // The local user is the admin, so the Rates tab is there.
   await page.goto("/app/settings?tab=rates");
   await expect(page.getByRole("button", { name: /Refresh all|Refreshing/ })).toBeVisible();
-  await expect(page.getByLabel("Schedule", { exact: true })).toHaveCount(5);
-  await expect(page.getByLabel("File address", { exact: true })).toHaveCount(5);
+  await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(5);
+  // A source's settings open in a dialog: the schedule as a preset, the address folded away. Cancel saves nothing.
+  await page.getByRole("row", { name: /Fixer/ }).getByRole("button", { name: "Edit" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Schedule", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("runs in a 31-day month")).toBeVisible();
+  await expect(dialog.getByText("Address", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
 
   // A fresh key reads the list; the key is revoked afterwards so runs do not pile keys up.
   const created = await page.request.post("/api/keys", { data: { name: `e2e-rates-${Date.now()}` } });

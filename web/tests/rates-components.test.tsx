@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import en from "@/messages/en.json";
 import { navItems } from "@/components/app/nav-items";
-import { RatesControls, RatesSourceEditor, editorKey } from "@/components/RatesPanel";
+import { RateSourceForm, RatesControls, RatesTable, describeSchedule, formPatch } from "@/components/RatesPanel";
 import { RatesSourcePanel, RatesView, type RatesViewSource } from "@/components/rates/RatesView";
 import { resolveSettingsTabs } from "@/components/SettingsPanel";
 import type { AdminRateSource } from "@/lib/rates-handlers";
@@ -81,48 +81,117 @@ describe("RatesView", () => {
 const adminSource = (over: Partial<AdminRateSource> = {}): AdminRateSource => ({
   id: "fixer", enabled: true, cron: "1-59/5 * * * *", url: "https://rates.example/data/fixer.xml", status: "ok",
   lastUpdate: "2026-12-11T17:00:02Z", fetchedAt: "2026-12-11T17:01:00.000Z", rowCount: 174, error: null, errorAt: null, durationMs: 120,
-  running: false, nextRuns: ["2026-12-11T17:06:00.000Z"], runsPerMonth: 8928, ...over,
+  running: false, nextRuns: ["2026-12-11T17:06:00.000Z"], runsPerMonth: 8928, defaultUrl: "https://rates.example/data/fixer.xml", ...over,
 });
 
-describe("Settings → Rates", () => {
-  it("keys each editor by its own stored settings, so saving one source keeps the others' unsaved edits", () => {
-    const a = adminSource();
-    expect(editorKey(a)).toBe(editorKey({ ...a, fetchedAt: "2026-12-11T18:00:00.000Z", running: true }));
-    expect(editorKey(a)).not.toBe(editorKey({ ...a, cron: "*/10 * * * *" }));
-    expect(editorKey(a)).not.toBe(editorKey({ ...a, url: "https://mirror.example/fixer.xml" }));
-    expect(editorKey(a)).not.toBe(editorKey({ ...a, enabled: false }));
-  });
+const noop = () => {};
 
+describe("Settings → Rates", () => {
   it("offers the rates tab to the admin only", () => {
     expect(resolveSettingsTabs("rates", false)).toEqual({ tabs: ["key", "engine", "storage", "registries"], initialTab: "key" });
     expect(resolveSettingsTabs("rates", true)).toEqual({ tabs: ["key", "engine", "storage", "registries", "rates"], initialTab: "rates" });
   });
 
   it("says when the server runs no schedule", () => {
-    expect(render(<RatesControls schedule={false} baseUrl="https://rates.example/data/" anyRunning={false} onRefreshAll={() => {}} />)).toContain("MAKOR_RATES_SCHEDULE");
-    expect(render(<RatesControls schedule baseUrl="https://rates.example/data/" anyRunning={false} onRefreshAll={() => {}} />)).not.toContain("MAKOR_RATES_SCHEDULE");
+    expect(render(<RatesControls schedule={false} baseUrl="https://rates.example/data/" anyRunning={false} onRefreshAll={noop} />)).toContain("MAKOR_RATES_SCHEDULE");
+    expect(render(<RatesControls schedule baseUrl="https://rates.example/data/" anyRunning={false} onRefreshAll={noop} />)).not.toContain("MAKOR_RATES_SCHEDULE");
   });
 
   it("warns when the server names no base URL", () => {
-    expect(render(<RatesControls schedule baseUrl={null} anyRunning={false} onRefreshAll={() => {}} />)).toContain("MAKOR_RATES_BASE_URL is not set");
-    expect(render(<RatesControls schedule baseUrl="https://rates.example/data/" anyRunning={false} onRefreshAll={() => {}} />)).not.toContain("MAKOR_RATES_BASE_URL");
+    expect(render(<RatesControls schedule baseUrl={null} anyRunning={false} onRefreshAll={noop} />)).toContain("MAKOR_RATES_BASE_URL is not set");
+    expect(render(<RatesControls schedule baseUrl="https://rates.example/data/" anyRunning={false} onRefreshAll={noop} />)).not.toContain("MAKOR_RATES_BASE_URL");
+  });
+});
+
+describe("the sources table", () => {
+  const table = (sources: AdminRateSource[]) => render(<RatesTable sources={sources} locale="en" onRefresh={noop} onEdit={noop} />);
+
+  it("shows one row per source: its status, its schedule in words, its last fetch, refresh and edit", () => {
+    const html = table([adminSource(), adminSource({ id: "oxr", cron: "5 * * * *", rowCount: 167 })]);
+    expect(html).toContain("Fixer");
+    expect(html).toContain("Every 5 min from :01");
+    expect(html).toContain("Every hour at :05");
+    expect(html).toContain("174 rates");
+    expect(html).toContain("120ms");
+    expect(html.match(/aria-label="Refresh/g)).toHaveLength(2);
+    expect(html.match(/>Edit</g)).toHaveLength(2);
   });
 
-  it("warns on a source with no address", () => {
-    expect(render(<RatesSourceEditor source={adminSource({ url: "" })} locale="en" error={null} onSave={async () => true} onRefresh={() => {}} />)).toContain("No address");
-    expect(render(<RatesSourceEditor source={adminSource()} locale="en" error={null} onSave={async () => true} onRefresh={() => {}} />)).not.toContain("No address");
+  it("says Off for a source that is not scheduled, and shows a failed run's error in its row", () => {
+    const html = table([adminSource({ enabled: false, status: "error", error: "HTTP 404" })]);
+    expect(html).toContain(">Off<");
+    expect(html).toContain("HTTP 404");
   });
 
-  it("shows a source's mask, its runs a month, the URL and a save error", () => {
-    const html = render(<RatesSourceEditor source={adminSource()} locale="en" error="Not a valid schedule: bad field" onSave={async () => true} onRefresh={() => {}} />);
-    expect(html).toContain('value="1-59/5 * * * *"');
+  it("warns in the row of a source with no address", () => {
+    expect(table([adminSource({ url: "", defaultUrl: "" })])).toContain("No address");
+    expect(table([adminSource()])).not.toContain("No address");
+  });
+
+  it("shows a custom mask as itself", () => {
+    expect(table([adminSource({ cron: "0 9 * * 1-5" })])).toContain("0 9 * * 1-5");
+  });
+});
+
+describe("the edit dialog's form", () => {
+  const form = (source: AdminRateSource, error: string | null = null) =>
+    render(<RateSourceForm source={source} locale="en" error={error} busy={false} onSave={noop} onCancel={noop} />);
+
+  it("opens on the preset the stored mask is, with its fields and a one-line preview", () => {
+    const html = form(adminSource());
+    expect(html).toMatch(/<option value="minutes" selected="">/);
+    expect(html).toMatch(/<option value="5" selected="">/);
+    expect(html).toContain('value="1"');
     expect(html).toContain("8928 runs in a 31-day month");
-    expect(html).toContain('value="https://rates.example/data/fixer.xml"');
-    expect(html).toContain("Not a valid schedule: bad field");
+    expect(html).not.toContain('value="1-59/5 * * * *"');
   });
 
-  it("shows the last run's error", () => {
-    expect(render(<RatesSourceEditor source={adminSource({ status: "error", error: "HTTP 404" })} locale="en" error={null} onSave={async () => true} onRefresh={() => {}} />)).toContain("HTTP 404");
+  it("opens a mask that is no preset as a custom mask", () => {
+    const html = form(adminSource({ cron: "0 9 * * 1-5" }));
+    expect(html).toMatch(/<option value="custom" selected="">/);
+    expect(html).toContain('value="0 9 * * 1-5"');
+  });
+
+  it("keeps the address in a collapsed Address section that names the default", () => {
+    const html = form(adminSource());
+    expect(html).toMatch(/<details(?![^>]*open)/);
+    expect(html).toContain("Default: https://rates.example/data/fixer.xml");
+  });
+
+  it("says when a saved address replaces the default, and when there is no default", () => {
+    expect(form(adminSource({ url: "https://mirror.example/fixer.xml" }))).toContain("reads a saved address");
+    expect(form(adminSource({ url: "", defaultUrl: "" }))).toContain("No default address");
+  });
+
+  it("shows the server's refusal", () => {
+    expect(form(adminSource(), "Not a valid schedule: bad field")).toContain("Not a valid schedule: bad field");
+  });
+});
+
+describe("formPatch", () => {
+  const s = adminSource();
+  it("sends nothing when nothing changed", () => {
+    expect(formPatch(s, { enabled: true, mask: "1-59/5 * * * *", url: s.url })).toEqual({});
+  });
+  it("sends only what changed", () => {
+    expect(formPatch(s, { enabled: false, mask: "*/10 * * * *", url: s.url })).toEqual({ enabled: false, cron: "*/10 * * * *" });
+    expect(formPatch(s, { enabled: true, mask: s.cron, url: "https://mirror.example/fixer.xml" })).toEqual({ url: "https://mirror.example/fixer.xml" });
+  });
+  it("drops a saved address when the field is back to the default or emptied", () => {
+    const saved = adminSource({ url: "https://mirror.example/fixer.xml" });
+    expect(formPatch(saved, { enabled: true, mask: s.cron, url: saved.defaultUrl })).toEqual({ url: null });
+    expect(formPatch(saved, { enabled: true, mask: s.cron, url: " " })).toEqual({ url: null });
+  });
+});
+
+describe("describeSchedule", () => {
+  const t = (key: string, v?: Record<string, string | number>) => `${key}${v ? JSON.stringify(v) : ""}`;
+  it("names each preset with padded minutes", () => {
+    expect(describeSchedule(t, "1-59/5 * * * *")).toBe('desc.minutesFrom{"every":5,"from":"01"}');
+    expect(describeSchedule(t, "*/15 * * * *")).toBe('desc.minutes{"every":15}');
+    expect(describeSchedule(t, "10 */2 * * *")).toBe('desc.hours{"every":2,"minute":"10"}');
+    expect(describeSchedule(t, "5 3 * * *")).toBe('desc.daily{"time":"03:05"}');
+    expect(describeSchedule(t, "0 9 * * 1-5")).toBeNull();
   });
 });
 
