@@ -8,12 +8,24 @@ type FocusEventLike = { preventDefault: () => void };
  * none. This remembers what had focus when the dialog opened and hands it back on close — unless that element is
  * gone (a menu item that unmounted), when Radix's default stands.
  */
+type Focusable = Element & { focus?: () => void; isConnected?: boolean };
+
+/** A menu item unmounts with its menu, so a dialog opened from one returns to the menu's trigger (Radix labels the
+ * menu by it); anything else is its own opener. */
+function openerOf(el: Element | null): Focusable | null {
+  const menu = el && typeof el.closest === "function" ? el.closest('[role="menu"]') : null;
+  const triggerId = menu?.getAttribute("aria-labelledby");
+  return (triggerId && el?.ownerDocument?.getElementById(triggerId)) || el;
+}
+
 export function openerFocus() {
-  let opener: (Element & { focus?: () => void; isConnected?: boolean }) | null = null;
+  let opener: Focusable | null = null;
   return {
-    remember(el: Element | null) { opener = el; },
+    remember(el: Element | null) { opener = openerOf(el); },
     restore(e: FocusEventLike) {
-      if (opener?.isConnected && typeof opener.focus === "function") { e.preventDefault(); opener.focus(); }
+      // Gone (unmounted) or disabled by now (a delete still running): Radix's default stands.
+      const usable = opener?.isConnected && typeof opener.focus === "function" && !(typeof opener.matches === "function" && opener.matches(":disabled"));
+      if (usable) { e.preventDefault(); opener!.focus!(); }
       opener = null;
     },
   };

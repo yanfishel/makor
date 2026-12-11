@@ -23,7 +23,7 @@ const render = (rows: DocumentMeta[], clients = false) =>
   );
 
 describe("DocumentsTable", () => {
-  it("shows tokens as in / out, the latency as their tip, and the cost after them — no latency or source column", () => {
+  it("shows tokens as in / out with the latency under them, and the cost after them — no latency or source column", () => {
     const html = render([row({})]);
     expect(html).not.toContain(">Latency<");
     expect(html).not.toContain(">Source<");

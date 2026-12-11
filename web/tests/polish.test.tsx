@@ -28,6 +28,19 @@ describe("returning focus to a dialog's opener", () => {
     f.remember(opener as unknown as Element); f.restore(e);
     expect(opener.focus).toHaveBeenCalled(); expect(e.preventDefault).toHaveBeenCalled();
   });
+  it("takes a menu item's opener to be the menu's trigger, which outlives the menu", () => {
+    const trigger = el();
+    const item = { isConnected: true, focus: vi.fn(), closest: () => ({ getAttribute: () => "trigger-1" }), ownerDocument: { getElementById: (id: string) => (id === "trigger-1" ? trigger : null) } };
+    const f = openerFocus(); const e = { preventDefault: vi.fn() };
+    f.remember(item as unknown as Element); f.restore(e);
+    expect(trigger.focus).toHaveBeenCalled(); expect(item.focus).not.toHaveBeenCalled();
+  });
+  it("skips an opener that is disabled by then (a delete still running)", () => {
+    const disabled = { ...el(), matches: (q: string) => q === ":disabled" };
+    const f = openerFocus(); const e = { preventDefault: vi.fn() };
+    f.remember(disabled as unknown as Element); f.restore(e);
+    expect(disabled.focus).not.toHaveBeenCalled(); expect(e.preventDefault).not.toHaveBeenCalled();
+  });
   it("leaves the default when the opener is gone (a menu item that unmounted) or was never seen", () => {
     const f = openerFocus(); const gone = el(false); const e = { preventDefault: vi.fn() };
     f.remember(gone as unknown as Element); f.restore(e);
@@ -48,6 +61,10 @@ describe("the client page's period in the address", () => {
   it("writes the range beside the other parameters, an open side as empty", () => {
     expect(periodSearch("?tab=documents", { from: "2026-12-01", to: "2026-12-11" })).toBe("?tab=documents&from=2026-12-01&to=2026-12-11");
     expect(periodSearch("?from=2026-11-01&to=2026-11-30", {})).toBe("?from=&to=");
+  });
+  it("treats an open range starting in the future as malformed, not as a period the report would refuse", () => {
+    const now = new Date(2026, 11, 11);
+    expect(rangeFromSearch(new URLSearchParams("from=2099-01-01&to="), now)).toEqual({ from: "2026-12-01", to: "2026-12-11" });
   });
   it("reads an all-time range back as all time", () => {
     expect(rangeFromSearch(new URLSearchParams("from=&to="))).toEqual({});

@@ -22,7 +22,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function rangeFromSearch(params: URLSearchParams, now: Date = new Date()): Range {
   if (!params.has("from") || !params.has("to")) return monthRange(now);
   const from = params.get("from") ?? "", to = params.get("to") ?? "";
-  if ((from && !DAY.test(from)) || (to && !DAY.test(to)) || (from && to && from > to)) return monthRange(now);
+  // A start past today with an open end would become "from > today" in the query, which the report route refuses.
+  if ((from && !DAY.test(from)) || (to && !DAY.test(to)) || (from && to && from > to) || (from && !to && from > day(now))) return monthRange(now);
   return { ...(from ? { from } : {}), ...(to ? { to } : {}) };
 }
 

@@ -10,6 +10,7 @@ import { getDb } from "@/lib/db";
 import { dropUnknownClient, filtersHref, filtersKey, parseFilters } from "@/lib/document-filters";
 import { documentFacets, listDocuments, listOwnerDocuments, ownerDocumentFacets, ownScope } from "@/lib/documents";
 import { isOwnerRole } from "@/lib/users";
+import { redirect } from "@/i18n/routing";
 import { PAGE_SIZE, clampPage, pageCount, parsePage } from "@/lib/paging";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,8 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
   const facets = ownerFacets ?? documentFacets(db, ownScope(userId));
   // A user has no clients, and an owner's unknown client is a stale link: either way the parameter means nothing.
   const filters = ownerFacets ? dropUnknownClient(parsed, ownerFacets.clients.map((c) => c.id)) : { ...parsed, client: undefined };
+  // An owner's stale client leaves the address too, so the URL says what the list shows.
+  if (ownerFacets && parsed.client && !filters.client) redirect({ href: filtersHref(filters, parsePage(query.page)), locale });
   const list = (opts: { limit: number; offset?: number }) => (owner ? listOwnerDocuments(db, userId, { ...opts, filters }) : listDocuments(db, ownScope(userId), { ...opts, filters }));
   const total = list({ limit: 1 }).total;
   const page = clampPage(parsePage(query.page), total);
