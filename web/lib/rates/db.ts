@@ -1,0 +1,128 @@
+import Database from "better-sqlite3";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { getConfig } from "@/lib/config";
+import type { ParsedFile, RateRow } from "@/lib/rates/parse";
+import { RATE_SOURCE_IDS, RATE_SOURCES, defaultUrl, type RateSourceId } from "@/lib/rates/sources";
+
+/**
+ * The latest snapshot of each rate source, its status and the admin's settings: a file of its own
+ * next to makor.sqlite3, like registries.sqlite3. No migrations — the tables are created on open.
+ * Losing the file costs only the custom schedules, which fall back to the defaults in sources.ts.
+ */
+export type RatesDb = Database.Database;
+
+export type RateStatus = "never" | "ok" | "error";
+
+export interface RateSourceState {
+  id: RateSourceId;
+  enabled: boolean;
+  cron: string;
+  /** "" when neither the admin nor MAKOR_RATES_BASE_URL gives one: the source is then not fetched. */
+  url: string;
+  status: RateStatus;
+  /** The stored file's LAST_UPDATE: ISO UTC, or the rate date for boi. */
+  lastUpdate: string | null;
+  /** When the stored snapshot was fetched (ISO UTC); a failure never moves it. */
+  fetchedAt: string | null;
+  rowCount: number | null;
+  error: string | null;
+  errorAt: string | null;
+  durationMs: number | null;
+}
+
+// Each open database's base URL: the defaults are computed per read, so a changed setting takes effect on restart.
+const baseUrls = new WeakMap<RatesDb, string | null>();
+
+export function openRatesDb(file: string, opts: { baseUrl?: string | null } = {}): RatesDb {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const db = new Database(file);
+  db.pragma("journal_mode = WAL");
+  db.pragma("busy_timeout = 5000");
+  db.exec(`create table if not exists rate_sources (
+    id text primary key, enabled integer, cron text, url text, status text not null default 'never',
+    last_update text, fetched_at text, row_count integer, error text, error_at text, duration_ms integer)`);
+  baseUrls.set(db, opts.baseUrl ?? null);
+  db.exec("create table if not exists rates (source text not null, position integer not null, code text not null, name text, unit integer not null, rate real not null, primary key (source, position))");
+  return db;
+}
+
+// Survives Next dev's module re-imports, as getDb() does.
+const g = globalThis as unknown as { __makorRatesDb?: RatesDb };
+export function getRatesDb(): RatesDb {
+  const config = getConfig();
+  g.__makorRatesDb ??= openRatesDb(path.join(config.dataDir, "rates.sqlite3"), { baseUrl: config.ratesBaseUrl });
+  return g.__makorRatesDb;
+}
+
+interface SourceRow { id: string; enabled: number | null; cron: string | null; url: string | null; status: RateStatus; last_update: string | null; fetched_at: string | null; row_count: number | null; error: string | null; error_at: string | null; duration_ms: number | null }
+
+/** A missing row, or a setting never changed (null), reads as the source's default. */
+function toState(id: RateSourceId, r: SourceRow | undefined, baseUrl: string | null): RateSourceState {
+  return {
+    id,
+    enabled: r?.enabled == null ? true : r.enabled === 1,
+    cron: r?.cron ?? RATE_SOURCES[id].defaultCron,
+    url: r?.url ?? defaultUrl(id, baseUrl),
+    status: r?.status ?? "never",
+    lastUpdate: r?.last_update ?? null,
+    fetchedAt: r?.fetched_at ?? null,
+    rowCount: r?.row_count ?? null,
+    error: r?.error ?? null,
+    errorAt: r?.error_at ?? null,
+    durationMs: r?.duration_ms ?? null,
+  };
+}
+
+export function getRateSource(db: RatesDb, id: RateSourceId): RateSourceState {
+  return toState(id, db.prepare("select * from rate_sources where id = ?").get(id) as SourceRow | undefined, baseUrls.get(db) ?? null);
+}
+
+export function listRateSources(db: RatesDb): RateSourceState[] {
+  const rows = new Map((db.prepare("select * from rate_sources").all() as SourceRow[]).map((r) => [r.id, r]));
+  return RATE_SOURCE_IDS.map((id) => toState(id, rows.get(id), baseUrls.get(db) ?? null));
+}
+
+export function getRates(db: RatesDb, id: RateSourceId): RateRow[] {
+  return db.prepare("select code, name, unit, rate from rates where source = ? order by position").all(id) as RateRow[];
+}
+
+const ensureRow = (db: RatesDb, id: RateSourceId) => db.prepare("insert into rate_sources (id) values (?) on conflict(id) do nothing").run(id);
+
+/** One transaction: a reader on another connection sees the old snapshot or the new one, never half. */
+export function saveSnapshot(db: RatesDb, id: RateSourceId, file: ParsedFile, durationMs: number, now: Date): void {
+  const insert = db.prepare("insert into rates (source, position, code, name, unit, rate) values (?, ?, ?, ?, ?, ?)");
+  db.transaction(() => {
+    db.prepare("delete from rates where source = ?").run(id);
+    file.rows.forEach((r, i) => insert.run(id, i, r.code, r.name, r.unit, r.rate));
+    ensureRow(db, id);
+    db.prepare("update rate_sources set status = 'ok', last_update = ?, fetched_at = ?, row_count = ?, duration_ms = ?, error = null, error_at = null where id = ?")
+      .run(file.lastUpdate, now.toISOString(), file.rows.length, durationMs, id);
+  })();
+}
+
+/** Keeps the rows, last_update and fetched_at: they still describe the snapshot being served. */
+export function markRateFailed(db: RatesDb, id: RateSourceId, error: string, durationMs: number, now: Date): void {
+  db.transaction(() => {
+    ensureRow(db, id);
+    db.prepare("update rate_sources set status = 'error', error = ?, error_at = ?, duration_ms = ? where id = ?").run(error, now.toISOString(), durationMs, id);
+  })();
+}
+
+/**
+ * Stores the admin's settings as given (the handler validates them). A different URL clears
+ * last_update, so the first file from the new address is not refused as going back in time.
+ */
+export function updateRateSettings(db: RatesDb, id: RateSourceId, patch: { enabled?: boolean; cron?: string; url?: string }): RateSourceState {
+  db.transaction(() => {
+    const before = getRateSource(db, id);
+    ensureRow(db, id);
+    if (patch.enabled !== undefined) db.prepare("update rate_sources set enabled = ? where id = ?").run(patch.enabled ? 1 : 0, id);
+    if (patch.cron !== undefined) db.prepare("update rate_sources set cron = ? where id = ?").run(patch.cron, id);
+    if (patch.url !== undefined) {
+      db.prepare("update rate_sources set url = ? where id = ?").run(patch.url, id);
+      if (patch.url !== before.url) db.prepare("update rate_sources set last_update = null where id = ?").run(id);
+    }
+  })();
+  return getRateSource(db, id);
+}

@@ -29,12 +29,18 @@ export async function withPrincipal(request: Request, deps: { principal: ReadDep
   }
 }
 
-/** Which per-minute budget a /api/v1 request spends: the registries search has its own, lower one. */
-export type ApiBucket = "api" | "search";
+/** Which per-minute budget a /api/v1 request spends: the registries search has its own, lower one; the rates their own. */
+export type ApiBucket = "api" | "search" | "rates";
+
+const BUCKET_LIMIT: Record<ApiBucket, (c: Config) => number> = {
+  api: (c) => c.apiRateLimitPerMin,
+  search: (c) => c.apiSearchRateLimitPerMin,
+  rates: (c) => c.apiRatesRateLimitPerMin,
+};
 
 /** A 429 when `principal` has spent `bucket`'s budget, else null — after authentication, so a bad token spends nothing. */
 export function rateLimited(deps: ReadDeps, principal: Principal, bucket: ApiBucket): Response | null {
-  const limit = bucket === "search" ? deps.config.apiSearchRateLimitPerMin : deps.config.apiRateLimitPerMin;
+  const limit = BUCKET_LIMIT[bucket](deps.config);
   if (!deps.limiter || limit === 0) return null;
   const who = principal.apiKeyId ? `key:${principal.apiKeyId}` : `user:${principal.userId}`;
   const taken = deps.limiter.take(`${bucket}:${who}`, limit);

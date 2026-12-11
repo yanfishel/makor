@@ -16,7 +16,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 // never needs `next/navigation`'s `useSearchParams` (only `SettingsPanel` itself calls it).
 
 const render = (requestedTab: string | null) => {
-  const { tabs, initialTab } = resolveSettingsTabs(requestedTab);
+  const { tabs, initialTab } = resolveSettingsTabs(requestedTab, false);
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
       <TooltipProvider>
@@ -28,8 +28,8 @@ const render = (requestedTab: string | null) => {
 
 describe("resolveSettingsTabs", () => {
   it("offers every tab to every user and honours the requested one", () => {
-    expect(resolveSettingsTabs("registries")).toEqual({ tabs: ["key", "engine", "storage", "registries"], initialTab: "registries" });
-    expect(resolveSettingsTabs("nope").initialTab).toBe("key");
+    expect(resolveSettingsTabs("registries", false)).toEqual({ tabs: ["key", "engine", "storage", "registries"], initialTab: "registries" });
+    expect(resolveSettingsTabs("nope", false).initialTab).toBe("key");
     expect(render("registries")).toContain("Registries");
   });
 });

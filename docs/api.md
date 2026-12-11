@@ -68,6 +68,31 @@ its owner's settings through `/api/v1/settings`.
 |---|---|---|
 | `GET` | `/api/v1/registries/search?id=&bank=&branch=&account=&name=` | Searches the downloaded registries like the Registries page: filled fields combine (AND), name words match as prefixes. → `groups[]`, sources with results first (`source`, `loaded`, `data_date`, `fetched_at`, `total`, `name_only`, `rows`), and `skipped[]` (`source`, `missing`: the filled fields that source does not carry). `name_only` marks a row of a designation list (NBCTF, WMD) matched by name alone, with no ID — verify it. Not counted as usage. |
 
+### Exchange rates
+
+Reference rates from five sources, each served as its file publishes it: Makor neither converts,
+merges nor chooses between them. Not counted as usage.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/v1/rates` | Every source in order (`boi`, `fixer`, `oxr`, `frankfurter`, `coinmarket`) → `sources[]`: `source`, `base`, `direction`, `last_update`, `fetched_at`, `stale`, `count`, `error`. A source never loaded has nulls and `stale: true`. |
+| `GET` | `/api/v1/rates/:source` | One source: the fields above without `count`, plus `rates[]` (`code`, `name` — null for `boi` —, `unit`, `rate`) in file order. A source never loaded → `503 RATES_NOT_LOADED`; an unknown id → `404 UNKNOWN_SOURCE`. |
+
+- `direction` says how to read a row: `units_per_base` — 1 `base` buys `rate` units of `code`
+  (`fixer`, `oxr`, `frankfurter`, base ILS); `base_per_unit` — `unit` units of `code` cost `rate`
+  of `base` (`boi`, base ILS, where `unit` can be 100; `coinmarket`, base USD).
+- `last_update` is the source's own stamp: an ISO instant in UTC, or for `boi` the rate date
+  (`YYYY-MM-DD`). `fetched_at` is when Makor stored the rows. `stale` is true once `last_update`
+  is older than the source's cadence allows (30 minutes for `fixer` up to 4 days for `boi`).
+- `error` is the last fetch's failure, or null. Rows next to an error are the previous ones, still
+  served.
+
+```json
+{ "source": "boi", "base": "ILS", "direction": "base_per_unit",
+  "last_update": "2026-12-11", "fetched_at": "2026-12-11T17:20:01Z", "stale": false, "error": null,
+  "rates": [ { "code": "JPY", "name": null, "unit": 100, "rate": 2.0657 } ] }
+```
+
 ### Settings
 
 | Method | Path | Description |
@@ -86,6 +111,7 @@ with these differences:
 |---|---|---|
 | `POST /api/v1/extract` | Yes; the document is the client's. The client's Anthropic key pays when one is saved, else the key that pays for the account's own documents (the server's, or the owner's own). | Yes; the account's own document. |
 | `GET /api/v1/registries/search` | Yes. | Yes. |
+| `GET /api/v1/rates`, `GET /api/v1/rates/:source` | Yes. | Yes. |
 | `GET /api/v1/documents`, `GET`/`DELETE /api/v1/documents/:id`, `DELETE /api/v1/documents` | Only this client's documents, including their stored results. | Only the account's own documents — never its clients'. |
 | `GET /api/v1/usage` | This client's counts; the `trial_*` fields are null, `unlimited` is true when the server's key pays, `byok` when the account owner's or the client's key does. | The account's own counts. |
 | `GET`/`PATCH /api/v1/settings` | `403 CLIENT_KEY_FORBIDDEN`. | As above. |
@@ -100,11 +126,11 @@ key has its own request budget, like any key.
 
 ## Limits
 
-- **Requests** — each key gets 30 requests a minute across `/api/v1/*` and a separate 20 a
-  minute on the registries search. A burst up to the limit passes, then requests come back
+- **Requests** — each key gets 30 requests a minute across `/api/v1/*`, a separate 20 a
+  minute on the registries search and a separate 60 a minute on the rates. A burst up to the limit passes, then requests come back
   one at a time; over it the answer is `429 RATE_LIMITED` with `Retry-After` in seconds. A
   signed-in browser session counts per user. A self-hosted instance sets these with
-  `API_RATE_LIMIT_PER_MIN` and `API_SEARCH_RATE_LIMIT_PER_MIN` (`0` = no limit); the counters
+  `API_RATE_LIMIT_PER_MIN`, `API_SEARCH_RATE_LIMIT_PER_MIN` and `API_RATES_RATE_LIMIT_PER_MIN` (`0` = no limit); the counters
   live in the server's memory and start over when it restarts.
 - **Waiting** — an extraction can take up to `ENGINE_TIMEOUT_MS` (10 minutes by default)
   including its place in the engine's queue; a full queue answers `503` with `Retry-After`.
@@ -316,12 +342,14 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 403 | `INVITE_REQUIRED` | A signed-in account with no invitation (cloud sign-up is invite-only). |
 | 404 | `NOT_FOUND` | No such document for this key: the account's own documents, or with a client key that client's. |
 | 404 | `NOT_STORED` | The document exists but its result was not stored. |
+| 404 | `UNKNOWN_SOURCE` | No rate source by that id; `GET /api/v1/rates` lists them. |
 | 413 | `TOO_LARGE` | Over 30 MB. |
 | 429 | `RATE_LIMITED` | Over the key's request budget; retry after `Retry-After` seconds (also `retry_after` in the body). |
 | 500 | `KEY_DECRYPT_FAILED` | The server's master key changed since the value was stored. |
 | 500 | `INTERNAL` | Unexpected server error — retry later. |
 | 502 | `ENGINE_MISCONFIGURED` | A deployment error: the engine rejected the web app's secret, or Anthropic rejected the service's own key on a document that runs on it (`The service's Anthropic key was rejected — contact the operator`). |
 | 503 | `ENGINE_UNAVAILABLE` | The engine is unreachable. |
+| 503 | `RATES_NOT_LOADED` | That rate source has not been loaded yet. |
 | 504 | `ENGINE_TIMEOUT` | Extraction did not finish within `ENGINE_TIMEOUT_MS`. |
 | — | `ENGINE_ERROR` | The engine's own status and detail passed through — e.g. `503` with `Retry-After` when its queue is full, `422` when the model refused the image. |
 

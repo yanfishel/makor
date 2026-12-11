@@ -85,7 +85,10 @@ Web: `AUTH_MODE` (`none` | `clerk`), `ENGINE_URL`, `ENGINE_SECRET` (= the engine
 stored results and BYOK keys; required in clerk mode, generated into `DATA_DIR/master.key` in
 none mode), `TRIAL_DOCS`, `API_RATE_LIMIT_PER_MIN` / `API_SEARCH_RATE_LIMIT_PER_MIN` (30 / 20
 per key; 0 = off), `MAKOR_REGISTRIES_REFRESH_AT` (daily registries refresh, `HH:MM` Israeli time;
-compose `03:30`, empty = off), `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` +
+compose `03:30`, empty = off), `API_RATES_RATE_LIMIT_PER_MIN` (60 per key on the rates),
+`MAKOR_RATES_SCHEDULE` (`on` = the rate sources refresh on their own masks; off by default, set on
+the server only), `MAKOR_RATES_BASE_URL` (the currency service's data directory — config, never in
+the code or docs), `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` +
 `CLERK_SECRET_KEY` (`run.sh` exports the public key from the root `CLERK_PUBLISHABLE_KEY`),
 `MAKOR_ADMIN_EMAIL` (clerk mode: invited on start and admitted as admin while the instance
 has no admin).
@@ -269,12 +272,22 @@ public surface; detail in `docs/web-app.md`.
   the stored result. A failing check becomes `registries: {error: "REGISTRIES_UNAVAILABLE"}`,
   never a failed extraction, and `checked` names only the keys actually looked up, so a check that
   looked nothing up never reads as clean.
+- **Exchange rates** (`lib/rates/`, `/app/rates`, `GET /api/v1/rates[/:source]`): five sources —
+  `boi`, `fixer`, `oxr`, `frankfurter`, `coinmarket` — read from the office's currency service's XML
+  files (`MAKOR_RATES_BASE_URL`), so **Makor calls no rate provider** (currency alone spends the paid and quota-limited
+  APIs). The JSON mirrors the file: same rows in file order, same numbers, `unit` as printed (`boi`
+  has 100), `direction` + `base` saying how to read a rate — never normalised, merged or ranked.
+  Sources are code (`sources.ts`); the admin's switch / cron mask (Israeli time) / URL live in
+  `DATA_DIR/rates.sqlite3` (Settings → Rates, admin only), the timers run only with
+  `MAKOR_RATES_SCHEDULE=on`. A file is validated before it replaces a snapshot, a failure keeps the
+  old rows and is served as `error`, `stale` is computed on read, and an error message never names
+  the URL. Any key reads the rates, client keys included, on their own budget; keys have no scopes.
 - **`/terms` and `/privacy` state what the code does** (`legal.*` in the messages, Hebrew
   prevails): a change to what is stored, logged, sent to Anthropic/Clerk or set as a cookie
   edits both languages and bumps `LEGAL_DATE` (`lib/legal.ts`) in the same commit. Never write
   a privacy claim the code does not keep — the cloud sends every document to Anthropic.
 - Tests: unit in `web/tests/`; e2e `e2e/local.spec.ts` (extract → key → API; client → client
-  key → extract → report) and `e2e/registries.spec.ts` (never refreshes).
+  key → extract → report), `e2e/registries.spec.ts` and `e2e/rates.spec.ts` (neither refreshes).
 
 ## Domain rules
 

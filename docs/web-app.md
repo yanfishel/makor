@@ -203,6 +203,12 @@ skipped. `GET /api/v1/registries/search` (`handleApiRegistriesSearch`) runs the 
 `parseQuery` + `searchRegistries` for any principal, `400 INVALID_QUERY` on an unusable
 query, not metered, nothing logged.
 
+`/app/rates` (every signed-in user) shows the exchange-rate sources (`lib/rates/`), one `LineTabs`
+tab each: what a row's `rate` means (`direction`, `base`), the source's own `last_update`, when Makor
+fetched it, a current / stale / failed / not-loaded chip (`rateState`, `rateSourceTone`), the last
+error, and the rows in file order. A never-loaded source shows an empty state with the admin's link
+to Settings → Rates. The providers are credited under the tabs.
+
 ## The extract page
 
 `components/extract/ExtractWorkbench.tsx` over `lib/extract-stream.ts` (a pure reducer of
@@ -264,7 +270,7 @@ island gets `lang="en"` beside its `dir="ltr"` (Lightning CSS gates logical prop
 
 `lib/api-reference.ts` (`ENDPOINTS`, `ERROR_CODES`, `EXAMPLE_RESPONSE`, `snippets`) plus
 `messages.docs` ARE the API documentation — `/api-reference` renders exactly them: the endpoints in
-one table per `ENDPOINT_GROUPS` entry (extraction, registries search, settings, each a TOC
+one table per `ENDPOINT_GROUPS` entry (extraction, registries search, rates, settings, each a TOC
 subsection), a Limits section (`docs.limits`: request budgets, uploads, waiting, trial,
 search rows, storage), and the examples (`snippets` → extract with `check_registries`,
 search, settings; curl / Python / TypeScript each) — and
@@ -278,7 +284,7 @@ the response envelope changes, it has to be corrected there too.
 Every API route is a pure `handleX(request, deps)` wired by a thin `route.ts`
 (`extract-handler.ts`, `extract-stream-handler.ts`, `usage-handlers.ts`, `keys-handlers.ts`,
 `settings-handlers.ts`, `admin-handlers.ts`, `invitations-handlers.ts`, `clients-handlers.ts`,
-`reports-handlers.ts`, `registries-handlers.ts`; `lib/read-deps.ts` builds the deps).
+`reports-handlers.ts`, `registries-handlers.ts`, `rates-handlers.ts`; `lib/read-deps.ts` builds the deps).
 
 `lib/registries-handlers.ts`: `GET /api/registries` (session-only, any signed-in user — the
 settings tab shows the run state to everyone) returns the run state and every source's last
@@ -286,6 +292,13 @@ refresh (`running`, `runStartedAt`, `sources[]`); `POST /api/admin/registries/re
 (`requireAdmin`) starts a run in the background and answers at once (`202`), or `409
 REFRESH_RUNNING` if one is already going. `registriesDeps()` in `lib/read-deps.ts` builds
 their deps (the registries database plus the fetch client).
+
+`lib/rates-handlers.ts`: `GET /api/v1/rates` and `GET /api/v1/rates/:source` for any principal,
+client keys included, on their own budget; `GET /api/admin/rates`, `PATCH /api/admin/rates/:source`
+(`enabled` / `cron` / `url`, all validated before anything is saved: `400 INVALID_CRON`,
+`INVALID_URL`, `INVALID_BODY`) and `POST /api/admin/rates/refresh` (`{source?}`, `409
+RATES_REFRESH_RUNNING` while that source runs) behind `requireAdmin`. A saved setting re-arms that
+source's timer (`deps.rearm`). `ratesDeps()` / `ratesAdminDeps()` build their deps.
 
 `completeExtract` (`lib/extract-handler.ts`) runs the registries check
 (`lib/registries/check.ts`) when `Prepared.checkRegistries` is on — `prepareExtract` resolves
@@ -322,12 +335,13 @@ silence between lines (`ENGINE_TIMEOUT_MS`).
 
 Public API (`/api/v1/*`, key or session): `POST extract`, `GET usage`, `GET documents`,
 `GET|DELETE documents/:id`, `DELETE documents`, `GET|PATCH settings`, `GET
-registries/search`; the reference the `/api-reference` page renders is `lib/api-reference.ts`.
+registries/search`, `GET rates`, `GET rates/:source`; the reference the `/api-reference` page renders is `lib/api-reference.ts`.
 Every `/api/v1` handler spends a per-principal request budget after authentication
 (`lib/rate-limit.ts`, a token bucket in the one Node process, passed as `deps.limiter` by
 `readDeps()`): `API_RATE_LIMIT_PER_MIN` (30) for the key — per user for a session — and a
 separate `API_SEARCH_RATE_LIMIT_PER_MIN` (20) for the registries search, whose FTS queries
-run synchronously in that process; 0 turns a limit off. A refusal is `429 RATE_LIMITED` with
+run synchronously in that process, and `API_RATES_RATE_LIMIT_PER_MIN` (60) for the rates, which a
+COX install polls; 0 turns a limit off. A refusal is `429 RATE_LIMITED` with
 `Retry-After`; `handleExtract` checks it before `prepareExtract`, so a refused extraction
 records no row and reserves no trial document. The UI's own routes (the stream, settings,
 keys) are not limited, but its document delete and "delete all" call `/api/v1/documents*`
@@ -349,7 +363,8 @@ no backend is chosen (`lib/engine-label.ts` is the same precedence as a value th
 print, so the page under the heading and the request cannot disagree).
 
 The settings page is four `LineTabs` — Anthropic key / Engine (backend, cloud model, local
-model) / Storage / Registries — with `?tab=key|engine|storage|registries` picking the initial one; inactive tabs are
+model) / Storage / Registries — plus Rates for the admin alone, with `?tab=key|engine|storage|registries|rates`
+picking the initial one (a tab the user does not have falls back to `key`); inactive tabs are
 unmounted, so the e2e clicks a tab before its controls. The Engine tab opens with an "in
 effect" block (backend, model, engine reachability, each marked engine default / your
 choice) and a "Reset to engine defaults" button that nulls backend + both models; the
@@ -586,6 +601,33 @@ freed pages are reused by later writes rather than returned to the filesystem.
 above; `documents.registries` holds its value-free summary text (or the unavailable error, or
 null when no check ran).
 
+`DATA_DIR/rates.sqlite3` holds the exchange rates, apart from `makor.sqlite3` like the
+registries: `rate_sources` (the admin's `enabled` / `cron` / `url` — null means the code default
+in `lib/rates/sources.ts` — and the last run: `status`, `last_update`, `fetched_at`, `row_count`,
+`error`, `error_at`, `duration_ms`) and `rates` (each source's latest rows by position). No
+history is kept; losing the file costs only the custom schedules. The five sources (`boi`,
+`fixer`, `oxr`, `frankfurter`, `coinmarket`) are read from the office's currency service —
+`<MAKOR_RATES_BASE_URL><id>.xml` unless the admin saved another URL; with neither, the source is
+not fetched and says so — so Makor itself calls no rate provider: the paid and quota-limited ones
+are polled by currency alone. The address is deployment config, never in the code. `parseRatesXml` checks a file before
+anything is stored — well-formed, the source's row element, a `LAST_UPDATE` in the source's form
+(Israeli wall time, converted to UTC — in the autumn hour the clock reads twice, the reading
+nearest before the fetch wins; `boi` prints the rate date), every code / `UNIT` (a
+positive integer, `boi` prints 100 for JPY) / `RATE` (finite, positive) valid, at least the
+source's minimum of rows — and `refreshRateSource` also refuses a `LAST_UPDATE` older than the
+stored one (changing the URL clears it). A failure records `error` and keeps the rows and
+`fetched_at`; the error never names the URL. A good file replaces the rows in one transaction.
+**Schedule:** `MAKOR_RATES_SCHEDULE=on` makes `instrumentation.ts` arm `lib/rates/schedule.ts`
+once per process — one `setTimeout` per enabled source aimed at its mask's next run on the
+`Asia/Jerusalem` clock (croner computes the instant, never owns a timer), re-armed from the due
+time after each run like the registries' daily timer; a run further away than `setTimeout`'s
+~24.8-day ceiling (a monthly mask) wakes once on the way and runs nothing then. Off by default, so a development machine
+never polls. `startRateRefresh` keeps one run per source: a tick that finds its source still
+running is logged as skipped. The admin's Settings → Rates tab edits each source's switch, mask
+(validated: five fields; it shows the next three runs and the runs in a 31-day month — the figure
+a quota will be weighed against once Makor polls providers itself) and URL, and refreshes one
+source or all.
+
 The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager). An owner's dashboard counts and lists
 their clients' documents too, and adds a By client card (own documents and each client: `BY_CLIENT_ROWS`
 rows, then the rest summed as Other clients by `capRows`). It links to
@@ -655,7 +697,8 @@ test carries a `not run` annotation when neither did; its second test creates a 
 extracts through that key, checks that neither the owner's key nor the client key reads an unstored
 result and that the client key gets `403` on the settings, finds the document in the client's report
 and deletes the client (its key then answers `401`); both skip when the folder is empty or absent; `registries.spec.ts` only renders the search page and the settings tab, and never
-presses "Refresh all" (that would download the live registries).
+presses "Refresh all" (that would download the live registries); `rates.spec.ts` likewise renders
+the rates page and tab and reads `GET /api/v1/rates` with a fresh key, never refreshing.
 
 `next build` type-checks only what the app imports, so `npm run typecheck` is the one that
 sees the tests. Several tests are guards rather than unit tests, and a change that trips one

@@ -52,6 +52,10 @@ services:
       API_SEARCH_RATE_LIMIT_PER_MIN: ${API_SEARCH_RATE_LIMIT_PER_MIN:-20}
       # `-` not `:-`: set but empty in .env turns the daily refresh off; unset keeps 03:30.
       MAKOR_REGISTRIES_REFRESH_AT: ${MAKOR_REGISTRIES_REFRESH_AT-03:30}
+      API_RATES_RATE_LIMIT_PER_MIN: ${API_RATES_RATE_LIMIT_PER_MIN:-60}
+      # Off unless the server's .env says on: a local compose run never polls the rate sources.
+      MAKOR_RATES_SCHEDULE: ${MAKOR_RATES_SCHEDULE:-}
+      MAKOR_RATES_BASE_URL: ${MAKOR_RATES_BASE_URL:-}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://${MAKOR_DOMAIN:-localhost}}
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:-}
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}

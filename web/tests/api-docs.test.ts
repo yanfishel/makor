@@ -25,16 +25,17 @@ describe("api reference", () => {
     expect(examples.match(/role="tab"[^>]*aria-selected="true"[^>]*>curl</g)).toHaveLength(3);
     for (const title of Object.values(en.docs.snippetTitles)) expect(examples).toContain(title);
   });
-  it("groups the endpoints into extraction, registries search and settings, each with its own table, in that order", () => {
+  it("groups the endpoints into extraction, registries search, rates and settings, each with its own table, in that order", () => {
     const html = renderToStaticMarkup(createElement(ApiDocs, { m: en.docs, siteUrl: "https://makor.example" }));
     const at = (id: string) => html.indexOf(`id="${id}"`);
     expect(at("endpoints-extraction")).toBeGreaterThan(at("endpoints"));
     expect(at("endpoints-search")).toBeGreaterThan(at("endpoints-extraction"));
-    expect(at("endpoints-settings")).toBeGreaterThan(at("endpoints-search"));
+    expect(at("endpoints-rates")).toBeGreaterThan(at("endpoints-search"));
+    expect(at("endpoints-settings")).toBeGreaterThan(at("endpoints-rates"));
     expect(at("limits")).toBeGreaterThan(at("endpoints-settings"));
     for (const e of ENDPOINTS) {
       const pos = html.indexOf(`>${e.path.replace(/&/g, "&amp;")}<`);
-      const next = { extraction: "endpoints-search", search: "endpoints-settings", settings: "limits" }[e.group];
+      const next = { extraction: "endpoints-search", search: "endpoints-rates", rates: "endpoints-settings", settings: "limits" }[e.group];
       expect(pos).toBeGreaterThan(at(`endpoints-${e.group}`));
       expect(pos).toBeLessThan(at(next));
     }
@@ -42,7 +43,7 @@ describe("api reference", () => {
   it("states the limits: the request budgets with 429 and Retry-After, uploads, waiting, trial, search rows, storage", () => {
     const html = renderToStaticMarkup(createElement(ApiDocs, { m: en.docs, siteUrl: "https://makor.example" }));
     const limits = html.slice(html.indexOf('id="limits"'), html.indexOf('id="response"'));
-    for (const needle of ["30 requests a minute", "20 a minute", "RATE_LIMITED", "Retry-After", "30 MB", "50 rows", "store_results"]) expect(limits).toContain(needle);
+    for (const needle of ["30 requests a minute", "20 a minute", "60 a minute", "API_RATES_RATE_LIMIT_PER_MIN", "RATE_LIMITED", "Retry-After", "30 MB", "50 rows", "store_results"]) expect(limits).toContain(needle);
     expect(he.docs.limits.items).toHaveLength(en.docs.limits.items.length);
   });
   it("lists the response shape as bullets that name the verdicts and the document types", () => {
@@ -86,6 +87,12 @@ describe("api reference", () => {
   it("every endpoint and error code has a description in both languages", () => {
     for (const e of ENDPOINTS) { expect(en.docs.endpoints).toHaveProperty(e.key); expect(he.docs.endpoints).toHaveProperty(e.key); }
     for (const e of ERROR_CODES) { expect(en.docs.errors).toHaveProperty(e.key); expect(he.docs.errors).toHaveProperty(e.key); }
+  });
+  it("documents the rates: both paths, a client key may read them, and their two errors", () => {
+    expect(ENDPOINTS.filter((e) => e.group === "rates").map((e) => e.path)).toEqual(["/api/v1/rates", "/api/v1/rates/:source"]);
+    expect(CLIENT_KEY_ROWS).toContainEqual({ key: "rates", paths: ["GET /api/v1/rates", "GET /api/v1/rates/:source"] });
+    expect(ERROR_CODES).toContainEqual({ status: 404, code: "UNKNOWN_SOURCE", key: "UNKNOWN_SOURCE" });
+    expect(ERROR_CODES).toContainEqual({ status: 503, code: "RATES_NOT_LOADED", key: "RATES_NOT_LOADED" });
   });
   it("lists the invite-only refusal a signed-in session without an invitation gets, as docs/api.md does", () => {
     expect(ERROR_CODES).toContainEqual({ status: 403, code: "INVITE_REQUIRED", key: "INVITE_REQUIRED" });

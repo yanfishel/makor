@@ -21,6 +21,12 @@ export interface Config {
   apiSearchRateLimitPerMin: number;
   /** MAKOR_REGISTRIES_REFRESH_AT, Israeli time: when the registries refresh by themselves every day; null = only by hand. */
   registriesRefreshAt: RefreshAt | null;
+  /** The same for GET /api/v1/rates*: a COX install polls it, so it gets a budget of its own; 0 = no limit. */
+  apiRatesRateLimitPerMin: number;
+  /** MAKOR_RATES_SCHEDULE=on: the rate sources refresh on their own masks. Off by default, so a dev machine never polls. */
+  ratesSchedule: boolean;
+  /** MAKOR_RATES_BASE_URL: the currency service's data directory, ending in "/"; null = no default address per source. */
+  ratesBaseUrl: string | null;
 }
 
 function perMinute(env: Partial<NodeJS.ProcessEnv>, name: string, fallback: number): number {
@@ -53,6 +59,16 @@ export function getConfig(env: Partial<NodeJS.ProcessEnv> = process.env): Config
   const refreshRaw = (env.MAKOR_REGISTRIES_REFRESH_AT ?? "").trim();
   const registriesRefreshAt = refreshRaw ? parseRefreshAt(refreshRaw) : null;
   if (refreshRaw && !registriesRefreshAt) throw new Error(`MAKOR_REGISTRIES_REFRESH_AT must be HH:MM (24-hour, Israeli time) or empty, got "${refreshRaw}"`);
+  const ratesRaw = (env.MAKOR_RATES_SCHEDULE ?? "").trim();
+  if (ratesRaw !== "" && ratesRaw !== "on") throw new Error(`MAKOR_RATES_SCHEDULE must be "on" or empty, got "${ratesRaw}"`);
+  const baseRaw = (env.MAKOR_RATES_BASE_URL ?? "").trim();
+  let ratesBaseUrl: string | null = null;
+  if (baseRaw) {
+    let ok = false;
+    try { ok = ["http:", "https:"].includes(new URL(baseRaw).protocol); } catch { ok = false; }
+    if (!ok) throw new Error(`MAKOR_RATES_BASE_URL must be an http or https address or empty, got "${baseRaw}"`);
+    ratesBaseUrl = baseRaw.endsWith("/") ? baseRaw : `${baseRaw}/`;
+  }
   const trialRaw = (env.TRIAL_DOCS ?? "10").trim();
   const trialDocs = Number(trialRaw);
   if (!Number.isInteger(trialDocs) || trialDocs < 0) throw new Error(`TRIAL_DOCS must be a non-negative integer, got "${trialRaw}"`);
@@ -74,5 +90,8 @@ export function getConfig(env: Partial<NodeJS.ProcessEnv> = process.env): Config
     apiRateLimitPerMin: perMinute(env, "API_RATE_LIMIT_PER_MIN", 30),
     apiSearchRateLimitPerMin: perMinute(env, "API_SEARCH_RATE_LIMIT_PER_MIN", 20),
     registriesRefreshAt,
+    apiRatesRateLimitPerMin: perMinute(env, "API_RATES_RATE_LIMIT_PER_MIN", 60),
+    ratesSchedule: ratesRaw === "on",
+    ratesBaseUrl,
   };
 }

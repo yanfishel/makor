@@ -1,4 +1,5 @@
 import type { RegionStatus } from "@/lib/extract-stream";
+import type { RateState } from "@/lib/rates/view";
 import type { SourceState } from "@/lib/registries/db";
 
 export type Tone = "success" | "warning" | "destructive" | "neutral";
@@ -71,5 +72,15 @@ export function regionTagClass(status: RegionStatus): string {
     case "read": return "bg-success text-success-foreground";
     case "failed": return "bg-destructive text-destructive-foreground";
     case "skipped": return "bg-muted text-muted-foreground";
+  }
+}
+
+/** A rate source's chip on the rates page. */
+export function rateSourceTone(state: RateState): Tone {
+  switch (state) {
+    case "current": return "success";
+    case "stale": return "warning";
+    case "failed": return "destructive";
+    default: return "neutral";
   }
 }
