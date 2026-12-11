@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 /** The dashboard shows the newest RECENT_LIMIT documents; the full, filterable list is /app/documents. */
 const RECENT_LIMIT = 10;
 /** The by-client card shows this many rows at most, the rest summed as "Other clients" (`capRows`). */
-const BY_CLIENT_ROWS = 8;
+const BY_CLIENT_ROWS = 5;
 
 export default async function Dashboard({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
