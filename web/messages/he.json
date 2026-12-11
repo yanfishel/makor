@@ -123,8 +123,7 @@
     "neverLoadedHint": "השערים יופיעו אחרי הרענון הראשון של המקור.",
     "openSettings": "מקורות השערים",
     "attribution": "השערים כפי שפורסמו על ידי בנק ישראל, Fixer, Open Exchange Rates, Frankfurter ו-CoinMarketCap. מידע לעיון בלבד, ללא אחריות. דגלים: flag-icons (MIT).",
-    "downloadJson": "קובץ JSON",
-    "downloadXml": "קובץ XML"
+    "download": "הורדה"
   },
   "labels": {
     "docTypes": { "teudat_zehut": "תעודת זהות", "israeli_passport": "דרכון ישראלי", "foreign_passport": "דרכון זר", "israeli_drivers_license": "רישיון נהיגה", "disability_card": "תעודת נכה", "senior_citizen_card": "תעודת אזרח ותיק", "weapon_license": "רישיון נשק", "cheque": "צ'ק", "not_a_document": "לא מסמך" },

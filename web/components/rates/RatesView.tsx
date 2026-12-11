@@ -1,5 +1,5 @@
 "use client";
-import { Braces, Download, Settings } from "lucide-react";
+import { Braces, ChevronDown, Download, Settings } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { CodeBlock } from "@/components/CodeBlock";
@@ -9,11 +9,13 @@ import { LocalTime } from "@/components/LocalTime";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Link } from "@/i18n/routing";
 import { formatFieldDate } from "@/lib/format";
 import { flagClass } from "@/lib/rates/flags";
 import type { RateRow } from "@/lib/rates/parse";
+import { RATE_SOURCES } from "@/lib/rates/sources";
 import { rateState, type ApiRateSource } from "@/lib/rates/view";
 import { rateSourceTone } from "@/lib/status-tone";
 
@@ -29,24 +31,30 @@ export function sourceJson(s: RatesViewSource): string {
   return JSON.stringify(body, null, 2);
 }
 
-/** The country's flag, or an empty box of the same width so the codes stay aligned. */
-function Flag({ code }: { code: string }) {
+/** The country's flag; without one, an empty box of the same width so the codes stay aligned. Nothing in a table without flags. */
+function Flag({ code, show }: { code: string; show: boolean }) {
+  if (!show) return null;
   const cls = flagClass(code);
-  return cls
-    ? <span className={`${cls} shrink-0 rounded-[2px] ring-1 ring-foreground/10`} aria-hidden="true"></span>
-    : <span data-flag="none" className="inline-block h-[1em] w-[1.333em] shrink-0" aria-hidden="true"></span>;
+  if (cls) return <span className={`${cls} shrink-0 rounded-[2px] ring-1 ring-foreground/10`} aria-hidden="true"></span>;
+  return <span data-flag="none" className="inline-block h-[1em] w-[1.333em] shrink-0" aria-hidden="true"></span>;
 }
 
-/** View as JSON, download as JSON or as XML in the source's own file format. */
+/** View as JSON; Download as JSON or as XML in the source's own file format. */
 function SourceActions({ source }: { source: RatesViewSource }) {
   const t = useTranslations("rates");
   const ta = useTranslations("app");
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex shrink-0 gap-2">
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}><Braces />JSON</Button>
-      <Button size="sm" variant="outline" asChild><a href={downloadHref(source.source, "json")} download><Download />{t("downloadJson")}</a></Button>
-      <Button size="sm" variant="outline" asChild><a href={downloadHref(source.source, "xml")} download><Download />{t("downloadXml")}</a></Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><Download />{t("download")}<ChevronDown /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {(["json", "xml"] as const).map((f) => (
+            <DropdownMenuItem key={f} asChild><a href={downloadHref(source.source, f)} download>{f.toUpperCase()}</a></DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader><DialogTitle>{t(`sources.${source.source}`)} · JSON</DialogTitle></DialogHeader>
@@ -78,14 +86,20 @@ export function RatesSourcePanel({ source, locale, isAdmin }: { source: RatesVie
   }
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-muted-foreground">
-        <span>{t(`direction.${source.direction}`, { base: source.base })}</span>
-        {source.last_update && <span>{t("lastUpdate")}: <Stamp value={source.last_update} locale={locale} /></span>}
-        <span>{t("fetchedAt")}: <LocalTime iso={source.fetched_at} locale={locale} /></span>
-        <span>{t("count", { count: source.rates.length })}</span>
-        <StatusBadge value={t(`state.${state}`)} tone={rateSourceTone(state)} />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1 text-[13px] text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{t(`direction.${source.direction}`, { base: source.base })}</span>
+            <StatusBadge value={t(`state.${state}`)} tone={rateSourceTone(state)} />
+          </p>
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            {source.last_update && <span>{t("lastUpdate")}: <Stamp value={source.last_update} locale={locale} /></span>}
+            <span>{t("fetchedAt")}: <LocalTime iso={source.fetched_at} locale={locale} /></span>
+            <span>{t("count", { count: source.rates.length })}</span>
+          </p>
+        </div>
+        <SourceActions source={source} />
       </div>
-      <SourceActions source={source} />
       {source.error && <p className="text-sm break-words text-destructive">{t("lastError", { error: source.error })}</p>}
       <div className="overflow-x-auto border-t border-foreground">
         <Table>
@@ -97,7 +111,7 @@ export function RatesSourcePanel({ source, locale, isAdmin }: { source: RatesVie
               <TableRow key={`${i}-${r.code}`}>
                 <TableCell>
                   {/* dir only on the code itself, so the flag mirrors with the page in Hebrew */}
-                  <span className="inline-flex items-center gap-2"><Flag code={r.code} /><bdi dir="ltr" lang="en" className="font-mono">{r.code}</bdi></span>
+                  <span className="inline-flex items-center gap-2"><Flag code={r.code} show={RATE_SOURCES[source.source].flags} /><bdi dir="ltr" lang="en" className="font-mono">{r.code}</bdi></span>
                 </TableCell>
                 <TableCell>{r.name ?? "—"}</TableCell>
                 <TableCell className="font-mono" dir="ltr" lang="en">{r.unit}</TableCell>

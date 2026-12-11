@@ -123,8 +123,7 @@
     "neverLoadedHint": "The rates appear after the source's first refresh.",
     "openSettings": "Rate sources",
     "attribution": "Rates as published by the Bank of Israel, Fixer, Open Exchange Rates, Frankfurter and CoinMarketCap. Reference information only, without warranty. Flags: flag-icons (MIT).",
-    "downloadJson": "JSON file",
-    "downloadXml": "XML file"
+    "download": "Download"
   },
   "labels": {
     "docTypes": { "teudat_zehut": "Teudat Zehut", "israeli_passport": "Israeli passport", "foreign_passport": "Foreign passport", "israeli_drivers_license": "Driver's license", "disability_card": "Disability card", "senior_citizen_card": "Senior citizen card", "weapon_license": "Weapon license", "cheque": "Cheque", "not_a_document": "Not a document" },

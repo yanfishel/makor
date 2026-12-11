@@ -73,20 +73,29 @@ describe("RatesSourcePanel", () => {
 describe("flags, JSON and downloads", () => {
   const crypto: RatesViewSource = { ...fixer, source: "coinmarket", base: "USD", direction: "base_per_unit", error: null, stale: false, rates: [{ code: "BTC", name: "Bitcoin", unit: 1, rate: 46709.77 }] };
 
-  it("puts the country's flag before a currency code, and keeps the space for a code without one", () => {
-    const html = render(<RatesSourcePanel source={boi} locale="en" isAdmin={false} />);
+  it("puts the country's flag before a currency code, and keeps the space for a code without one in a table that has flags", () => {
+    const html = render(<RatesSourcePanel source={{ ...boi, rates: [...boi.rates, { code: "XAF", name: null, unit: 1, rate: 0.006 }] }} locale="en" isAdmin={false} />);
     expect(html).toMatch(/fi fi-jp[^>]*><\/span>[\s\S]*?JPY/);
-    const btc = render(<RatesSourcePanel source={crypto} locale="en" isAdmin={false} />);
-    expect(btc).not.toContain("fi fi-");
-    expect(btc).toContain('data-flag="none"');
+    expect(html.match(/data-flag="none"/g)).toHaveLength(1);
   });
 
-  it("offers the JSON view and both downloads through the API", () => {
+  it("shows no flag and no space in the crypto table, even for a ticker that is also a currency code", () => {
+    const btc = render(<RatesSourcePanel source={{ ...crypto, rates: [...crypto.rates, { code: "MNT", name: "Mantle", unit: 1, rate: 0.8 }] }} locale="en" isAdmin={false} />);
+    expect(btc).not.toContain("fi fi-");
+    expect(btc).not.toContain('data-flag="none"');
+  });
+
+  it("offers the JSON view and a Download menu, beside the direction line, with the dates on a second line", () => {
     const html = render(<RatesSourcePanel source={boi} locale="en" isAdmin={false} />);
     expect(html).toContain(">JSON<");
-    expect(html).toContain(`href="${downloadHref("boi", "json")}"`.replace(/&/g, "&amp;"));
-    expect(html).toContain(`href="${downloadHref("boi", "xml")}"`.replace(/&/g, "&amp;"));
+    expect(html).toContain(">Download<");
+    const direction = html.indexOf("Price in ILS");
+    expect(direction).toBeGreaterThan(-1);
+    // left column: the direction line, the dates line under it; the buttons after it, on the right
+    expect(html.indexOf("Source updated")).toBeGreaterThan(direction);
+    expect(html.indexOf(">JSON<")).toBeGreaterThan(html.indexOf("Source updated"));
     expect(downloadHref("boi", "xml")).toBe("/api/v1/rates/boi?format=xml&download=1");
+    expect(downloadHref("boi", "json")).toBe("/api/v1/rates/boi?format=json&download=1");
   });
 
   it("shows in the JSON view exactly what the API answers", () => {
