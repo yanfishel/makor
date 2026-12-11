@@ -7,7 +7,8 @@ import en from "@/messages/en.json";
 import he from "@/messages/he.json";
 import { ReportDocumentsTable } from "@/components/reports/ReportDocuments";
 import { OwnersTable, PayerSplit, ReportTable } from "@/components/reports/ReportTable";
-import { ownerDocumentsHref, reportFetch, shownScope } from "@/components/reports/ReportPanel";
+import { ReportPanel, ownerDocumentsHref, reportFetch, shownScope } from "@/components/reports/ReportPanel";
+import { ReportsOverview } from "@/components/reports/ReportsOverview";
 import { clientTiles } from "@/components/reports/ClientReport";
 import { rangeFromSearch } from "@/components/reports/period";
 import { StatTiles } from "@/components/StatTiles";
@@ -269,5 +270,23 @@ describe("a report's fetch state", () => {
   });
   it("starts clean on a new period: old figures under a new period are wrong figures", () => {
     expect(reportFetch({ data, failed: true }, { type: "period" })).toEqual({ data: null, failed: false });
+  });
+});
+
+describe("the period beside the page title", () => {
+  /** The page header's markup: from the h1 to the end of the header's actions, before anything the page lists. */
+  const header = (html: string) => html.slice(html.indexOf("<h1"), html.indexOf('data-slot="skeleton"'));
+  it("sits in the admin overview's header, opposite the title", () => {
+    const html = wrap(<ReportsOverview locale="en" title="Reports" description="Every owner." />);
+    expect(header(html)).toContain(en.reports.period);
+  });
+  it("sits in an owner report's header when the report heads its page", () => {
+    const html = wrap(<ReportPanel reportUrl="/r" docsUrl="/d" locale="en" perspective="other" header={{ title: "Owner report" }} />);
+    expect(html).toMatch(/<h1[^>]*>Owner report<\/h1>/);
+    expect(header(html)).toContain(en.reports.period);
+  });
+  it("is left to the page when the page holds the period", () => {
+    const html = wrap(<ReportPanel reportUrl="/r" docsUrl="/d" locale="en" perspective="self" range={{ from: "2026-12-01", to: "2026-12-11" }} onRange={() => {}} />);
+    expect(html).not.toContain(en.reports.period);
   });
 });

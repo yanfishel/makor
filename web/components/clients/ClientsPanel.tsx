@@ -11,6 +11,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ReportPanel } from "@/components/reports/ReportPanel";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
+import type { Range } from "@/components/DateRangeField";
+import { PeriodField } from "@/components/reports/PeriodField";
+import { monthRange } from "@/components/reports/period";
 import { LineTab, LineTabs, LineTabsContent, LineTabsList } from "@/components/LineTabs";
 import { ClientDeleteDialog, ClientEditDialog } from "@/components/clients/ClientHeader";
 import { PayerChip, type Payer } from "@/components/clients/PayerChip";
@@ -65,8 +68,8 @@ export function ClientsTable({ clients, ownerLast4, onEdit, onDelete }: { client
  * the lines add up to the total), the total, tokens, cost and the payer split; each row's Documents goes to its page.
  * The same table the admin reads about this owner on /app/reports/:ownerId. The tab names it, so it has no heading.
  */
-export function ClientsReport({ locale, version = 0 }: { locale: string; version?: number }) {
-  return <ReportPanel reportUrl="/api/reports" docsUrl="/api/reports/documents" locale={locale} perspective="self" linkClients version={version} />;
+export function ClientsReport({ locale, version = 0, range, onRange }: { locale: string; version?: number; range?: Range; onRange?: (r: Range) => void }) {
+  return <ReportPanel reportUrl="/api/reports" docsUrl="/api/reports/documents" locale={locale} perspective="self" linkClients version={version} range={range} onRange={onRange} />;
 }
 
 const NEW_CLIENT = { name: "", note: null, keyLast4: null };
@@ -76,6 +79,8 @@ export interface ClientsPanelViewProps {
   data: { clients: ClientListItem[]; owner_key_last4: string | null } | null; failed: boolean;
   /** The report tab's content (it fetches on its own); kept mounted while the list shows, so its period survives. */
   report: ReactNode;
+  /** The report's period field: in the header, opposite the title, while the report tab shows. */
+  period: ReactNode;
   tab: ClientsTab; onTab: (tab: ClientsTab) => void;
   dialog: ClientDialog | null; edit: ClientEdit; onEdit: (patch: Partial<ClientEdit>) => void; dialogError: string | null; busy: boolean;
   onNew: () => void; onOpenEdit: (c: ClientListItem) => void; onDialogClose: () => void; onSubmit: () => void;
@@ -89,7 +94,7 @@ export function ClientsPanelView(p: ClientsPanelViewProps) {
   const editing = p.dialog?.mode === "edit" ? p.dialog.client : null;
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} description={t("intro")} actions={<Button type="button" onClick={p.onNew}><Plus />{t("new")}</Button>} />
+      <PageHeader title={t("title")} description={t("intro")} actions={<>{p.tab === "report" && p.period}<Button type="button" onClick={p.onNew}><Plus />{t("new")}</Button></>} />
       <LineTabs value={p.tab} onValueChange={(v) => p.onTab(v as ClientsTab)} className="gap-6">
         <LineTabsList>{CLIENTS_TABS.map((k) => <LineTab key={k} value={k}>{label[k]}</LineTab>)}</LineTabsList>
         <LineTabsContent value="clients">
@@ -124,6 +129,7 @@ export function ClientsPanel() {
   const [busy, setBusy] = useState(false);
   /** Bumped by every change to a client, so the report tab — mounted since the page opened — refetches its period. */
   const [version, setVersion] = useState(0);
+  const [range, setRange] = useState<Range>(() => monthRange());
 
   const load = useCallback(async () => {
     try { setData(await api("/api/clients")); } catch { setFailed(true); }
@@ -166,7 +172,8 @@ export function ClientsPanel() {
 
   return (
     <ClientsPanelView
-      data={data} failed={failed} report={<ClientsReport locale={locale} version={version} />} tab={tab}
+      data={data} failed={failed} report={<ClientsReport locale={locale} version={version} range={range} onRange={setRange} />} tab={tab}
+      period={<PeriodField range={range} onChange={setRange} locale={locale} />}
       onTab={(next) => window.history.replaceState(null, "", clientsTabUrl(window.location.pathname, window.location.search, next))}
       dialog={dialog} edit={edit} onEdit={(patch) => setEdit((e) => ({ ...e, ...patch }))} dialogError={dialogError} busy={busy}
       onNew={() => open({ mode: "create" })} onOpenEdit={(c) => open({ mode: "edit", client: c })} onDialogClose={() => { if (!busy) open(null); }} onSubmit={() => void submit()}

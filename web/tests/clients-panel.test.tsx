@@ -58,7 +58,7 @@ describe("the clients page's tab in the address", () => {
 });
 
 const view = (over: Partial<ClientsPanelViewProps> = {}): ClientsPanelViewProps => ({
-  data: { clients: [client({})], owner_key_last4: null }, failed: false, report: <div>REPORT</div>, tab: "clients", onTab: () => {},
+  data: { clients: [client({})], owner_key_last4: null }, failed: false, report: <div>REPORT</div>, period: <div>PERIOD</div>, tab: "clients", onTab: () => {},
   dialog: null, edit: { name: "", note: "", keyInput: "", removeKey: false }, onEdit: () => {}, dialogError: null, busy: false,
   onNew: () => {}, onOpenEdit: () => {}, onDialogClose: () => {}, onSubmit: () => {},
   deleting: null, onDelete: () => {}, onDeleteClose: () => {}, onConfirmDelete: () => {}, ...over,
@@ -69,6 +69,12 @@ describe("ClientsPanelView", () => {
     const html = wrap(<ClientsPanelView {...view()} />);
     expect(html).toMatch(/<h1[^>]*>Clients<\/h1>/);
     expect(html.indexOf(en.clients.new)).toBeLessThan(html.indexOf('role="tablist"'));
+  });
+  it("puts the period in the header, opposite the title, only on the report tab", () => {
+    const report = wrap(<ClientsPanelView {...view({ tab: "report" })} />);
+    expect(report.indexOf("PERIOD")).toBeGreaterThan(report.indexOf("<h1"));
+    expect(report.indexOf("PERIOD")).toBeLessThan(report.indexOf('role="tablist"'));
+    expect(wrap(<ClientsPanelView {...view()} />)).not.toContain("PERIOD");
   });
   it("opens on the clients tab, with the report mounted but hidden", () => {
     const html = wrap(<ClientsPanelView {...view()} />);

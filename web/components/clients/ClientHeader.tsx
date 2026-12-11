@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -81,15 +82,19 @@ export function ClientDeleteDialog({ open, name, onOpenChange, onConfirm }: { op
   );
 }
 
-/** The client page's head: the name, who pays, the note. Editing lives in the clients list. */
-export function ClientHeader({ client, ownerLast4 }: { client: Detail; ownerLast4: string | null }) {
+/** The client page's head: the name, who pays, the note — and `actions` opposite them, as a page header carries them
+ * (the period). Editing lives in the clients list. */
+export function ClientHeader({ client, ownerLast4, actions }: { client: Detail; ownerLast4: string | null; actions?: ReactNode }) {
   return (
-    <div className="min-w-0 space-y-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 dir="auto" className="min-w-0 text-2xl font-semibold tracking-tight break-words">{client.name}</h1>
-        <PayerChip payer={client.payer} clientLast4={client.keyLast4} ownerLast4={ownerLast4} />
+    <div data-slot="client-header" className="flex flex-wrap items-start gap-4">
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 dir="auto" className="min-w-0 text-2xl font-semibold tracking-tight break-words">{client.name}</h1>
+          <PayerChip payer={client.payer} clientLast4={client.keyLast4} ownerLast4={ownerLast4} />
+        </div>
+        {client.note && <p dir="auto" className="w-fit max-w-full text-sm whitespace-pre-line text-muted-foreground">{client.note}</p>}
       </div>
-      {client.note && <p dir="auto" className="w-fit max-w-full text-sm whitespace-pre-line text-muted-foreground">{client.note}</p>}
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
   );
 }

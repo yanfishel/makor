@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 export interface ClientDetailViewProps {
   client: Detail; ownerLast4: string | null;
-  /** The period field: over the tabs, since the report and the documents both read it. */
+  /** The period field: in the header, opposite the name, while a tab that reads it (report, documents) shows. */
   period: ReactNode;
   /** The report and documents tabs' content (each fetches on its own). Both stay mounted while another tab shows, so
    * the figures and the page of documents survive a switch. */
@@ -34,9 +34,8 @@ export function ClientDetailView(p: ClientDetailViewProps) {
   const label: Record<ClientTab, string> = { report: t("tabReport"), documents: t("tabDocuments"), keys: t("tabKeys", { n: client.activeKeys }) };
   return (
     <div className="space-y-6">
-      <ClientHeader client={client} ownerLast4={p.ownerLast4} />
+      <ClientHeader client={client} ownerLast4={p.ownerLast4} actions={tab === "keys" ? undefined : p.period} />
       {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
-      {p.period}
       <LineTabs value={tab} onValueChange={(v) => p.onTab(v as ClientTab)} className="gap-6">
         <LineTabsList>{CLIENT_TABS.map((k) => <LineTab key={k} value={k}>{label[k]}</LineTab>)}</LineTabsList>
         <LineTabsContent value="report" forceMount className="data-[state=inactive]:hidden">{p.report}</LineTabsContent>

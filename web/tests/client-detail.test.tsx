@@ -146,13 +146,15 @@ describe("ClientDetailView", () => {
     expect(html).toContain(">API keys (1)<");
     expect(html).not.toContain("Anthropic key");
   });
-  it("puts the period over the tabs and the report on the report tab", () => {
+  it("puts the period in the header, opposite the name, and the report on the report tab", () => {
     const html = wrap(<ClientDetailView {...props()} />);
-    expect(html.indexOf("PERIOD")).toBeLessThan(html.indexOf('role="tablist"'));
+    expect(html).toMatch(/<\/h1>[\s\S]*PERIOD[\s\S]*role="tablist"/);
+    expect(html).toMatch(/<div[^>]*data-slot="client-header"[\s\S]*PERIOD/);
     expect(html).toMatch(/data-state="active"[^>]*>[\s\S]*?REPORT/);
   });
-  it("keeps the report and the documents mounted but hidden on the keys tab, with the shown-once token there", () => {
+  it("keeps the report and the documents mounted but hidden on the keys tab, with the shown-once token there and no period", () => {
     const html = wrap(<ClientDetailView {...props({ tab: "keys", fresh: "ak_shown_once_token", error: "Could not do it" })} />);
+    expect(html).not.toContain("PERIOD");
     expect(html).toContain("ak_shown_once_token");
     expect(html).toContain("Could not do it");
     expect(hiddenHolding(html, "REPORT")).toBe(true);
