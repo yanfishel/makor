@@ -31,8 +31,11 @@ export interface RateSourceState {
   durationMs: number | null;
 }
 
-// Each open database's base URL: the defaults are computed per read, so a changed setting takes effect on restart.
-const baseUrls = new WeakMap<RatesDb, string | null>();
+// The base URL rides on the connection itself: Next dev loads this module once per route while
+// getRatesDb() shares one connection through globalThis, so module-level state would be another
+// route's copy, empty. Read per call, so a changed setting takes effect on restart.
+type WithBase = RatesDb & { makorRatesBaseUrl?: string | null };
+const baseOf = (db: RatesDb) => (db as WithBase).makorRatesBaseUrl ?? null;
 
 export function openRatesDb(file: string, opts: { baseUrl?: string | null } = {}): RatesDb {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -42,7 +45,7 @@ export function openRatesDb(file: string, opts: { baseUrl?: string | null } = {}
   db.exec(`create table if not exists rate_sources (
     id text primary key, enabled integer, cron text, url text, status text not null default 'never',
     last_update text, fetched_at text, row_count integer, error text, error_at text, duration_ms integer)`);
-  baseUrls.set(db, opts.baseUrl ?? null);
+  (db as WithBase).makorRatesBaseUrl = opts.baseUrl ?? null;
   db.exec("create table if not exists rates (source text not null, position integer not null, code text not null, name text, unit integer not null, rate real not null, primary key (source, position))");
   return db;
 }
@@ -75,12 +78,12 @@ function toState(id: RateSourceId, r: SourceRow | undefined, baseUrl: string | n
 }
 
 export function getRateSource(db: RatesDb, id: RateSourceId): RateSourceState {
-  return toState(id, db.prepare("select * from rate_sources where id = ?").get(id) as SourceRow | undefined, baseUrls.get(db) ?? null);
+  return toState(id, db.prepare("select * from rate_sources where id = ?").get(id) as SourceRow | undefined, baseOf(db));
 }
 
 export function listRateSources(db: RatesDb): RateSourceState[] {
   const rows = new Map((db.prepare("select * from rate_sources").all() as SourceRow[]).map((r) => [r.id, r]));
-  return RATE_SOURCE_IDS.map((id) => toState(id, rows.get(id), baseUrls.get(db) ?? null));
+  return RATE_SOURCE_IDS.map((id) => toState(id, rows.get(id), baseOf(db)));
 }
 
 export function getRates(db: RatesDb, id: RateSourceId): RateRow[] {

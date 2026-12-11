@@ -626,7 +626,9 @@ never polls. `startRateRefresh` keeps one run per source: a tick that finds its 
 running is logged as skipped. The admin's Settings → Rates tab edits each source's switch, mask
 (validated: five fields; it shows the next three runs and the runs in a 31-day month — the figure
 a quota will be weighed against once Makor polls providers itself) and URL, and refreshes one
-source or all.
+source or all; it warns when the server has no `MAKOR_RATES_BASE_URL` and on any source left
+without an address. The base URL rides on the database connection, not in module state: Next dev
+loads `lib/rates/db.ts` once per route while the connection is shared through `globalThis`.
 
 The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager). An owner's dashboard counts and lists
 their clients' documents too, and adds a By client card (own documents and each client: `BY_CLIENT_ROWS`

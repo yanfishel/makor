@@ -50,6 +50,11 @@ describe("admin rates routes", () => {
     expect(body.sources[1]).toMatchObject({ id: "fixer", enabled: true, cron: "1-59/5 * * * *", running: false, runsPerMonth: 8928, nextRuns: ["2026-12-11T17:01:00.000Z", "2026-12-11T17:06:00.000Z", "2026-12-11T17:11:00.000Z"] });
   });
 
+  it("GET says which base URL the server has, or that it has none", async () => {
+    expect((await (await handleAdminRates(req("GET"), setup(admin, { env: { MAKOR_RATES_BASE_URL: "https://rates.example/data" } }).deps)).json()).baseUrl).toBe("https://rates.example/data/");
+    expect((await (await handleAdminRates(req("GET"), setup(admin).deps)).json()).baseUrl).toBeNull();
+  });
+
   it("PATCH a valid mask saves it, re-arms the source and answers the preview", async () => {
     const { deps, rates, rearm } = setup(admin);
     const res = await handleAdminRateSettings(req("PATCH", { cron: "*/10 * * * *" }), "fixer", deps);

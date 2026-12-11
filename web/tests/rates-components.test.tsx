@@ -99,8 +99,18 @@ describe("Settings → Rates", () => {
   });
 
   it("says when the server runs no schedule", () => {
-    expect(render(<RatesControls schedule={false} anyRunning={false} onRefreshAll={() => {}} />)).toContain("MAKOR_RATES_SCHEDULE");
-    expect(render(<RatesControls schedule anyRunning={false} onRefreshAll={() => {}} />)).not.toContain("MAKOR_RATES_SCHEDULE");
+    expect(render(<RatesControls schedule={false} baseUrl="https://rates.example/data/" anyRunning={false} onRefreshAll={() => {}} />)).toContain("MAKOR_RATES_SCHEDULE");
+    expect(render(<RatesControls schedule baseUrl="https://rates.example/data/" anyRunning={false} onRefreshAll={() => {}} />)).not.toContain("MAKOR_RATES_SCHEDULE");
+  });
+
+  it("warns when the server names no base URL", () => {
+    expect(render(<RatesControls schedule baseUrl={null} anyRunning={false} onRefreshAll={() => {}} />)).toContain("MAKOR_RATES_BASE_URL is not set");
+    expect(render(<RatesControls schedule baseUrl="https://rates.example/data/" anyRunning={false} onRefreshAll={() => {}} />)).not.toContain("MAKOR_RATES_BASE_URL");
+  });
+
+  it("warns on a source with no address", () => {
+    expect(render(<RatesSourceEditor source={adminSource({ url: "" })} locale="en" error={null} onSave={async () => true} onRefresh={() => {}} />)).toContain("No address");
+    expect(render(<RatesSourceEditor source={adminSource()} locale="en" error={null} onSave={async () => true} onRefresh={() => {}} />)).not.toContain("No address");
   });
 
   it("shows a source's mask, its runs a month, the URL and a save error", () => {

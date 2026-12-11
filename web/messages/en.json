@@ -244,6 +244,8 @@
       "section": "Rate sources",
       "intro": "Each source is read on its own schedule: a cron mask on Israeli time. A failed read keeps the previous rates.",
       "scheduleOff": "Scheduled refreshes are off on this server (MAKOR_RATES_SCHEDULE): sources refresh only by hand.",
+      "noBaseUrl": "MAKOR_RATES_BASE_URL is not set on this server: a source is read only from a URL saved below.",
+      "noAddress": "No address: this source is not read until MAKOR_RATES_BASE_URL is set or a URL is saved.",
       "refreshAll": "Refresh all",
       "refresh": "Refresh",
       "refreshing": "Refreshing…",
