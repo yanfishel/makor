@@ -130,9 +130,10 @@ moved the sefach grid by one block) and cost a call per request.
 
 ## 2. Crop, deskew, orient (`cropping.py`, `orientation.py`)
 
-`cut(page, bbox, label)` → `Frame`: crop with a 3 % margin from the ORIGINAL image
-(`crop_region`) — never from a downscaled page; on an A4 scan the card is ~1/10 of the page
-width — then deskew, orientation, `prepare_frame`. `cut` applies no upscale.
+`cut(page, bbox, label)` → `Frame`: crop with a 3 % margin from the full-resolution page
+(`crop_region`; capped only at ingest, `MAX_PAGE_DIMENSION`) — never from the model-size copy;
+on an A4 scan the card is ~1/10 of the page width — then deskew, orientation, `prepare_frame`.
+`cut` applies no upscale.
 
 **Deskew** (`deskew` / `tilt_angle`: long edge of the blob's `minAreaRect`; CLOSE, not OPEN,
 on the mask — an opening erased a greyish card's speckled blob) fires at ≥ `DESKEW_MIN` 12°:
@@ -182,38 +183,6 @@ verified with `--network none`). Installed with `--no-deps` because it declares
 `engine/Dockerfile` and `scripts/run.sh`'s bootstrap message. Without the package
 `detect_rotation` returns `None`, logs one warning naming the install command, and the
 document is processed without the check.
-
-## 2b. Resolution (`resolution.py`, `cropping.normalize`, applied after the classifier)
-
-A file has no physical size and its dpi tag cannot be trusted, so a frame's dpi is pixels
-over a KNOWN width: the scanned PAGE's first (A4 = 297 mm, whenever the frame is part of a
-paper-shaped page, `PAPER_ASPECT` 1.29–1.45), else the sure classifier kind's (`CARD_MM`
-85.6, a passport's horizontal edge 125 mm or 250 for a side-by-side spread, `CHEQUE_MM` 160,
-the old sefach strip 210), else unknown. Page first because the kind estimate ran 2–2.5×
-high wherever the detector box is wider than the document (a wallet with two cards, a
-passport in its cover, a "rest of the page" box) and would have resampled a 300 dpi scan
-down to ~100; the page estimate hit 100/150/300 on every scan. A detector box of a deskewed
-frame is corrected back to the rectangle (`document_long_edge_px`).
-
-Every frame with a dpi is resampled to `TARGET_DPI` 300 (LANCZOS, both ways,
-`RESAMPLE_TOLERANCE` 0.05) and sent with no pixel floor (`encode_floor` 0); the sefach
-cells, the old-sheet halves, the drawer block, the rotated retries and the rescue re-read
-inherit that floor from their frame. A frame with NO estimate keeps the old rule: the
-`CROP_MIN_DIM` 1024 floor at encode time. A source below `WARN_DPI` 150 (with
-`DPI_TOLERANCE` 0.10) gets one "The image is about X dpi" warning — the lowest estimate on
-the page, because every crop comes out of the same upload — and `regions[].dpi`
-carries every estimate (a whole-page read has no region entry, so its dpi lives in the
-warning only).
-
-Why upscaling at all, when it adds no information: both models read small print better with
-more pixels per glyph. Without any upscale the 608 px cheques lost a date, an amount,
-addresses and drawer names. But the ×2 upscale breaks something else — not the reading of
-fields but the transcript's label/value RUN, so `anchor_parents` returns nothing and the
-model's unanchored guess (first name and father's name exchanged) is what gets published;
-the same crop at ×1.6 returns all four names. 300 dpi is the ~1024 px a card had under the
-old floor, i.e. the size the corpus was tuned on. Cost of the target: +38 % Anthropic input
-tokens, all of it on 100 dpi cheques upscaled to the 1568 cap; Ollama tokens unchanged (it
-resizes internally).
 
 ## 2a. Geometry gate, classifier, triage (`triage.py`, `reading/classify.py`)
 
@@ -279,6 +248,38 @@ One side effect of typed reads and its rule: read with the card's typed schema, 
 laminated card got an expiry equal to its issue date — hence `postprocess` nulls an expiry
 equal to the issue date, and any expiry at all once the label gate has seen an old-card
 label and NO printed בתוקף עד (§5).
+
+## 2b. Resolution (`resolution.py`, `cropping.normalize`, applied after the classifier)
+
+A file has no physical size and its dpi tag cannot be trusted, so a frame's dpi is pixels
+over a KNOWN width: the scanned PAGE's first (A4 = 297 mm, whenever the frame is part of a
+paper-shaped page, `PAPER_ASPECT` 1.29–1.45), else the sure classifier kind's (`CARD_MM`
+85.6, a passport's horizontal edge 125 mm or 250 for a side-by-side spread, `CHEQUE_MM` 160,
+the old sefach strip 210), else unknown. Page first because the kind estimate ran 2–2.5×
+high wherever the detector box is wider than the document (a wallet with two cards, a
+passport in its cover, a "rest of the page" box) and would have resampled a 300 dpi scan
+down to ~100; the page estimate hit 100/150/300 on every scan. A detector box of a deskewed
+frame is corrected back to the rectangle (`document_long_edge_px`).
+
+Every frame with a dpi is resampled to `TARGET_DPI` 300 (LANCZOS, both ways,
+`RESAMPLE_TOLERANCE` 0.05) and sent with no pixel floor (`encode_floor` 0); the sefach
+cells, the old-sheet halves, the drawer block, the rotated retries and the rescue re-read
+inherit that floor from their frame. A frame with NO estimate keeps the old rule: the
+`CROP_MIN_DIM` 1024 floor at encode time. A source below `WARN_DPI` 150 (with
+`DPI_TOLERANCE` 0.10) gets one "The image is about X dpi" warning — the lowest estimate on
+the page, because every crop comes out of the same upload — and `regions[].dpi`
+carries every estimate (a whole-page read has no region entry, so its dpi lives in the
+warning only).
+
+Why upscaling at all, when it adds no information: both models read small print better with
+more pixels per glyph. Without any upscale the 608 px cheques lost a date, an amount,
+addresses and drawer names. But the ×2 upscale breaks something else — not the reading of
+fields but the transcript's label/value RUN, so `anchor_parents` returns nothing and the
+model's unanchored guess (first name and father's name exchanged) is what gets published;
+the same crop at ×1.6 returns all four names. 300 dpi is the ~1024 px a card had under the
+old floor, i.e. the size the corpus was tuned on. Cost of the target: +38 % Anthropic input
+tokens, all of it on 100 dpi cheques upscaled to the 1568 cap; Ollama tokens unchanged (it
+resizes internally).
 
 ## 3. Two-stage extraction per crop (`reading/`)
 
@@ -468,7 +469,7 @@ and `postprocess` sits strictly below both.
 ### 6a. Spaced IDs on crops — two guards in `assemble.py`
 
 Applied in `pipeline._run`'s sefach loop for both backends. Read from its own crop, the
-spaced ID of an old laminated card or old-layout sefach ("3 0836156 7") comes back with its
+spaced ID of an old laminated card or old-layout sefach ("1 2345678 2") comes back with its
 flanking digits swapped, and about one misread in six lands on a number that PASSES the
 check digit.
 
@@ -553,7 +554,7 @@ licence > foreign passport > sefach > card back > disability card > other > cheq
 cheque back > unreadable — a disability card never outranks a real identity document); a
 region whose ID differs from the primary is a different person and
 is skipped; sefach / card-back may only fill gaps, never override — the card face is
-authoritative. A single detector box covering > 80 % of the page (`WHOLE_IMAGE_AREA`) means
+authoritative. A single detector box covering > 80 % of the page (the `WHOLE_IMAGE_AREA` ratio) means
 the image IS the document: the whole image is read with that label. A region the model
 cannot read (`ExtractionError`) becomes a warning plus an `unreadable` `regions[]` entry,
 not a 502; when every region fails the page is read once uncropped (warning "the whole page
@@ -691,8 +692,8 @@ cd engine
 ```
 
 `tests/` never calls a model: `conftest.py` has an autouse fixture that replaces
-`orientation.detect_rotation` — `cropping.cut` asks it on every crop, so without the fixture
-every `pipeline.run()` in the suite would run the real rapidocr engine. A test that needs a
+`cropping.detect_rotation` (the name `cut` calls) — `cut` asks it on every crop, so without
+the fixture every `pipeline.run()` in the suite would run the real rapidocr engine. A test that needs a
 particular rotation overrides that fixture rather than removing it, and
 `tests/test_layering.py` fails the suite if a new module imports across its tier.
 

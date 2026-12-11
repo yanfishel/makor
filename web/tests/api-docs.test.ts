@@ -87,6 +87,9 @@ describe("api reference", () => {
     for (const e of ENDPOINTS) { expect(en.docs.endpoints).toHaveProperty(e.key); expect(he.docs.endpoints).toHaveProperty(e.key); }
     for (const e of ERROR_CODES) { expect(en.docs.errors).toHaveProperty(e.key); expect(he.docs.errors).toHaveProperty(e.key); }
   });
+  it("lists the invite-only refusal a signed-in session without an invitation gets, as docs/api.md does", () => {
+    expect(ERROR_CODES).toContainEqual({ status: 403, code: "INVITE_REQUIRED", key: "INVITE_REQUIRED" });
+  });
   it("renders the tables, the example and LTR code blocks", () => {
     const html = renderToStaticMarkup(createElement(ApiDocs, { m: he.docs, siteUrl: "https://makor.example" }));
     for (const e of ENDPOINTS) expect(html).toContain(e.path.replace(/&/g, "&amp;"));

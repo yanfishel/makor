@@ -276,8 +276,9 @@ the response envelope changes, it has to be corrected there too.
 ## Handlers
 
 Every API route is a pure `handleX(request, deps)` wired by a thin `route.ts`
-(`extract-handler.ts`, `usage-handlers.ts`, `keys-handlers.ts`, `settings-handlers.ts`,
-`admin-handlers.ts`, `clients-handlers.ts`, `registries-handlers.ts`; `lib/read-deps.ts` builds the deps).
+(`extract-handler.ts`, `extract-stream-handler.ts`, `usage-handlers.ts`, `keys-handlers.ts`,
+`settings-handlers.ts`, `admin-handlers.ts`, `invitations-handlers.ts`, `clients-handlers.ts`,
+`reports-handlers.ts`, `registries-handlers.ts`; `lib/read-deps.ts` builds the deps).
 
 `lib/registries-handlers.ts`: `GET /api/registries` (session-only, any signed-in user — the
 settings tab shows the run state to everyone) returns the run state and every source's last
@@ -347,8 +348,8 @@ session-only; `/api/settings/engine-models` proxies the engine's `GET
 no backend is chosen (`lib/engine-label.ts` is the same precedence as a value the UI can
 print, so the page under the heading and the request cannot disagree).
 
-The settings page is three `LineTabs` — Anthropic key / Engine (backend, cloud model, local
-model) / Storage — with `?tab=key|engine|storage` picking the initial one; inactive tabs are
+The settings page is four `LineTabs` — Anthropic key / Engine (backend, cloud model, local
+model) / Storage / Registries — with `?tab=key|engine|storage|registries` picking the initial one; inactive tabs are
 unmounted, so the e2e clicks a tab before its controls. The Engine tab opens with an "in
 effect" block (backend, model, engine reachability, each marked engine default / your
 choice) and a "Reset to engine defaults" button that nulls backend + both models; the
@@ -366,7 +367,7 @@ into `documents.cost_usd` — null for an Ollama call or a model missing from th
 a partial sum. Anthropic publishes no pricing API: the table is updated by hand and the date
 bumped with it; the `/api-reference` "Cost figures" section shows that date and says the figure is an
 estimate, the account's usage page being the bill. The documents table shows tokens as `in /
-out` and the cost after Latency (3 decimals, a cheque is a few cents); the dashboard's fifth
+out` (the latency a second line under them) and the cost after them (3 decimals, a cheque is a few cents); the dashboard's fifth
 tile is the 30-day cost with the all-time total as its hint and the admin stats dialog a "30
 days / total" line, both at 2 decimals (`dashboardStats().costUsd`, `formatCost(usd,
 digits)`).
@@ -513,7 +514,7 @@ own clients, a deleted manager's group), `/api/admin/reports/:ownerId[/documents
 also for an id with no `users` row. `/app/reports` (admin nav) and `/app/reports/:ownerId` render them
 (the breadcrumb names the owner by address, or as the deleted manager, through `NameCrumb`; the page is a 404 for an id that is neither a user nor a deleted manager with clients or client documents;
 a deleted manager's former id appears only in the link target, never as text).
-The owner reads the same `ReportTable` under the client list on `/app/clients` (`linkClients`: a live client's
+The owner reads the same `ReportTable` in the Report tab of `/app/clients` (`linkClients`: a live client's
 name opens its page; a deleted client stays listed while it has documents in the period, so the lines add up to
 the total), and a client's page shows that client's line. The UI's period is the viewer's local days (this month
 by default), sent as UTC days; the API's default is the UTC month. Rows are bucketed per (owner,
@@ -541,9 +542,11 @@ pending row can be revoked behind an `AlertDialog`, and every outcome — succes
 error code — is a `sonner` toast, never inline text. The users tab (`UsersPanel`) shows each
 row's role (and a manager's key policy) and who pays for its documents (`payer`, from `chooseKey`:
 trial, own key, unlimited, or key required); its row menu offers the stats dialog, "Make manager" /
-"Make user" behind an `AlertDialog` for every row but the admin's, a manager's other key policy, and
-"Delete user" in clerk mode for every row but the admin's own, behind an `AlertDialog` that names the
-account's stored document count before it is asked to confirm.
+"Make user" behind an `AlertDialog` for every row but the admin's, a manager's other key policy and
+Report (`/app/reports/:id`), and "Delete user" in clerk mode for every row but the admin's own, behind an
+`AlertDialog` that names the account's stored document count (for a manager: that their own documents go,
+and that their clients are deleted while the clients' history stays in the reports) before it is asked to
+confirm. The table's "Own documents" column counts documents without a client.
 
 `DATA_DIR/registries.sqlite3` is a separate SQLite file from `makor.sqlite3`: it is large
 and entirely rebuildable, so it carries no migrations — each loader creates its own tables at
@@ -648,8 +651,10 @@ the git-ignored `samples/` folder — no file is named in the spec and nothing i
 the type it turns out to be (the result is checked through `[data-doc-family]`) nor whether the
 detector splits it into regions: a document photographed edge to edge is read whole and draws no
 box, so the click-to-zoom guard runs on whichever upload (the image or the PDF) drew one, and the
-test carries a `not run` annotation when neither did — and skips itself when the folder is empty or
-absent; `registries.spec.ts` only renders the search page and the settings tab, and never
+test carries a `not run` annotation when neither did; its second test creates a client and a client key,
+extracts through that key, checks that neither the owner's key nor the client key reads an unstored
+result and that the client key gets `403` on the settings, finds the document in the client's report
+and deletes the client (its key then answers `401`); both skip when the folder is empty or absent; `registries.spec.ts` only renders the search page and the settings tab, and never
 presses "Refresh all" (that would download the live registries).
 
 `next build` type-checks only what the app imports, so `npm run typecheck` is the one that

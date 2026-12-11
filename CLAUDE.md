@@ -129,10 +129,10 @@ Invariants (reasoning and thresholds in `docs/engine-pipeline.md`):
   left switched off. Already failed: flattening, grey, JPEG 100, upscaling, CLAHE, unsharp,
   denoising, bilateral, Otsu.
 - **Detection is deterministic** (OpenCV); the model detector runs only when it finds
-  nothing, and that fallback lives in `pipeline.py` (`regions` may not import `reading`).
+  nothing (Ollama only), and that fallback lives in `pipeline.py` (`regions` may not import `reading`).
   Labels are conservative: a wrong label costs a repeated call, `None` costs nothing.
-- **Crops come from the ORIGINAL image** with a 3 % margin, never from a downscaled page;
-  `cut` never upscales.
+- **Crops come from the full-resolution page** (capped only at ingest) with a 3 % margin, never
+  from the model-size copy; `cut` never upscales.
 - **Deskew fires between 12° and 30°** only. Orientation (`orientation.py`, RapidOCR's text-line angle
   classifier, never its recogniser) is gated, abstains by default, and is decided **per
   crop, not per page**.
@@ -184,7 +184,7 @@ Next.js 16 App Router, TypeScript strict, Drizzle + better-sqlite3, next-intl en
 public surface; detail in `docs/web-app.md`.
 
 - **Every API route is a pure `handleX(request, deps)` (`handleX(request, id, deps)` with a path
-  id) wired by a thin `route.ts`** (`lib/*-handler(s).ts`; `lib/read-deps.ts` builds the deps). Pages are server components
+  id, one argument per path id) wired by a thin `route.ts`** (`lib/*-handler(s).ts`; `lib/read-deps.ts` builds the deps). Pages are server components
   calling `lib/` directly.
 - `handleExtract` is one chain: principal (`lib/auth.ts` — `Bearer ak_…` first, then the Clerk
   session, then the implicit `local` user in none mode) → request budget → mode (`lib/mode.ts` — `chooseKey`, the one
@@ -330,8 +330,9 @@ public surface; detail in `docs/web-app.md`.
 
 Document photos are sensitive personal data (Israeli Privacy Protection Law, Amendment 13).
 
-- Images are processed **in memory only** — never write uploads to disk, never log request
-  bodies, field values or base64. The `makor.usage` logger carries token counts and timings
+- Images are processed **in memory only** — our code never writes an upload to disk (Starlette's
+  own spooling of a part over 1 MB to a temporary file deleted with the request is the one
+  exception, and the privacy policy states it); never log request bodies, field values or base64. The `makor.usage` logger carries token counts and timings
   only.
 - Test images live in the git-ignored `samples/`; never commit real documents and **never
   name one** — not in code, comments, tests, docs, commit messages, issues, pull requests or

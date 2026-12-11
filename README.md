@@ -72,7 +72,9 @@ Companies — which the app downloads and searches locally.
 </picture>
 
 - **Nothing is read blind.** OpenCV finds each document; one thumbnail call a frame decides
-  whether and how it is read, so a page with no document costs at most one call.
+  whether and how it is read, so a page with no document is rejected on its geometry with no
+  call, or costs one thumbnail call per candidate (a single one for the page when there are three
+  or more).
 - **Full resolution.** Every document is cut from the original image, deskewed and oriented
   per crop, and resampled to 300 dpi from an estimate of its physical size.
 - **Two readers, one schema.** Ollama transcribes the lines first, then fills a flat schema
@@ -168,7 +170,8 @@ read it. Copy [`.env.example`](.env.example); its comments carry the generate co
   lists: a new variable needs its line there too.
 - Every other engine knob (`MAKOR_MAX_CONCURRENCY`, `MAKOR_MAX_QUEUE`, `MAKOR_TARGET_DPI`,
   `MAKOR_ANTHROPIC_EFFORT`, `MAKOR_OLLAMA_KEEP_ALIVE` — which compose pins to `-1`) has its
-  default and its reason in [`engine/app/config.py`](engine/app/config.py). `scripts/run.sh`
+  default and its reason in [`engine/app/config.py`](engine/app/config.py); `scripts/run.sh` passes
+  them through, while compose needs an `environment:` line for one first. `scripts/run.sh`
   also reads `ENGINE_PORT` / `WEB_PORT`; a bare `npm run dev` reads
   [`web/.env.example`](web/.env.example)'s variables from `web/.env`.
 
