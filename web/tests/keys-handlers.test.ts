@@ -9,6 +9,8 @@ import { createApiKey } from "@/lib/api-keys";
 import type { Principal } from "@/lib/auth";
 import type { ReadDeps } from "@/lib/usage-handlers";
 import { handleCreateKey, handleListKeys, handleRevokeKey } from "@/lib/keys-handlers";
+import { createClient, deleteClient } from "@/lib/clients";
+import { ensureUser, updateUser } from "@/lib/users";
 
 const session: Principal = { userId: "local", apiKeyId: null, clientId: null, via: "session" };
 const viaKey: Principal = { userId: "local", apiKeyId: "k", clientId: null, via: "api" };
@@ -55,5 +57,37 @@ describe("DELETE /api/keys/:id and client keys", () => {
     const res = await handleRevokeKey(new Request("http://x/api/keys/x", { method: "DELETE" }), ck.id, deps);
     expect(res.status).toBe(404);
     expect(db.$client.prepare("select revoked_at r from api_keys where id = ?").get(ck.id)).toEqual({ r: null });
+  });
+});
+
+describe("an owner's key list", () => {
+  const NOW = new Date("2026-12-11T00:00:00Z");
+  const list = async (deps: ReadDeps) => (await handleListKeys(new Request("http://x/api/keys"), deps)).json();
+  it("names each key's client, own keys as none, and offers the live clients to issue keys for", async () => {
+    const { db, deps } = setup();
+    ensureUser(db, "local", NOW); // the first user is the admin
+    const acme = createClient(db, "local", { name: "Acme Ltd", note: null }, NOW);
+    const gone = createClient(db, "local", { name: "Gone Ltd", note: null }, NOW);
+    createApiKey(db, "local", "mine", NOW);
+    createApiKey(db, "local", "acme ci", NOW, acme.id);
+    createApiKey(db, "local", "gone ci", NOW, gone.id);
+    deleteClient(db, "local", gone.id, NOW);
+    const body = await list(deps);
+    expect(body.keys.map((k: { name: string; clientId: string | null; clientName: string | null; clientDeleted: boolean }) => [k.name, k.clientName, k.clientDeleted]).sort()).toEqual([["acme ci", "Acme Ltd", false], ["gone ci", "Gone Ltd", true], ["mine", null, false]]);
+    expect(body.clients).toEqual([{ id: acme.id, name: "Acme Ltd" }]);
+  });
+  it("leaves a user's list as it was: own keys only, no clients", async () => {
+    const { db, deps } = setup();
+    ensureUser(db, "boss", NOW);
+    ensureUser(db, "local", NOW);
+    updateUser(db, "local", { role: "manager" });
+    const acme = createClient(db, "local", { name: "Acme Ltd", note: null }, NOW);
+    createApiKey(db, "local", "mine", NOW);
+    createApiKey(db, "local", "acme ci", NOW, acme.id);
+    updateUser(db, "local", { role: "user" });
+    const body = await list(deps);
+    expect(body.keys.map((k: { name: string }) => k.name)).toEqual(["mine"]);
+    expect(body.clients).toBeNull();
+    expect("clientName" in body.keys[0]).toBe(false);
   });
 });

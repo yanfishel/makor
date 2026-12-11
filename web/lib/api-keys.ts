@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { desc, eq, and, isNull, count, type SQL } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { apiKeys } from "@/lib/db/schema";
+import { apiKeys, clients } from "@/lib/db/schema";
 
 export const API_KEY_RE = /^ak_[A-Za-z0-9_-]{32,}$/;
 
@@ -35,6 +35,18 @@ const scope = (userId: string, clientId: string | null): SQL | undefined =>
 
 export function listApiKeys(db: Db, userId: string, clientId: string | null = null): ApiKeyMeta[] {
   return db.select(META).from(apiKeys).where(scope(userId, clientId)).orderBy(desc(apiKeys.createdAt), desc(apiKeys.id)).all();
+}
+
+/** A key on an owner's list: whose it is — the account's own (clientId null) or a client's, by name (a deleted client's
+ * keys stay listed, revoked with it). */
+export type OwnerKeyMeta = ApiKeyMeta & { clientId: string | null; clientName: string | null; clientDeleted: boolean };
+
+/** An admin's or manager's keys page: their own keys and every client's, newest first. */
+export function listOwnerKeys(db: Db, userId: string): OwnerKeyMeta[] {
+  return db.select({ ...META, clientId: apiKeys.clientId, clientName: clients.name, clientDeletedAt: clients.deletedAt })
+    .from(apiKeys).leftJoin(clients, and(eq(clients.id, apiKeys.clientId), eq(clients.ownerId, userId))).where(eq(apiKeys.userId, userId))
+    .orderBy(desc(apiKeys.createdAt), desc(apiKeys.id)).all()
+    .map(({ clientDeletedAt, ...k }) => ({ ...k, clientName: k.clientId ? k.clientName : null, clientDeleted: Boolean(k.clientId && clientDeletedAt) }));
 }
 
 export function activeKeyCount(db: Db, userId: string, clientId: string | null = null): number {

@@ -125,9 +125,14 @@ test("local mode: extract → dashboard → key → API → revoke", async ({ pa
   await expect(page.locator("[data-doc-family]").first()).toBeVisible();
 
   const keyName = `e2e-${Date.now()}`;
+  // New key opens a dialog; the local user is the admin, so it must say who uses the key — here, itself.
   await page.goto("/app/keys");
-  await page.getByPlaceholder(/name/i).fill(keyName);
-  await page.getByRole("button", { name: /create/i }).click();
+  await page.getByRole("button", { name: /new key/i }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByPlaceholder(/name/i).fill(keyName);
+  await expect(dialog.getByRole("button", { name: /create/i })).toBeDisabled();
+  await dialog.getByLabel(/who uses it/i).selectOption("self");
+  await dialog.getByRole("button", { name: /create/i }).click();
   const token = (await page.locator('[data-slot="key-reveal"] code').textContent())!.trim();
   expect(token.startsWith("ak_")).toBe(true);
 

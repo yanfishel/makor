@@ -483,7 +483,11 @@ re-promotion, a revoked one never. Every document query takes a `Scope` (`lib/do
 `{ userId, clientId }`, `ownScope` = `clientId` null), so own keys see only `client_id IS NULL` and a client key
 only its client's documents and stored results — the one wider read is an owner's documents page and dashboard
 (`listOwnerDocuments`, `dashboardStats` with `clientId: "*"`: own and every client's rows, metadata only, by user id);
-`/api/keys*` lists and revokes the account's own keys only. A client key extracts as the
+`/api/keys*` creates and revokes the account's own keys only; its list (`GET /api/keys`) gives an admin or manager
+their clients' keys too (`listOwnerKeys`, each with its client) and the live clients a key can be issued for
+(`clients`, null for anyone else). The keys page (`KeysPanel`) shows them with a Client column and filter, and its
+New key dialog makes an owner choose who uses the key — nothing chosen by default, a warning when it is their own —
+creating and revoking a client's key through `/api/clients/:id/keys*`. A client key extracts as the
 client (`documents.client_id`; `chooseKey` with `viaClient`, so the client's Anthropic key pays
 first), reads its client's counts from `/api/v1/usage` (trial fields null), and gets `403
 CLIENT_KEY_FORBIDDEN` from `/api/v1/settings`: it works under the owner's settings but never reads

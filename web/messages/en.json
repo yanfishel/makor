@@ -135,7 +135,7 @@
     "confirmDelete": "Delete this stored result?",
     "deleteFailed": "Delete failed, try again."
   },
-  "keys": {
+  "keys": { "new": "New key", "newTitle": "New API key", "newText": "The key is shown once, right after it is created.", "nameLabel": "Name", "forLabel": "Who uses it", "forPlaceholder": "Choose…", "forSelf": "Myself", "selfWarning": "This key reads your own documents and changes your settings — never give it to a client.", "clientHint": "It reads and extracts only this client's documents, and cannot change settings.", "colClient": "Client", "ownKey": "Own", "ownKeys": "Own keys", "allKeys": "All keys", 
     "title": "API keys",
     "intro": "Use a key as `Authorization: Bearer ak_…` on /api/v1/*. It is shown once at creation.",
     "empty": "No API keys yet.",
