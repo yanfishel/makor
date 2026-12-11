@@ -433,8 +433,21 @@ it pending). Clerk is reached through `ClerkAdminPort` (`lib/clerk-admin.ts`), i
 `deps.clerkAdmin`; log lines carry Clerk's status and error code, never an address. The
 `Users` nav link and `/app/users` exist for admins only (a plain user gets 404).
 
-`/app/clients` (`ClientsPanel`: two `LineTabs` named by `?tab=` — **Clients**, the default, with the "New client" dialog and the list, each row carrying Edit and a `⋯` menu with Delete, the client page's own dialogs (`ClientEditDialog`, `ClientDeleteDialog`), applying each answer to the row in place; and **Report**, `ClientsReport`, the owner's full report, kept mounted while hidden) and `/app/clients/:id`
-(`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the shown-once token or unsaved edits. `ClientHeader` is the page's head: the name, the note, the payer chip, an Edit dialog for name and note that keeps what was typed when a save fails, and a `⋯` menu holding Delete. Under it three `LineTabs`, named by `?tab=` (replaced, never pushed; anything else lands on the report): **Report** (`ClientReport`: period, `StatTiles`, the payer split, the documents — kept mounted while hidden, so the period survives a switch), **API keys** (the name form opens from New key; `KeyReveal`) and **Anthropic key** (its input opens from a button; removing it asks first))
+`/app/clients` (`ClientsPanel`: the page header carries New client; two `LineTabs` named by `?tab=` — **Clients**, the
+default, the list with Edit and a `⋯` menu holding Delete on each row, and **Report**, `ClientsReport`, the owner's full
+report, kept mounted while hidden and refetched after a client changes. One dialog creates and edits
+(`ClientEditDialog`): name, note and the client's own Anthropic key — a saved key by its last four with Remove, a typed
+one replacing it — applied by one Save (`applyClientEdit`, `createClientAction` in `client-detail-state.ts`); a key
+Anthropic rejects keeps the client and leaves the dialog open on it with the error) and `/app/clients/:id`
+(`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the
+shown-once token. `ClientHeader` shows the name, the note and the payer chip; no editing — that is the list's. The
+period field sits over three `LineTabs` named by `?tab=` beside the period's `from`/`to` (replaced, never pushed;
+anything else lands on the report): **Report** (`ClientReport`: `StatTiles` and the payer split), **Documents**
+(`ReportDocuments`, paged) — both kept mounted while hidden — and **API keys** (the name form opens from New key;
+`KeyReveal`); Delete client is a button of its own at the bottom). In an owner's report a row's Documents goes to its
+page (`ownerDocumentsHref`: own documents to `/app/documents?from=&to=`, a live client to its documents tab); a row
+without one — a deleted client, or any row the admin reads on `/app/reports/:ownerId` for another owner — opens its
+documents, paged, in a side sheet. Both pages
 and their `Clients` nav link exist for the admin and managers (anyone else gets 404). The
 `PayerChip` names who pays for a client's extractions (`client` key, the owner's key, the server's
 key, or `none`, the destructive tone); its colours are `payerChipClass` in `lib/chip-tone.ts`.

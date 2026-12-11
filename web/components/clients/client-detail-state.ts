@@ -1,5 +1,6 @@
 import type { ClientListItem } from "@/components/clients/ClientsPanel";
 import type { ApiKeyMeta } from "@/lib/api-keys";
+import type { ClientMeta } from "@/lib/clients";
 import { jsonBody } from "@/lib/client-api";
 
 /** A client with its keys, as `GET /api/clients/:id` answers (minus `owner_key_last4`, held apart). */
@@ -25,18 +26,48 @@ export function markRevoked(d: Detail, keyId: string, at: Date): Detail {
   return { ...d, keys: d.keys.map((k) => (k.id === keyId ? { ...k, revokedAt: at.toISOString() } : k)), activeKeys: Math.max(0, d.activeKeys - 1) };
 }
 
-/** The edit dialog's Save: a name, and a change — compared trimmed, a blank note being no note (as the server stores it). */
-export const canSaveEdit = (d: Pick<Detail, "name" | "note">, name: string, note: string): boolean =>
-  name.trim() !== "" && (name.trim() !== d.name || (note.trim() || null) !== d.note);
+/** What the client dialog holds: name and note, a key typed to save (or replace the saved one), or the saved key marked to go. */
+export interface ClientEdit { name: string; note: string; keyInput: string; removeKey: boolean }
 
-export const saveAction = async (call: Call, id: string, d: Detail, name: string, note: string) =>
-  applyItem(d, await call<ClientListItem>(`/api/clients/${id}`, jsonBody("PATCH", { name: name.trim(), note: note.trim() })));
+const changedText = (d: Pick<ClientListItem, "name" | "note">, e: ClientEdit) => e.name.trim() !== d.name || (e.note.trim() || null) !== d.note;
 
-export const setKeyAction = async (call: Call, id: string, d: Detail, key: string) =>
-  applyItem(d, await call<ClientListItem>(`/api/clients/${id}/anthropic-key`, jsonBody("PUT", { key: key.trim() })));
+/** The dialog's Save: a name, and a change — name and note compared trimmed (a blank note is no note, as the server
+ * stores it), a key typed, or the saved key marked for removal. */
+export const canSaveEdit = (d: Pick<ClientListItem, "name" | "note" | "keyLast4">, e: ClientEdit): boolean =>
+  e.name.trim() !== "" && (changedText(d, e) || e.keyInput.trim() !== "" || (e.removeKey && d.keyLast4 !== null));
 
-export const removeKeyAction = async (call: Call, id: string, d: Detail) =>
-  applyItem(d, await call<ClientListItem>(`/api/clients/${id}/anthropic-key`, { method: "DELETE" }));
+/**
+ * One Save, in order: name and note when they changed, then the key — removed when marked (a typed key is then
+ * ignored), else put when one was typed (the server verifies it with Anthropic). Each answer is the client as it now
+ * stands, so a key step that fails still hands back the saved name, with the failure for the dialog to show.
+ */
+export async function applyClientEdit(call: Call, saved: ClientListItem, e: ClientEdit): Promise<{ item: ClientListItem; failure: unknown }> {
+  let item = saved;
+  try {
+    if (changedText(saved, e)) item = await call<ClientListItem>(`/api/clients/${saved.id}`, jsonBody("PATCH", { name: e.name.trim(), note: e.note.trim() }));
+    if (e.removeKey && saved.keyLast4) item = await call<ClientListItem>(`/api/clients/${saved.id}/anthropic-key`, { method: "DELETE" });
+    else if (e.keyInput.trim()) item = await call<ClientListItem>(`/api/clients/${saved.id}/anthropic-key`, jsonBody("PUT", { key: e.keyInput.trim() }));
+    return { item, failure: null };
+  } catch (failure) { return { item, failure }; }
+}
+
+/**
+ * Creates a client, then puts its key when one was typed. A rejected key does not undo the client: the answer carries
+ * the client as it now stands (`item`), so the dialog can stay open on it, as an edit, with the failure. Any other
+ * failure — the create itself — is thrown.
+ */
+export async function createClientAction(call: Call, e: ClientEdit): Promise<{ id: string; failure: unknown; item: ClientListItem | null }> {
+  const made = await call<ClientMeta>("/api/clients", jsonBody("POST", { name: e.name.trim(), ...(e.note.trim() ? { note: e.note.trim() } : {}) }));
+  if (!e.keyInput.trim()) return { id: made.id, failure: null, item: null };
+  try {
+    await call(`/api/clients/${made.id}/anthropic-key`, jsonBody("PUT", { key: e.keyInput.trim() }));
+    return { id: made.id, failure: null, item: null };
+  } catch (failure) {
+    const d = await call<Detail & { owner_key_last4: string | null }>(`/api/clients/${made.id}`);
+    const item: ClientListItem = { id: d.id, name: d.name, note: d.note, keyLast4: d.keyLast4, createdAt: d.createdAt, updatedAt: d.updatedAt, deletedAt: d.deletedAt, payer: d.payer, activeKeys: d.activeKeys };
+    return { id: made.id, failure, item };
+  }
+}
 
 export async function createKeyAction(call: Call, id: string, d: Detail, name: string): Promise<{ detail: Detail; token: string }> {
   const made = await call<{ token: string; key: ApiKeyMeta }>(`/api/clients/${id}/keys`, jsonBody("POST", { name }));

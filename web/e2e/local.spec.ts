@@ -208,8 +208,7 @@ test("local mode: client → client key → extract → report", async ({ page, 
   expect(await ownTotal()).toBe(before);
 
   await page.goto(`/app/clients/${clientId}`);
-  await page.getByRole("button", { name: /more actions/i }).click();
-  await page.getByRole("menuitem", { name: /delete client/i }).click();
+  await page.getByRole("button", { name: /delete client/i }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /delete client/i }).click();
   await expect(page).toHaveURL(/\/app\/clients$/);
   const after = await request.get("/api/v1/usage", { headers: auth });

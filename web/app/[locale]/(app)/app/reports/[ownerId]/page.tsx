@@ -34,7 +34,7 @@ export default async function OwnerReportPage({ params }: { params: Promise<{ lo
   return (
     <div className="space-y-6">
       <PageHeader title={t("ownerTitle")} description={<>{owner ? <bdi dir="ltr" lang="en">{owner.email ?? ownerId}</bdi> : t("deletedManager")} — {t("ownerIntro")}</>} />
-      <ReportPanel reportUrl={base} docsUrl={`${base}/documents`} locale={locale} perspective={ownerId === user.userId ? "self" : "other"} />
+      <ReportPanel reportUrl={base} docsUrl={`${base}/documents`} locale={locale} perspective={ownerId === user.userId ? "self" : "other"} linkClients={ownerId === user.userId} />
     </div>
   );
 }

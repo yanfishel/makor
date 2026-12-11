@@ -1,6 +1,6 @@
 "use client";
 import { KeyRound, Plus } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -9,40 +9,44 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { KeyReveal } from "@/components/KeyReveal";
 import { LineTab, LineTabs, LineTabsContent, LineTabsList } from "@/components/LineTabs";
-import { ClientHeader } from "@/components/clients/ClientHeader";
-import { PayerChip } from "@/components/clients/PayerChip";
+import { ClientDeleteDialog, ClientHeader } from "@/components/clients/ClientHeader";
 import type { Detail } from "@/components/clients/client-detail-state";
 import { CLIENT_TABS, type ClientTab } from "@/components/clients/client-tabs";
 import { cn } from "@/lib/utils";
 
 export interface ClientDetailViewProps {
   client: Detail; ownerLast4: string | null;
-  /** The report tab's content (it fetches on its own). It stays mounted while another tab shows, so its period and figures survive. */
-  report: ReactNode;
+  /** The period field: over the tabs, since the report and the documents both read it. */
+  period: ReactNode;
+  /** The report and documents tabs' content (each fetches on its own). Both stay mounted while another tab shows, so
+   * the figures and the page of documents survive a switch. */
+  report: ReactNode; documents: ReactNode;
   tab: ClientTab; onTab: (tab: ClientTab) => void;
-  name: string; note: string; keyInput: string; keyName: string; fresh: string | null; error: string | null; editError: string | null; busy: boolean;
-  editOpen: boolean; keyFormOpen: boolean; anthropicFormOpen: boolean;
-  onEditOpen: (open: boolean) => void; onKeyFormOpen: (open: boolean) => void; onAnthropicFormOpen: (open: boolean) => void;
-  onName: (v: string) => void; onNote: (v: string) => void; onKeyInput: (v: string) => void; onKeyName: (v: string) => void;
-  onSave: () => void; onSetKey: () => void; onRemoveKey: () => void; onCreateKey: () => void; onRevoke: (keyId: string) => void; onDelete: () => void;
+  keyName: string; fresh: string | null; error: string | null; busy: boolean; keyFormOpen: boolean;
+  onKeyFormOpen: (open: boolean) => void; onKeyName: (v: string) => void; onCreateKey: () => void; onRevoke: (keyId: string) => void; onDelete: () => void;
 }
 
 /** The client page's markup, pure over its props: the state, and the calls that change it, live in `ClientDetail`. */
 export function ClientDetailView(p: ClientDetailViewProps) {
   const t = useTranslations("clients");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { client, error, tab } = p;
-  const label: Record<ClientTab, string> = { report: t("tabReport"), keys: t("tabKeys", { n: client.activeKeys }), anthropic: t("tabAnthropic") };
+  const label: Record<ClientTab, string> = { report: t("tabReport"), documents: t("tabDocuments"), keys: t("tabKeys", { n: client.activeKeys }) };
   return (
     <div className="space-y-6">
-      <ClientHeader client={client} ownerLast4={p.ownerLast4} name={p.name} note={p.note} error={p.editError} busy={p.busy} editOpen={p.editOpen}
-        onName={p.onName} onNote={p.onNote} onEditOpen={p.onEditOpen} onSave={p.onSave} onDelete={p.onDelete} />
+      <ClientHeader client={client} ownerLast4={p.ownerLast4} />
       {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
+      {p.period}
       <LineTabs value={tab} onValueChange={(v) => p.onTab(v as ClientTab)} className="gap-6">
         <LineTabsList>{CLIENT_TABS.map((k) => <LineTab key={k} value={k}>{label[k]}</LineTab>)}</LineTabsList>
         <LineTabsContent value="report" forceMount className="data-[state=inactive]:hidden">{p.report}</LineTabsContent>
+        <LineTabsContent value="documents" forceMount className="data-[state=inactive]:hidden">{p.documents}</LineTabsContent>
         <LineTabsContent value="keys"><KeysTab {...p} /></LineTabsContent>
-        <LineTabsContent value="anthropic"><AnthropicTab {...p} /></LineTabsContent>
       </LineTabs>
+      <div className="flex justify-end border-t border-border pt-6">
+        <Button type="button" variant="outline" className="text-destructive" disabled={p.busy} onClick={() => setConfirmDelete(true)}>{t("delete")}</Button>
+        <ClientDeleteDialog open={confirmDelete} name={client.name} onOpenChange={setConfirmDelete} onConfirm={p.onDelete} />
+      </div>
     </div>
   );
 }
@@ -96,41 +100,6 @@ function KeysTab(p: ClientDetailViewProps) {
               </TableRow>
             ))}</TableBody>
           </Table>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AnthropicTab(p: ClientDetailViewProps) {
-  const t = useTranslations("clients");
-  const ta = useTranslations("app");
-  const { client, busy } = p;
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <PayerChip payer={client.payer} clientLast4={client.keyLast4} ownerLast4={p.ownerLast4} />
-        {client.keyLast4 && <span>{t("keySaved", { last4: client.keyLast4 })}</span>}
-      </div>
-      <p className="max-w-2xl text-[13px] text-muted-foreground">{t(client.keyLast4 ? "keyIntroSet" : "keyIntro")}</p>
-      {p.anthropicFormOpen ? (
-        <form onSubmit={(e) => { e.preventDefault(); p.onSetKey(); }} className="flex flex-wrap gap-2">
-          <Input type="password" autoComplete="off" value={p.keyInput} onChange={(e) => p.onKeyInput(e.target.value)} placeholder={t("keyPlaceholder")} aria-label={t("anthropicKey")} dir="ltr" lang="en" className="max-w-xs font-mono" autoFocus />
-          <Button type="submit" disabled={busy || !p.keyInput.trim()}>{t(client.keyLast4 ? "keyReplace" : "keySave")}</Button>
-          <Button type="button" variant="outline" onClick={() => p.onAnthropicFormOpen(false)}>{ta("cancel")}</Button>
-        </form>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" disabled={busy} onClick={() => p.onAnthropicFormOpen(true)}>{t(client.keyLast4 ? "keyReplace" : "setKey")}</Button>
-          {client.keyLast4 && (
-            <AlertDialog>
-              <AlertDialogTrigger asChild><Button type="button" variant="outline" disabled={busy}>{t("keyRemove")}</Button></AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader><AlertDialogTitle>{t("keyRemove")}</AlertDialogTitle><AlertDialogDescription>{t("confirmRemoveKey")}</AlertDialogDescription></AlertDialogHeader>
-                <AlertDialogFooter><AlertDialogCancel>{ta("cancel")}</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={p.onRemoveKey}>{t("keyRemove")}</AlertDialogAction></AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          )}
         </div>
       )}
     </div>

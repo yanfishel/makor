@@ -90,16 +90,27 @@ function TotalsCells({ totals, locale, perspective }: { totals: Totals; locale: 
   );
 }
 
+/** A row's Documents: a link to the row's page when it has one, else a button for the caller's list; a row without
+ * documents gets a disabled button, never a link to an empty page. */
+function DocumentsAction({ row, href, active, onSelect }: { row: ReportRow; href: string | null; active: boolean; onSelect?: () => void }) {
+  const t = useTranslations("reports");
+  if (href) return <Button asChild variant="ghost" size="sm"><Link href={href}>{t("documents")}</Link></Button>;
+  if (!onSelect) return null;
+  return <Button type="button" variant={active ? "secondary" : "ghost"} size="sm" disabled={row.totals.docs === 0} onClick={onSelect}>{t("documents")}</Button>;
+}
+
 const Head = ({ labels }: { labels: ReactNode[] }) => <TableHeader><TableRow>{labels.map((h, i) => <TableHead key={i}>{h}</TableHead>)}</TableRow></TableHeader>;
 
 /**
  * Own documents and each client, then the total. `linkClients` links a client's name to its page (the owner's
- * view); `onSelect` adds a Documents button per row (the key is "own" or the client id) for the inline list.
+ * view). Each row's Documents opens its documents: a link where `documentsHref` gives the row a page (the owner's own
+ * documents page, a live client's documents tab), else a button calling `onSelect` with "own" or the client id.
  * "No clients yet" belongs to the whole table (with its total), never to a client's own line; the clients page
  * (`linkClients`) already says it in its own empty state, so the note is off there.
  */
-export function ReportTable({ rows, total, locale, perspective, linkClients = false, noClientsNote = !linkClients, selected = null, onSelect }: {
-  rows: ReportRow[]; total?: Totals; locale: string; perspective: Perspective; linkClients?: boolean; noClientsNote?: boolean; selected?: string | null; onSelect?: (key: string) => void;
+export function ReportTable({ rows, total, locale, perspective, linkClients = false, noClientsNote = !linkClients, selected = null, onSelect, documentsHref }: {
+  rows: ReportRow[]; total?: Totals; locale: string; perspective: Perspective; linkClients?: boolean; noClientsNote?: boolean; selected?: string | null;
+  onSelect?: (key: string) => void; documentsHref?: (row: ReportRow) => string | null;
 }) {
   const t = useTranslations("reports");
   const clientRows = rows.filter((r) => r.clientId !== null);
@@ -122,7 +133,7 @@ export function ReportTable({ rows, total, locale, perspective, linkClients = fa
                   <TotalsCells totals={r.totals} locale={locale} perspective={perspective} />
                   <TableCell className="whitespace-nowrap">{r.lastDocumentAt ? <LocalTime iso={r.lastDocumentAt} locale={locale} /> : "—"}</TableCell>
                   <TableCell className="text-end">
-                    {onSelect && <Button type="button" variant={selected === key ? "secondary" : "ghost"} size="sm" disabled={r.totals.docs === 0} onClick={() => onSelect(key)}>{t("documents")}</Button>}
+                    <DocumentsAction row={r} href={r.totals.docs > 0 ? documentsHref?.(r) ?? null : null} active={selected === key} onSelect={onSelect && (() => onSelect(key))} />
                   </TableCell>
                 </TableRow>
               );

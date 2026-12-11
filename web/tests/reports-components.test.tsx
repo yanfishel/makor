@@ -7,8 +7,9 @@ import en from "@/messages/en.json";
 import he from "@/messages/he.json";
 import { ReportDocumentsTable } from "@/components/reports/ReportDocuments";
 import { OwnersTable, PayerSplit, ReportTable } from "@/components/reports/ReportTable";
-import { shownScope } from "@/components/reports/ReportPanel";
+import { ownerDocumentsHref, shownScope } from "@/components/reports/ReportPanel";
 import { clientTiles } from "@/components/reports/ClientReport";
+import { rangeFromSearch } from "@/components/reports/period";
 import { StatTiles } from "@/components/StatTiles";
 import { createTranslator } from "next-intl";
 import type { OwnerSummary, ReportDocument, ReportRow, Totals } from "@/lib/reports";
@@ -166,7 +167,7 @@ describe("cached tokens", () => {
   });
 
   it("quotes with plain quotation marks in Hebrew", () => {
-    expect(he.reports.costHint + he.clients.reportIntro).not.toMatch(/[„“]/);
+    expect(he.reports.costHint).not.toMatch(/[„“]/);
   });
 });
 
@@ -215,5 +216,42 @@ describe("OwnersTable", () => {
     const html = wrap(<OwnersTable owners={[owner({ ownerId: "user_formerid9", email: null, role: null, keyPolicy: null, deleted: true })]} total={totals()} locale="en" />);
     expect(html).toContain('href="/app/reports/user_formerid9"');
     expect(html.match(/user_formerid9/g)).toHaveLength(1);
+  });
+});
+
+describe("the period an address names", () => {
+  const now = new Date(2026, 11, 11);
+  it("takes a well-formed from/to pair", () => {
+    expect(rangeFromSearch(new URLSearchParams("from=2026-11-01&to=2026-11-30&tab=documents"), now)).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+  });
+  it("falls back to this month on a missing, malformed or backwards bound", () => {
+    for (const q of ["", "from=2026-11-01", "from=2026-11-01&to=nope", "from=2026-12-05&to=2026-12-01"]) expect(rangeFromSearch(new URLSearchParams(q), now)).toEqual({ from: "2026-12-01", to: "2026-12-11" });
+  });
+});
+
+describe("where an owner's Documents button goes", () => {
+  const q = "from=2026-12-01&to=2026-12-11";
+  it("sends own documents to the documents page, filtered by the period", () => {
+    expect(ownerDocumentsHref(row({ clientId: null, name: null }), q)).toBe("/app/documents?from=2026-12-01&to=2026-12-11");
+  });
+  it("sends a live client to its page's documents tab, with the period", () => {
+    expect(ownerDocumentsHref(row(), q)).toBe("/app/clients/c1?tab=documents&from=2026-12-01&to=2026-12-11");
+  });
+  it("has no page for a deleted client", () => {
+    expect(ownerDocumentsHref(row({ deleted: true }), q)).toBeNull();
+  });
+});
+
+describe("ReportTable's Documents", () => {
+  const href = (r: ReportRow) => ownerDocumentsHref(r, "from=2026-12-01&to=2026-12-11");
+  it("is a link where the row has a page, and a button where it has not", () => {
+    const html = wrap(<ReportTable rows={[row(), row({ clientId: "c2", name: "Gone", deleted: true })]} locale="en" perspective="self" documentsHref={href} onSelect={() => {}} />);
+    expect(html).toMatch(/<a[^>]*href="\/app\/clients\/c1\?tab=documents&amp;from=2026-12-01&amp;to=2026-12-11"[^>]*>Documents<\/a>/);
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*>Documents<\/button>/);
+  });
+  it("is a disabled button, never a link, for a row without documents", () => {
+    const html = wrap(<ReportTable rows={[row({ totals: totals({ docs: 0, ok: 0, failed: 0 }) })]} locale="en" perspective="self" documentsHref={href} onSelect={() => {}} />);
+    expect(html).not.toContain("tab=documents");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Documents<\/button>/);
   });
 });

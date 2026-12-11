@@ -52,25 +52,29 @@ describe("the clients page's tab in the address", () => {
     for (const v of [null, "", "keys", "clients"]) expect(resolveClientsTab(v)).toBe("clients");
   });
   it("leaves the clients tab bare and names the report", () => {
-    expect(clientsTabUrl("/he/app/clients", "clients")).toBe("/he/app/clients");
-    expect(clientsTabUrl("/he/app/clients", "report")).toBe("/he/app/clients?tab=report");
+    expect(clientsTabUrl("/he/app/clients", "?tab=report", "clients")).toBe("/he/app/clients");
+    expect(clientsTabUrl("/he/app/clients", "", "report")).toBe("/he/app/clients?tab=report");
   });
 });
 
 const view = (over: Partial<ClientsPanelViewProps> = {}): ClientsPanelViewProps => ({
   data: { clients: [client({})], owner_key_last4: null }, failed: false, report: <div>REPORT</div>, tab: "clients", onTab: () => {},
-  createOpen: false, onCreateOpen: () => {}, name: "", note: "", onName: () => {}, onNote: () => {}, error: null, busy: false, onCreate: () => {},
-  editing: null, editError: null, onEdit: () => {}, onEditClose: () => {}, onSave: () => {},
+  dialog: null, edit: { name: "", note: "", keyInput: "", removeKey: false }, onEdit: () => {}, dialogError: null, busy: false,
+  onNew: () => {}, onOpenEdit: () => {}, onDialogClose: () => {}, onSubmit: () => {},
   deleting: null, onDelete: () => {}, onDeleteClose: () => {}, onConfirmDelete: () => {}, ...over,
 });
 
 describe("ClientsPanelView", () => {
-  it("opens on the clients tab: the list and New client, with the report mounted but hidden", () => {
+  it("heads the page with its title and New client, over the tabs", () => {
+    const html = wrap(<ClientsPanelView {...view()} />);
+    expect(html).toMatch(/<h1[^>]*>Clients<\/h1>/);
+    expect(html.indexOf(en.clients.new)).toBeLessThan(html.indexOf('role="tablist"'));
+  });
+  it("opens on the clients tab, with the report mounted but hidden", () => {
     const html = wrap(<ClientsPanelView {...view()} />);
     expect(html).toContain(">Clients<");
     expect(html).toContain(">Report<");
     expect(html).toContain("Acme Ltd");
-    expect(html).toContain(en.clients.new);
     expect(html).toMatch(/<div[^>]*data-state="inactive"[^>]*class="[^"]*data-\[state=inactive\]:hidden[^"]*"[^>]*>[\s\S]*?REPORT|<div[^>]*class="[^"]*data-\[state=inactive\]:hidden[^"]*"[^>]*data-state="inactive"[^>]*>[\s\S]*?REPORT/);
   });
   it("shows the report, not the list, on the report tab", () => {
@@ -124,9 +128,9 @@ describe("LTR islands", () => {
 });
 
 describe("ClientsReport", () => {
-  it("is the owner's full report with its intro and period (the tab names it, so no heading repeats it)", () => {
+  it("is the owner's full report with its period, and neither a heading nor an intro (the tab names it)", () => {
     const html = renderToStaticMarkup(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC"><TooltipProvider><ClientsReport locale="en" /></TooltipProvider></NextIntlClientProvider>);
-    expect(html).toContain(en.clients.reportIntro.split(" — ")[0]);
+    expect(html).not.toContain("Own documents, every client");
     expect(html).not.toContain("<h2");
     expect(html).toContain(en.reports.period);
   });

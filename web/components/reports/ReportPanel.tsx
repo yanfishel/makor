@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Range } from "@/components/DateRangeField";
 import { PeriodField } from "@/components/reports/PeriodField";
@@ -19,11 +20,20 @@ export function shownScope(rows: ReportRow[] | null, selected: string | null): s
   return selected !== null && rows?.some((r) => (r.clientId ?? OWN_KEY) === selected) ? selected : null;
 }
 
+/** Where an owner's Documents goes: own documents to the documents page, a live client to its page's documents tab,
+ * each with the period (`query`, from=&to=); a deleted client has no page. */
+export function ownerDocumentsHref(row: ReportRow, query: string): string | null {
+  if (row.clientId === null) return `/app/documents?${query}`;
+  return row.deleted ? null : `/app/clients/${row.clientId}?tab=documents&${query}`;
+}
+
 /**
- * One owner's report with its period: the whole table (own, every client, the total), and a row's Documents button
- * opens that scope's list below. `reportUrl` / `docsUrl` are the owner's routes or the admin's read-only ones. A
- * client's own page uses `ClientReport` instead. A new `version` refetches the same period in place (the owner changed a
- * client elsewhere on the page): the old figures stay until the new ones arrive, since the period has not changed.
+ * One owner's report with its period: the whole table (own, every client, the total). The owner's own report
+ * (`linkClients`) links each row's Documents to its page (`ownerDocumentsHref`); anything without a page — the admin
+ * reading another owner, a deleted client — opens the row's documents, paged, in a side sheet over the report.
+ * `reportUrl` / `docsUrl` are the owner's routes or the admin's read-only ones. A client's own page uses `ClientReport`.
+ * A new `version` refetches the same period in place (the owner changed a client elsewhere on the page): the old
+ * figures stay until the new ones arrive, since the period has not changed.
  */
 export function ReportPanel({ reportUrl, docsUrl, locale, perspective, linkClients = false, version = 0 }: {
   reportUrl: string; docsUrl: string; locale: string; perspective: Perspective; linkClients?: boolean; version?: number;
@@ -45,18 +55,27 @@ export function ReportPanel({ reportUrl, docsUrl, locale, perspective, linkClien
   }, [reportUrl, query, version]);
   const rows = data && [data.own, ...data.clients];
   const shown = shownScope(rows, selected);
+  const shownRow = rows?.find((r) => (r.clientId ?? OWN_KEY) === shown);
   return (
     <div className="space-y-4">
       <PeriodField range={range} onChange={setRange} locale={locale} />
       {failed ? <Alert variant="destructive"><AlertTitle>{t("loadFailed")}</AlertTitle></Alert>
         : !data || !rows ? <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
-        : <ReportTable rows={rows} total={data.total} locale={locale} perspective={perspective} linkClients={linkClients} selected={shown} onSelect={(k) => setSelected(shown === k ? null : k)} />}
-      {shown && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-medium">{t("documentsTitle")}</h3>
-          <ReportDocuments url={docsUrl} client={shown === OWN_KEY ? OWN_KEY : shown} query={query} locale={locale} perspective={perspective} />
-        </div>
-      )}
+        : <ReportTable rows={rows} total={data.total} locale={locale} perspective={perspective} linkClients={linkClients} selected={shown}
+            onSelect={setSelected} documentsHref={linkClients ? (r) => ownerDocumentsHref(r, query) : undefined} />}
+      <Sheet open={shown !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+        <SheetContent side={locale === "he" ? "left" : "right"} className="w-full gap-0 overflow-y-auto data-[side=left]:sm:max-w-3xl data-[side=right]:sm:max-w-3xl">
+          {/* The close button sits at the end corner: the header keeps clear of it, and a Latin name on a Hebrew page
+              is sized to its text so it starts where the page reads from, not under the button. */}
+          <SheetHeader className="pe-12">
+            <SheetTitle dir="auto" className="w-fit max-w-full">{shownRow ? shownRow.clientId === null ? t("own") : shownRow.name : t("documentsTitle")}</SheetTitle>
+            <SheetDescription>{t("documentsTitle")} · <bdi dir="ltr" lang="en">{range.from ?? "…"} – {range.to ?? "…"}</bdi></SheetDescription>
+          </SheetHeader>
+          <div className="px-4 pb-4">
+            {shown && <ReportDocuments url={docsUrl} client={shown === OWN_KEY ? OWN_KEY : shown} query={query} locale={locale} perspective={perspective} />}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

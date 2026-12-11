@@ -5,20 +5,20 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ReportPanel } from "@/components/reports/ReportPanel";
 import { EmptyState } from "@/components/EmptyState";
+import { PageHeader } from "@/components/PageHeader";
 import { LineTab, LineTabs, LineTabsContent, LineTabsList } from "@/components/LineTabs";
 import { ClientDeleteDialog, ClientEditDialog } from "@/components/clients/ClientHeader";
 import { PayerChip, type Payer } from "@/components/clients/PayerChip";
 import { CLIENTS_TABS, clientsTabUrl, resolveClientsTab, type ClientsTab } from "@/components/clients/client-tabs";
+import { applyClientEdit, createClientAction, type ClientEdit } from "@/components/clients/client-detail-state";
 import { Link, useRouter } from "@/i18n/routing";
 import { toast } from "sonner";
-import { ApiError, api, jsonBody } from "@/lib/client-api";
+import { ApiError, api } from "@/lib/client-api";
 import type { ClientMeta } from "@/lib/clients";
 
 /** A client as `GET /api/clients` lists it. */
@@ -62,72 +62,55 @@ export function ClientsTable({ clients, ownerLast4, onEdit, onDelete }: { client
 
 /**
  * The owner's full report: own documents, every client (a deleted one too while it has documents in the period, so
- * the lines add up to the total), the total, tokens, cost and the payer split, each client linked to its page. The
- * same table the admin reads about this owner on /app/reports/:ownerId.
+ * the lines add up to the total), the total, tokens, cost and the payer split; each row's Documents goes to its page.
+ * The same table the admin reads about this owner on /app/reports/:ownerId. The tab names it, so it has no heading.
  */
 export function ClientsReport({ locale, version = 0 }: { locale: string; version?: number }) {
-  const t = useTranslations("clients");
-  return (
-    <section className="space-y-4">
-      <p className="text-[13px] text-muted-foreground">{t("reportIntro")}</p>
-      <ReportPanel reportUrl="/api/reports" docsUrl="/api/reports/documents" locale={locale} perspective="self" linkClients version={version} />
-    </section>
-  );
+  return <ReportPanel reportUrl="/api/reports" docsUrl="/api/reports/documents" locale={locale} perspective="self" linkClients version={version} />;
 }
+
+/** Which client dialog is open: New client, or the edit of one listed client. */
+export type ClientDialog = { mode: "create" } | { mode: "edit"; client: ClientListItem };
+const NEW_CLIENT = { name: "", note: null, keyLast4: null };
+const BLANK: ClientEdit = { name: "", note: "", keyInput: "", removeKey: false };
 
 export interface ClientsPanelViewProps {
   data: { clients: ClientListItem[]; owner_key_last4: string | null } | null; failed: boolean;
   /** The report tab's content (it fetches on its own); kept mounted while the list shows, so its period survives. */
   report: ReactNode;
   tab: ClientsTab; onTab: (tab: ClientsTab) => void;
-  createOpen: boolean; onCreateOpen: (open: boolean) => void; name: string; note: string; onName: (v: string) => void; onNote: (v: string) => void;
-  error: string | null; busy: boolean; onCreate: () => void;
-  editing: ClientListItem | null; editError: string | null; onEdit: (c: ClientListItem) => void; onEditClose: () => void; onSave: () => void;
+  dialog: ClientDialog | null; edit: ClientEdit; onEdit: (patch: Partial<ClientEdit>) => void; dialogError: string | null; busy: boolean;
+  onNew: () => void; onOpenEdit: (c: ClientListItem) => void; onDialogClose: () => void; onSubmit: () => void;
   deleting: ClientListItem | null; onDelete: (c: ClientListItem) => void; onDeleteClose: () => void; onConfirmDelete: () => void;
 }
 
-/** The clients page, pure over its props: the list tab (New client, the clients with their row actions) and the report tab. */
+/** The clients page, pure over its props: its head with New client, the list tab (each row with its actions) and the report tab. */
 export function ClientsPanelView(p: ClientsPanelViewProps) {
   const t = useTranslations("clients");
-  const ta = useTranslations("app");
   const label: Record<ClientsTab, string> = { clients: t("tabClients"), report: t("tabReport") };
+  const editing = p.dialog?.mode === "edit" ? p.dialog.client : null;
   return (
-    <LineTabs value={p.tab} onValueChange={(v) => p.onTab(v as ClientsTab)} className="gap-6">
-      <LineTabsList>{CLIENTS_TABS.map((k) => <LineTab key={k} value={k}>{label[k]}</LineTab>)}</LineTabsList>
-      <LineTabsContent value="clients" className="space-y-4">
-        <div className="flex justify-end">
-          <Dialog open={p.createOpen} onOpenChange={p.onCreateOpen}>
-            <DialogTrigger asChild><Button><Plus />{t("new")}</Button></DialogTrigger>
-            <DialogContent>
-              <form onSubmit={(e) => { e.preventDefault(); p.onCreate(); }} className="space-y-4">
-                <DialogHeader><DialogTitle>{t("new")}</DialogTitle><DialogDescription>{t("newText")}</DialogDescription></DialogHeader>
-                <Input value={p.name} onChange={(e) => p.onName(e.target.value)} placeholder={t("namePlaceholder")} aria-label={t("namePlaceholder")} maxLength={64} autoFocus />
-                <Input value={p.note} onChange={(e) => p.onNote(e.target.value)} placeholder={t("notePlaceholder")} aria-label={t("notePlaceholder")} maxLength={500} />
-                {p.error && <Alert variant="destructive"><AlertTitle>{p.error}</AlertTitle></Alert>}
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => p.onCreateOpen(false)}>{ta("cancel")}</Button>
-                  <Button type="submit" disabled={!p.name.trim() || p.busy}>{t("create")}</Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
-        {p.failed ? <Alert variant="destructive"><AlertTitle>{t("loadFailed")}</AlertTitle></Alert>
-          : p.data === null ? <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
-          : <ClientsTable clients={p.data.clients} ownerLast4={p.data.owner_key_last4} onEdit={p.onEdit} onDelete={p.onDelete} />}
-      </LineTabsContent>
-      <LineTabsContent value="report" forceMount className="data-[state=inactive]:hidden">{p.report}</LineTabsContent>
+    <div className="space-y-6">
+      <PageHeader title={t("title")} description={t("intro")} actions={<Button type="button" onClick={p.onNew}><Plus />{t("new")}</Button>} />
+      <LineTabs value={p.tab} onValueChange={(v) => p.onTab(v as ClientsTab)} className="gap-6">
+        <LineTabsList>{CLIENTS_TABS.map((k) => <LineTab key={k} value={k}>{label[k]}</LineTab>)}</LineTabsList>
+        <LineTabsContent value="clients">
+          {p.failed ? <Alert variant="destructive"><AlertTitle>{t("loadFailed")}</AlertTitle></Alert>
+            : p.data === null ? <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+            : <ClientsTable clients={p.data.clients} ownerLast4={p.data.owner_key_last4} onEdit={p.onOpenEdit} onDelete={p.onDelete} />}
+        </LineTabsContent>
+        <LineTabsContent value="report" forceMount className="data-[state=inactive]:hidden">{p.report}</LineTabsContent>
+      </LineTabs>
 
-      {p.editing && (
-        <ClientEditDialog open client={p.editing} name={p.name} note={p.note} error={p.editError} busy={p.busy}
-          onName={p.onName} onNote={p.onNote} onOpenChange={(open) => { if (!open) p.onEditClose(); }} onSubmit={p.onSave} onCancel={p.onEditClose} />
-      )}
+      <ClientEditDialog open={p.dialog !== null} title={t(editing ? "editTitle" : "new")} description={t(editing ? "editText" : "newText")}
+        client={editing ?? NEW_CLIENT} edit={p.edit} onEdit={p.onEdit} error={p.dialogError} busy={p.busy} submitLabel={t(editing ? "save" : "create")}
+        onOpenChange={(open) => { if (!open) p.onDialogClose(); }} onSubmit={p.onSubmit} onCancel={p.onDialogClose} />
       <ClientDeleteDialog open={p.deleting !== null} name={p.deleting?.name ?? ""} onOpenChange={(open) => { if (!open) p.onDeleteClose(); }} onConfirm={p.onConfirmDelete} />
-    </LineTabs>
+    </div>
   );
 }
 
-const ERRORS = ["INVALID_NAME", "INVALID_NOTE"];
+const ERRORS = ["INVALID_NAME", "INVALID_NOTE", "ANTHROPIC_KEY_INVALID", "ANTHROPIC_UNREACHABLE"];
 
 export function ClientsPanel() {
   const t = useTranslations("clients");
@@ -136,13 +119,10 @@ export function ClientsPanel() {
   const tab = resolveClientsTab(useSearchParams().get("tab"));
   const [data, setData] = useState<{ clients: ClientListItem[]; owner_key_last4: string | null } | null>(null);
   const [failed, setFailed] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [editing, setEditing] = useState<ClientListItem | null>(null);
+  const [dialog, setDialog] = useState<ClientDialog | null>(null);
+  const [edit, setEdit] = useState<ClientEdit>(BLANK);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ClientListItem | null>(null);
-  const [name, setName] = useState("");
-  const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [editError, setEditError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** Bumped by every change to a client, so the report tab — mounted since the page opened — refetches its period. */
   const [version, setVersion] = useState(0);
@@ -156,25 +136,32 @@ export function ClientsPanel() {
     const code = err instanceof ApiError ? err.code : undefined;
     return code && ERRORS.includes(code) ? t(`errors.${code}`) : fallback;
   };
-  /** One client replaced or removed in place, from the server's answer: the list is never refetched under an open dialog. */
-  const replace = (c: ClientListItem) => { setData((d) => d && { ...d, clients: d.clients.map((x) => (x.id === c.id ? c : x)) }); setVersion((v) => v + 1); };
+  /** One client put in place (replaced, or added first) or removed, from the server's answer: the list is never
+   * refetched under an open dialog. */
+  const put = (c: ClientListItem) => { setData((d) => d && { ...d, clients: d.clients.some((x) => x.id === c.id) ? d.clients.map((x) => (x.id === c.id ? c : x)) : [c, ...d.clients] }); setVersion((v) => v + 1); };
   const drop = (id: string) => { setData((d) => d && { ...d, clients: d.clients.filter((x) => x.id !== id) }); setVersion((v) => v + 1); };
 
-  async function create() {
-    setError(null); setBusy(true);
+  /** Every open starts from the saved values (none for a new client); closing drops the edits and the error. */
+  const open = (next: ClientDialog | null) => {
+    const c = next?.mode === "edit" ? next.client : null;
+    setEdit(c ? { ...BLANK, name: c.name, note: c.note ?? "" } : BLANK); setDialogError(null); setDialog(next);
+  };
+  async function submit() {
+    setDialogError(null); setBusy(true);
     try {
-      const made = await api<ClientMeta>("/api/clients", jsonBody("POST", { name: name.trim(), ...(note.trim() ? { note: note.trim() } : {}) }));
-      router.push(`/app/clients/${made.id}`);
-    } catch (err) { setError(errorText(err, t("createFailed"))); setBusy(false); }
-  }
-  async function save() {
-    const c = editing!;
-    setEditError(null); setBusy(true);
-    try {
-      replace(await api<ClientListItem>(`/api/clients/${c.id}`, jsonBody("PATCH", { name: name.trim(), note: note.trim() })));
-      setEditing(null); toast.success(t("saved"));
-    } catch (err) { setEditError(errorText(err, t("saveFailed"))); }
-    finally { setBusy(false); }
+      if (dialog?.mode === "edit") {
+        const { item, failure } = await applyClientEdit(api, dialog.client, edit);
+        put(item);
+        // A failed key step leaves the dialog on the client as it now stands, with what was typed and the error.
+        if (failure) { setDialog({ mode: "edit", client: item }); setEdit((e) => ({ ...e, name: item.name, note: item.note ?? "", removeKey: false })); setDialogError(errorText(failure, t("saveFailed"))); }
+        else { setDialog(null); toast.success(t("saved")); }
+      } else {
+        const made = await createClientAction(api, edit);
+        if (made.failure && made.item) { put(made.item); setDialog({ mode: "edit", client: made.item }); setDialogError(errorText(made.failure, t("keyFailed"))); }
+        else { router.push(`/app/clients/${made.id}`); return; }
+      }
+    } catch (err) { setDialogError(errorText(err, t(dialog?.mode === "edit" ? "saveFailed" : "createFailed"))); }
+    setBusy(false);
   }
   async function confirmDelete() {
     const c = deleting!;
@@ -183,16 +170,13 @@ export function ClientsPanel() {
     catch { toast.error(t("deleteFailed")); }
     finally { setBusy(false); }
   }
-  /** The create and edit dialogs share the name and note fields; each opens from a clean slate. */
-  const startCreate = (open: boolean) => { setName(""); setNote(""); setError(null); setBusy(false); setCreateOpen(open); };
-  const startEdit = (c: ClientListItem) => { setName(c.name); setNote(c.note ?? ""); setEditError(null); setEditing(c); };
 
   return (
     <ClientsPanelView
       data={data} failed={failed} report={<ClientsReport locale={locale} version={version} />} tab={tab}
-      onTab={(next) => window.history.replaceState(null, "", clientsTabUrl(window.location.pathname, next))}
-      createOpen={createOpen} onCreateOpen={startCreate} name={name} note={note} onName={setName} onNote={setNote} error={error} busy={busy} onCreate={() => void create()}
-      editing={editing} editError={editError} onEdit={startEdit} onEditClose={() => { if (!busy) setEditing(null); }} onSave={() => void save()}
+      onTab={(next) => window.history.replaceState(null, "", clientsTabUrl(window.location.pathname, window.location.search, next))}
+      dialog={dialog} edit={edit} onEdit={(patch) => setEdit((e) => ({ ...e, ...patch }))} dialogError={dialogError} busy={busy}
+      onNew={() => open({ mode: "create" })} onOpenEdit={(c) => open({ mode: "edit", client: c })} onDialogClose={() => { if (!busy) open(null); }} onSubmit={() => void submit()}
       deleting={deleting} onDelete={setDeleting} onDeleteClose={() => setDeleting(null)} onConfirmDelete={() => void confirmDelete()}
     />
   );
