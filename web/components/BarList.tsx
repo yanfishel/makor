@@ -6,11 +6,12 @@ export interface BarRow { key: string; n: number }
 
 export const OTHERS_KEY = "__others__";
 
-/** At most `limit` rows: the first `limit - 1` as they are, the rest summed into one `OTHERS_KEY` row — a long list
- * (an owner's many clients) keeps the card's height. Rows arrive largest first. */
-export function capRows(rows: BarRow[], limit: number): BarRow[] {
-  if (rows.length <= limit) return rows;
-  return [...rows.slice(0, limit - 1), { key: OTHERS_KEY, n: rows.slice(limit - 1).reduce((s, r) => s + r.n, 0) }];
+/** The first `keep` rows as they are, the rest summed into one `OTHERS_KEY` row after them — a long list (an owner's
+ * many clients) keeps the card's height. A single row over is kept: an "others" of one would hide a name for nothing.
+ * Rows arrive largest first. */
+export function capRows(rows: BarRow[], keep: number): BarRow[] {
+  if (rows.length <= keep + 1) return rows;
+  return [...rows.slice(0, keep), { key: OTHERS_KEY, n: rows.slice(keep).reduce((s, r) => s + r.n, 0) }];
 }
 
 export function barWidths(rows: BarRow[]): number[] {

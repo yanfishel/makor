@@ -571,8 +571,8 @@ above; `documents.registries` holds its value-free summary text (or the unavaila
 null when no check ran).
 
 The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager). An owner's dashboard counts and lists
-their clients' documents too, and adds a By client card (own documents and each client, at most `BY_CLIENT_ROWS`
-rows, the rest summed as Other clients by `capRows`). It links to
+their clients' documents too, and adds a By client card (own documents and each client: `BY_CLIENT_ROWS`
+rows, then the rest summed as Other clients by `capRows`). It links to
 `/app/documents`, the full list — for an admin or manager their own documents and every client's
 (`listOwnerDocuments`, `ownerDocumentFacets`), for a user their own: filters (type, verdict, status, engine, source,
 client for an owner — first —, date range) live in the URL (`lib/document-filters.ts`: `parseFilters` / `filtersHref`, the query

@@ -11,10 +11,11 @@ describe("barWidths", () => {
 
 describe("capRows", () => {
   const rows = (ns: number[]) => ns.map((n, i) => ({ key: `k${i}`, n }));
-  it("keeps a short list as it is", () => {
+  it("keeps a list that fits, and one a single row over (an 'others' of one would hide a name for nothing)", () => {
     expect(capRows(rows([5, 3, 1]), 3)).toEqual(rows([5, 3, 1]));
+    expect(capRows(rows([5, 3, 2, 1]), 3)).toEqual(rows([5, 3, 2, 1]));
   });
-  it("folds everything past the limit into one 'others' row, so the list keeps its length", () => {
-    expect(capRows(rows([9, 5, 3, 2, 1]), 3)).toEqual([{ key: "k0", n: 9 }, { key: "k1", n: 5 }, { key: OTHERS_KEY, n: 6 }]);
+  it("keeps the first `keep` rows and folds the rest into one 'others' row after them", () => {
+    expect(capRows(rows([9, 5, 3, 2, 1]), 2)).toEqual([{ key: "k0", n: 9 }, { key: "k1", n: 5 }, { key: OTHERS_KEY, n: 6 }]);
   });
 });
