@@ -201,7 +201,8 @@ public surface; detail in `docs/web-app.md`.
 - Clients (`lib/clients.ts`): an admin or manager owns them, managed through the session-only,
   owner-only `/api/clients*`. A client key (`api_keys.client_id`) resolves to its owner with
   `Principal.clientId`, and only while the client is live and the owner still an admin or manager
-  (a demoted manager's keys sleep, they are not revoked). It extracts, searches, and reads only its
+  (a demoted manager's keys sleep, they are not revoked, and their documents, dashboard and keys
+  pages show only their own until re-promotion — the clients' history stays in the admin's reports). It extracts, searches, and reads only its
   client's documents and stored results (`Scope`); `/api/v1/settings` answers it `403
   CLIENT_KEY_FORBIDDEN` — it works under the owner's settings and picks a model with the extract
   form's `model` field (`MODEL_CHOICES`, anthropic backend only, else `400 INVALID_MODEL`). A

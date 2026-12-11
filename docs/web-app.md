@@ -479,7 +479,8 @@ owner's or a deleted client is `404 NOT_FOUND`:
 A client key (`api_keys.client_id`) authenticates as its owner with `Principal.clientId` set, and
 only while its client exists, is live and belongs to that owner, and the owner is still an admin
 or manager — a demoted manager's client keys sleep (`401 TOKEN_INVALID`) and wake on
-re-promotion, a revoked one never. Every document query takes a `Scope` (`lib/documents.ts`:
+re-promotion, a revoked one never; while demoted, their documents, dashboard and keys pages show only their own (the
+role is read on every request), and their clients' history stays in the admin's reports. Every document query takes a `Scope` (`lib/documents.ts`:
 `{ userId, clientId }`, `ownScope` = `clientId` null), so own keys see only `client_id IS NULL` and a client key
 only its client's documents and stored results — the one wider read is an owner's documents page and dashboard
 (`listOwnerDocuments`, `dashboardStats` with `clientId: "*"`: own and every client's rows, metadata only, by user id);
