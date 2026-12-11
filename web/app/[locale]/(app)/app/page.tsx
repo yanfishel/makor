@@ -71,7 +71,9 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
             <BarList rows={capRows(stats.byClient, BY_CLIENT_ROWS)} label={(k) => {
               if (k === OTHERS_KEY) return t("otherClients");
               const c = stats.byClient.find((r) => r.key === k);
-              return k === "own" || !c?.name ? tr("own") : c.deleted ? `${c.name} (${tr("deletedClient")})` : c.name;
+              if (k === "own") return tr("own");
+              const name = c?.name ?? k;
+              return c?.deleted ? `${name} (${tr("deletedClient")})` : name;
             }} /></section>
         )}
       </div>

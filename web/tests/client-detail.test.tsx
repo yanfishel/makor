@@ -167,6 +167,10 @@ describe("ClientDetailView", () => {
     expect(html).toContain(`>${en.clients.showRevoked.replace("{n}", "1")}</button>`);
     expect(wrap(<ClientDetailView {...props({ tab: "keys", client: detail({ keys: [key("k1")] }) })} />)).not.toContain(en.clients.showRevoked.split(" (")[0]);
   });
+  it("says a client has no active keys when every one is revoked", () => {
+    const html = wrap(<ClientDetailView {...props({ tab: "keys", client: detail({ keys: [key("k2", { revokedAt: "2026-12-05T00:00:00Z" })] }) })} />);
+    expect(html).toContain(en.clients.noActiveKeys);
+  });
   it("opens the key name only from New key, with a Cancel", () => {
     const closed = wrap(<ClientDetailView {...props({ tab: "keys" })} />);
     expect(closed).toContain(`>${en.clients.newKey}</button>`);

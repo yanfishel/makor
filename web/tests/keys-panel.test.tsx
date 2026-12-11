@@ -6,7 +6,7 @@ import { DirectionProvider } from "@/components/ui/direction";
 import en from "@/messages/en.json";
 import he from "@/messages/he.json";
 import { KeyCreateForm, KeysView, type KeysViewProps } from "@/components/KeysPanel";
-import { canCreateKey, filterKeys, keyRevokeUrl, keysPage, keysUrl, parseKeysQuery, targetForFilter } from "@/components/keys-state";
+import { canCreateKey, filterKeys, keyErrorKey, keyRevokeUrl, keysPage, keysUrl, parseKeysQuery, targetForFilter } from "@/components/keys-state";
 import type { OwnerKeyMeta } from "@/lib/api-keys";
 
 const wrap = (el: ReactElement, locale: "en" | "he" = "en") =>
@@ -56,6 +56,12 @@ describe("creating a key", () => {
     expect(canCreateKey("ci", "", true)).toBe(false);
     expect(canCreateKey("ci", "self", true)).toBe(true);
     expect(canCreateKey("ci", "c1", true)).toBe(true);
+  });
+  it("words the key limit for whoever the key was for", () => {
+    expect(keyErrorKey("KEY_LIMIT", "self")).toBe("keys.errors.KEY_LIMIT");
+    expect(keyErrorKey("KEY_LIMIT", "c1")).toBe("clients.errors.KEY_LIMIT");
+    expect(keyErrorKey("INVALID_NAME", "c1")).toBe("keys.errors.INVALID_NAME");
+    expect(keyErrorKey("BOOM", "self")).toBeNull();
   });
   it("revokes through the route of the key's own scope", () => {
     expect(keyRevokeUrl(key({ id: "own" }))).toBe("/api/keys/own");
@@ -115,6 +121,19 @@ describe("KeysView", () => {
     expect(html).toContain(`<option value="c2">Gone Ltd (${en.reports.deletedClient})</option>`);
     expect(html).toContain("acme ci");
     expect(html).not.toContain(">mine<");
+  });
+  it("offers New key only once the list has loaded — before that, owner or user is unknown", () => {
+    expect(wrap(<KeysView {...view({ keys: null, clients: null })} />)).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?New key<\/button>/);
+    expect(wrap(<KeysView {...view()} />)).not.toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?New key<\/button>/);
+  });
+  it("ignores a client in the address for a user, who has no client filter to clear it", () => {
+    const html = wrap(<KeysView {...view({ keys: [key({ name: "mine" })], clients: null, query: { client: "c1", status: "active", page: 1 } })} />);
+    expect(html).toContain(">mine<");
+  });
+  it("says nothing matches a filter, rather than that there are no keys", () => {
+    const html = wrap(<KeysView {...view({ query: { client: "c1", status: "revoked", page: 1 } })} />);
+    expect(html).toContain(en.keys.noMatch);
+    expect(html).not.toContain(en.keys.empty);
   });
   it("filters by status, the active keys by default, hiding the revoked", () => {
     const html = wrap(<KeysView {...view()} />);

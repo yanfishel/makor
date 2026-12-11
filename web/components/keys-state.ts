@@ -51,5 +51,11 @@ export const canCreateKey = (name: string, target: KeyTarget, owner: boolean): b
 /** A key is revoked through its own scope's route: the account's (`/api/keys`) or its client's. */
 export const keyRevokeUrl = (k: ListedKey): string => (k.clientId ? `/api/clients/${k.clientId}/keys/${k.id}` : `/api/keys/${k.id}`);
 
+/** A create failure's message key: the key limit is worded for whoever the key was for (yours, or the client's). */
+export function keyErrorKey(code: string | undefined, target: KeyTarget): string | null {
+  if (code === "KEY_LIMIT") return target && target !== "self" ? "clients.errors.KEY_LIMIT" : "keys.errors.KEY_LIMIT";
+  return code === "INVALID_NAME" ? "keys.errors.INVALID_NAME" : null;
+}
+
 /** Where a new key is created: the account's route, or the chosen client's. */
 export const keyCreateUrl = (target: KeyTarget): string => (target && target !== "self" ? `/api/clients/${target}/keys` : "/api/keys");

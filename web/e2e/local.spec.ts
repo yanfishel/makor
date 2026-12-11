@@ -155,8 +155,8 @@ test("local mode: extract → dashboard → key → API → revoke", async ({ pa
 });
 
 // The clients surface in AUTH_MODE=none (the implicit local user is the admin): client -> its key ->
-// extract as that client -> settings refused -> the client's page counts the document, the owner's list
-// does not -> deleting the client kills the key. The client name is unique per run and every count is
+// extract as that client -> settings refused -> the client's page counts the document, the owner's own API
+// list (/api/v1/documents) does not -> deleting the client kills the key. The client name is unique per run and every count is
 // compared before/after, because the SQLite file survives between runs.
 test("local mode: client → client key → extract → report", async ({ page, request }) => {
   const clientName = `e2e-client-${Date.now()}`;

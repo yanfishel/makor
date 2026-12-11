@@ -79,7 +79,7 @@ function KeysTab(p: ClientDetailViewProps) {
           <AlertDescription className="w-full space-y-3"><KeyReveal value={fresh} labels={{ copy: ta("copy"), copied: ta("copied") }} /></AlertDescription>
         </Alert>
       )}
-      {listed.length === 0 ? <p className="text-sm text-muted-foreground">{tk("empty")}</p> : (
+      {listed.length === 0 ? <p className="text-sm text-muted-foreground">{client.keys.length > 0 ? t("noActiveKeys") : tk("empty")}</p> : (
         <div className="overflow-x-auto border-t border-foreground">
           <Table>
             <TableHeader><TableRow><TableHead>{tk("colName")}</TableHead><TableHead>{tk("colPrefix")}</TableHead><TableHead>{tk("colCreated")}</TableHead><TableHead>{tk("colLastUsed")}</TableHead><TableHead /></TableRow></TableHeader>

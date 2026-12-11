@@ -32,6 +32,9 @@ describe("DocumentsTable", () => {
     expect(html).toContain("1,500 / 400");
     expect(html).toContain("$0.045");
   });
+  it("gives no latency tip where there is no latency", () => {
+    expect(render([row({ status: 102, latencyMs: null as unknown as number })])).not.toContain('data-tip="—"');
+  });
   it("shows a dash for the cost of an ollama document", () => {
     const html = render([row({ backend: "ollama", costUsd: null })]);
     expect(html).toContain("1,500 / 400");

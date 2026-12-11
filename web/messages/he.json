@@ -12,7 +12,7 @@
     "title": "לוח בקרה", "extractCta": "חילוץ נתונים ממסמך", "total": "מסמכים", "last30": "30 הימים האחרונים", "mode": "מצב",
     "localMode": "מקומי", "localHint": "ללא חשבון, ללא מגבלות", "byokActive": "מפתח Anthropic שלך", "byokHint": "החיוב דרך Anthropic", "trialLeft": "נותר בניסיון", "ofN": "מתוך {n}", "medianLatency": "חציון זמן תגובה", "cost30": "עלות, 30 יום", "costTotal": "סה\"כ {total}",
     "byType": "לפי סוג מסמך", "byClient": "לפי לקוח", "otherClients": "לקוחות אחרים", "byVerdict": "לפי תוצאת אימות", "recent": "מסמכים אחרונים", "empty": "אין עדיין מסמכים.",
-    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colRegistries": "מאגרים", "colStatus": "סטטוס", "colBackend": "מנוע", "colSource": "מקור", "colLatency": "זמן תגובה", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
+    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colRegistries": "מאגרים", "colStatus": "סטטוס", "colBackend": "מנוע", "colSource": "מקור", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
     "unlimited": "ללא הגבלה", "unlimitedHint": "על מפתח ה-Anthropic של השרת",
     "keyRequired": "נדרש מפתח", "keyRequiredHint": "הוסיפו מפתח Anthropic בהגדרות",
     "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}", "allDocuments": "כל המסמכים"
@@ -135,7 +135,7 @@
     "confirmDelete": "למחוק את התוצאה המאוחסנת הזו?",
     "deleteFailed": "המחיקה נכשלה, נסו שוב."
   },
-  "keys": { "new": "מפתח חדש", "newTitle": "מפתח API חדש", "newText": "המפתח מוצג פעם אחת, מיד אחרי היצירה.", "nameLabel": "שם", "forLabel": "מי משתמש בו", "colStatus": "סטטוס", "statusActive": "פעילים", "statusRevoked": "מבוטלים", "statusAll": "הכל", "forPlaceholder": "בחרו…", "forSelf": "אני", "selfWarning": "המפתח הזה קורא את המסמכים שלכם ומשנה את ההגדרות שלכם — לעולם אל תמסרו אותו ללקוח.", "clientHint": "הוא קורא ומחלץ רק את המסמכים של הלקוח הזה, ואינו יכול לשנות הגדרות.", "colClient": "לקוח", "ownKey": "אישי", "ownKeys": "מפתחות אישיים", "allKeys": "כל המפתחות", 
+  "keys": { "new": "מפתח חדש", "newTitle": "מפתח API חדש", "newText": "המפתח מוצג פעם אחת, מיד אחרי היצירה.", "nameLabel": "שם", "forLabel": "מי משתמש בו", "colStatus": "סטטוס", "statusActive": "פעילים", "statusRevoked": "מבוטלים", "statusAll": "הכל", "noMatch": "אין מפתחות שתואמים לסינון.", "forPlaceholder": "בחרו…", "forSelf": "אני", "selfWarning": "המפתח הזה קורא את המסמכים שלכם ומשנה את ההגדרות שלכם — לעולם אל תמסרו אותו ללקוח.", "clientHint": "הוא קורא ומחלץ רק את המסמכים של הלקוח הזה, ואינו יכול לשנות הגדרות.", "colClient": "לקוח", "ownKey": "אישי", "ownKeys": "מפתחות אישיים", "allKeys": "כל המפתחות", 
     "title": "מפתחות API",
     "intro": "השתמשו במפתח בתור `Authorization: Bearer ak_…` בקריאות אל /api/v1/*. הוא מוצג פעם אחת בלבד, בעת היצירה.",
     "empty": "אין עדיין מפתחות API.",
@@ -230,7 +230,7 @@
     "namePlaceholder": "שם הלקוח", "notePlaceholder": "הערה (לא חובה)", "nameLabel": "שם", "noteLabel": "הערה", "create": "יצירת לקוח", "createFailed": "לא ניתן היה ליצור את הלקוח, נסו שוב.",
     "colName": "לקוח", "colPayer": "משלם", "colKeys": "מפתחות פעילים", "colCreated": "נוצר",
     "payer": { "client": "מפתח הלקוח", "owner": "המפתח שלכם", "server": "מפתח השרת", "none": "אין מפתח", "local": "מנוע מקומי", "trial": "ניסיון", "unknown": "לא ידוע", "ownerOther": "מפתח הבעלים" },
-    "tabClients": "לקוחות", "editNamed": "עריכת {name}", "moreActionsFor": "פעולות נוספות עבור {name}", "tabDocuments": "מסמכים", "keyLabel": "מפתח Anthropic של הלקוח (רשות)", "keyHint": "עם מפתח משלו, המסמכים של הלקוח מחויבים בחשבון ה-Anthropic שלו. Anthropic בודקת את המפתח בעת השמירה.", "keyHintSet": "הקלידו מפתח חדש כדי להחליף אותו.", "keyWillRemove": "המפתח יוסר בעת השמירה.", "keyUndo": "ביטול", "tabReport": "דוח", "tabKeys": "מפתחות API ({n})", "edit": "עריכה", "editTitle": "עריכת לקוח", "editText": "שם הלקוח, הערה עבורך ומפתח ה-Anthropic של הלקוח.", "newKey": "מפתח חדש", "showRevoked": "הצגת מבוטלים ({n})", "hideRevoked": "הסתרת מבוטלים", "detailTitle": "לקוח", "save": "שמירה", "saved": "נשמר", "saveFailed": "לא ניתן היה לשמור, נסו שוב.",
+    "tabClients": "לקוחות", "editNamed": "עריכת {name}", "moreActionsFor": "פעולות נוספות עבור {name}", "tabDocuments": "מסמכים", "keyLabel": "מפתח Anthropic של הלקוח (רשות)", "keyHint": "עם מפתח משלו, המסמכים של הלקוח מחויבים בחשבון ה-Anthropic שלו. Anthropic בודקת את המפתח בעת השמירה.", "keyHintSet": "הקלידו מפתח חדש כדי להחליף אותו.", "keyWillRemove": "המפתח יוסר בעת השמירה.", "keyUndo": "ביטול", "tabReport": "דוח", "tabKeys": "מפתחות API ({n})", "edit": "עריכה", "editTitle": "עריכת לקוח", "editText": "שם הלקוח, הערה עבורך ומפתח ה-Anthropic של הלקוח.", "newKey": "מפתח חדש", "showRevoked": "הצגת מבוטלים ({n})", "hideRevoked": "הסתרת מבוטלים", "noActiveKeys": "אין מפתחות פעילים — כל המפתחות של הלקוח בוטלו.", "detailTitle": "לקוח", "save": "שמירה", "saved": "נשמר", "saveFailed": "לא ניתן היה לשמור, נסו שוב.",
     "keySaved": "מפתח שמור שמסתיים ב-{last4}", "keyPlaceholder": "sk-ant-…", "keyRemove": "הסרת מפתח",
     "keyFailed": "לא ניתן היה לעדכן את המפתח, נסו שוב.",
     "apiKeysIntro": "מפתח של לקוח קורא ומחלץ רק את המסמכים של אותו לקוח. הוא מוצג פעם אחת, בעת היצירה.",

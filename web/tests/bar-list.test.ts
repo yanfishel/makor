@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { barWidths, capRows, OTHERS_KEY } from "@/components/BarList";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BarList, barWidths, capRows, OTHERS_KEY } from "@/components/BarList";
 
 describe("barWidths", () => {
   it("scales to the largest row and never divides by zero", () => {
@@ -17,5 +19,12 @@ describe("capRows", () => {
   });
   it("keeps the first `keep` rows and folds the rest into one 'others' row after them", () => {
     expect(capRows(rows([9, 5, 3, 2, 1]), 2)).toEqual([{ key: "k0", n: 9 }, { key: "k1", n: 5 }, { key: OTHERS_KEY, n: 6 }]);
+  });
+});
+
+describe("BarList labels", () => {
+  it("set a label in its own direction, so a Latin name reads right on a Hebrew page", () => {
+    const html = renderToStaticMarkup(createElement(BarList, { rows: [{ key: "c1", n: 2 }], label: () => "Acme Ltd" }));
+    expect(html).toMatch(/<span[^>]*dir="auto"[^>]*>Acme Ltd<\/span>/);
   });
 });

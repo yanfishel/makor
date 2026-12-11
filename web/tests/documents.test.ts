@@ -300,7 +300,8 @@ describe("an owner's documents list", () => {
     const all = dashboardStats(d, { userId: "u1", clientId: "*" }, now);
     expect(all.total).toBe(5);
     expect(all.byType).toEqual([{ key: "cheque", n: 1 }]);
-    expect(all.byClient).toEqual([{ key: "c1", n: 2, name: "Acme Ltd", deleted: false }, { key: "c2", n: 1, name: "Gone Ltd", deleted: true }, { key: "own", n: 1, name: null, deleted: false }]);
+    // Own documents lead, whatever their count, so capping the card can never fold them into "Other clients".
+    expect(all.byClient).toEqual([{ key: "own", n: 1, name: null, deleted: false }, { key: "c1", n: 2, name: "Acme Ltd", deleted: false }, { key: "c2", n: 1, name: "Gone Ltd", deleted: true }]);
     const own = dashboardStats(d, ownScope("u1"), now);
     expect(own.total).toBe(1);
     expect(own.byClient).toEqual([]);

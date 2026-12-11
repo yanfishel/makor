@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { KeyReveal } from "@/components/KeyReveal";
 import { PageHeader } from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
-import { canCreateKey, filterKeys, keyCreateUrl, keyRevokeUrl, keysPage, keysUrl, parseKeysQuery, targetForFilter, type KeyStatus, type KeyTarget, type KeysQuery, type ListedKey } from "@/components/keys-state";
+import { canCreateKey, filterKeys, keyCreateUrl, keyErrorKey, keyRevokeUrl, keysPage, keysUrl, parseKeysQuery, targetForFilter, type KeyStatus, type KeyTarget, type KeysQuery, type ListedKey } from "@/components/keys-state";
 import { PAGE_SIZE, clampPage, pageCount } from "@/lib/paging";
 import { ApiError, api, jsonBody } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
@@ -90,14 +90,18 @@ export function KeysView(p: KeysViewProps) {
   for (const c of p.clients ?? []) listed.set(c.id, { name: c.name, deleted: false });
   for (const k of p.keys ?? []) if (k.clientId && !listed.has(k.clientId)) listed.set(k.clientId, { name: k.clientName ?? k.clientId, deleted: Boolean(k.clientDeleted) });
   const td = useTranslations("dashboard");
-  const filtered = p.keys && filterKeys(p.keys, p.query);
-  const page = filtered ? clampPage(p.query.page, filtered.length) : 1;
+  // A user has no client filter, so a client in the address (Back, a bookmark from a managing past) means nothing.
+  const query = owner ? p.query : { ...p.query, client: "" };
+  const filtered = p.keys && filterKeys(p.keys, query);
+  const page = filtered ? clampPage(query.page, filtered.length) : 1;
   const shown = filtered && keysPage(filtered, page);
   // A filter change starts on page 1; the page alone keeps the filters.
   const set = (patch: Partial<KeysQuery>) => p.onQuery({ ...p.query, page: 1, ...patch });
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} description={t("intro")} actions={<Button type="button" onClick={p.onNew}><Plus />{t("new")}</Button>} />
+      {/* New key waits for the list: until it loads (or if it fails) owner or user is unknown, and a dialog guessing
+          "user" would issue an owner's key with no choice made. */}
+      <PageHeader title={t("title")} description={t("intro")} actions={<Button type="button" disabled={p.keys === null} onClick={p.onNew}><Plus />{t("new")}</Button>} />
       <div className="grid max-w-lg grid-cols-2 gap-3">
         {owner && (
           <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground"><span>{t("colClient")}</span>
@@ -131,13 +135,13 @@ export function KeysView(p: KeysViewProps) {
         </Alert>
       )}
       {shown === null ? <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
-        : shown.length === 0 ? <EmptyState title={t("empty")} silhouette="other" /> : (
+        : shown.length === 0 ? <EmptyState title={t(p.keys!.length > 0 ? "noMatch" : "empty")} silhouette="other" /> : (
         <div className="overflow-x-auto border-t border-foreground">
           <Table>
             <TableHeader><TableRow><TableHead>{t("colName")}</TableHead>{owner && <TableHead>{t("colClient")}</TableHead>}<TableHead>{t("colPrefix")}</TableHead><TableHead>{t("colCreated")}</TableHead><TableHead>{t("colLastUsed")}</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>{shown.map((k) => (
               <TableRow key={k.id} className={cn(k.revokedAt && "text-muted-foreground line-through")}>
-                <TableCell>{k.name}</TableCell>
+                <TableCell><span dir="auto">{k.name}</span></TableCell>
                 {owner && (
                   <TableCell className="whitespace-nowrap">
                     {k.clientId
@@ -170,10 +174,9 @@ export function KeysView(p: KeysViewProps) {
   );
 }
 
-const ERRORS = ["KEY_LIMIT", "INVALID_NAME"];
-
 export function KeysPanel() {
   const t = useTranslations("keys");
+  const tg = useTranslations();
   const [keys, setKeys] = useState<ListedKey[] | null>(null);
   const [clients, setClients] = useState<ClientChoice[] | null>(null);
   // The list's filters and page live in the address: a pushed entry each, so Back steps through them, and Next syncs
@@ -201,8 +204,8 @@ export function KeysPanel() {
       const made = await api<{ token: string }>(keyCreateUrl(target), jsonBody("POST", { name: name.trim() }));
       setFresh(made.token); setOpen(false); void load();
     } catch (err) {
-      const code = err instanceof ApiError ? err.code : undefined;
-      setFormError(code && ERRORS.includes(code) ? t(`errors.${code}`) : t("createFailed"));
+      const msg = keyErrorKey(err instanceof ApiError ? err.code : undefined, target);
+      setFormError(msg ? tg(msg) : t("createFailed"));
     } finally { setBusy(false); }
   }
   async function revoke(k: ListedKey) {

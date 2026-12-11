@@ -281,6 +281,7 @@ export function dashboardStats(db: Db, scope: StatsScope, now: Date = new Date()
       .from(documents).leftJoin(clients, and(eq(clients.id, documents.clientId), eq(clients.ownerId, scope.userId))).where(ok)
       .groupBy(documents.clientId).all()
       .map((r) => ({ key: r.clientId ?? "own", n: r.n, name: r.clientId ? r.name : null, deleted: Boolean(r.clientId && r.deletedAt) }))
-      .sort((a, b) => b.n - a.n || a.key.localeCompare(b.key)),
+      // Own documents lead, whatever their count: capping the card must never fold them into "Other clients".
+      .sort((a, b) => Number(b.key === "own") - Number(a.key === "own") || b.n - a.n || a.key.localeCompare(b.key)),
   };
 }
