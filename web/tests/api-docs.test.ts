@@ -88,8 +88,9 @@ describe("api reference", () => {
     for (const e of ENDPOINTS) { expect(en.docs.endpoints).toHaveProperty(e.key); expect(he.docs.endpoints).toHaveProperty(e.key); }
     for (const e of ERROR_CODES) { expect(en.docs.errors).toHaveProperty(e.key); expect(he.docs.errors).toHaveProperty(e.key); }
   });
-  it("documents the rates: both paths, a client key may read them, and their two errors", () => {
-    expect(ENDPOINTS.filter((e) => e.group === "rates").map((e) => e.path)).toEqual(["/api/v1/rates", "/api/v1/rates/:source"]);
+  it("documents the rates: both paths with the format and download parameters, a client key may read them, and their errors", () => {
+    expect(ENDPOINTS.filter((e) => e.group === "rates").map((e) => e.path)).toEqual(["/api/v1/rates", "/api/v1/rates/:source?format=json|xml&download=1"]);
+    expect(ERROR_CODES).toContainEqual({ status: 400, code: "INVALID_FORMAT", key: "INVALID_FORMAT" });
     expect(CLIENT_KEY_ROWS).toContainEqual({ key: "rates", paths: ["GET /api/v1/rates", "GET /api/v1/rates/:source"] });
     expect(ERROR_CODES).toContainEqual({ status: 404, code: "UNKNOWN_SOURCE", key: "UNKNOWN_SOURCE" });
     expect(ERROR_CODES).toContainEqual({ status: 503, code: "RATES_NOT_LOADED", key: "RATES_NOT_LOADED" });

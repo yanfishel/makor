@@ -2,9 +2,10 @@ import { requireAdmin } from "@/lib/admin-handlers";
 import { apiError, json, readJson } from "@/lib/http";
 import { nextRuns, runsPerMonth, validateCron } from "@/lib/rates/cron";
 import type { RateRow } from "@/lib/rates/parse";
-import { defaultRateUrl, getRateSource, getRates, listRateSources, updateRateSettings, type RateSourceState, type RatesDb } from "@/lib/rates/db";
+import { defaultRateUrl, getRateSource, getRates, getStoredRows, listRateSources, updateRateSettings, type RateSourceState, type RatesDb } from "@/lib/rates/db";
 import { runningRateSources, startRateRefresh } from "@/lib/rates/refresh";
-import { RATE_SOURCE_IDS, isRateSourceId, type RateSourceId } from "@/lib/rates/sources";
+import { RATE_SOURCE_IDS, RATE_SOURCES, isRateSourceId, type RateSourceId } from "@/lib/rates/sources";
+import { ratesXml } from "@/lib/rates/xml";
 import type { Http } from "@/lib/registries/fetch";
 import { toApiSource, type ApiRateSource } from "@/lib/rates/view";
 import { withApiPrincipal, type ReadDeps } from "@/lib/usage-handlers";
@@ -21,14 +22,29 @@ export const handleApiRates = (request: Request, deps: RatesDeps) => withApiPrin
   return json(200, { sources: listRateSources(deps.ratesDb()).map((s) => ({ ...toApiSource(s, now), count: s.rowCount })) } satisfies ApiRatesBody);
 });
 
-/** GET /api/v1/rates/{source} — the source's file mirrored: its rows in file order, numbers as currency wrote them. */
+/**
+ * GET /api/v1/rates/{source}[?format=json|xml][&download=1] — the source's file mirrored: its rows in
+ * file order. `format=xml` is the file itself in currency's format, byte for byte; `download=1` adds
+ * a Content-Disposition file name.
+ */
 export const handleApiRatesSource = (request: Request, source: string, deps: RatesDeps) => withApiPrincipal(request, deps, "rates", () => {
   if (!isRateSourceId(source)) return apiError(404, "UNKNOWN_SOURCE", `No rate source "${source}"`);
+  const params = new URL(request.url).searchParams;
+  const format = params.get("format") ?? "json";
+  if (format !== "json" && format !== "xml") return apiError(400, "INVALID_FORMAT", "format is json or xml");
+  const download = params.get("download") === "1";
   const db = deps.ratesDb();
   const state = getRateSource(db, source);
   // Nothing to show must not read as an empty, successful answer.
   if (!state.fetchedAt) return apiError(503, "RATES_NOT_LOADED", `The ${source} rates have not been loaded yet`, { last_error: state.error });
-  return json(200, { ...toApiSource(state, nowOf(deps)), rates: getRates(db, source) } satisfies ApiRatesSourceBody);
+  const disposition: Record<string, string> = download ? { "content-disposition": `attachment; filename="${source}.${format}"` } : {};
+  if (format === "xml") {
+    // fetchedAt set means a good file was stored, and a good file always has its LAST_UPDATE.
+    const body = ratesXml(RATE_SOURCES[source], state.lastUpdate ?? "", getStoredRows(db, source));
+    return new Response(body, { status: 200, headers: { "content-type": "application/xml; charset=utf-8", ...disposition } });
+  }
+  const body = { ...toApiSource(state, nowOf(deps)), rates: getRates(db, source) } satisfies ApiRatesSourceBody;
+  return download ? new Response(JSON.stringify(body, null, 2), { status: 200, headers: { "content-type": "application/json", ...disposition } }) : json(200, body);
 });
 
 export interface RatesAdminDeps extends RatesDeps {

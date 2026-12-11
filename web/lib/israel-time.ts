@@ -44,3 +44,9 @@ export function israelWallToIsoNear(y: number, mo: number, d: number, h: number,
   const chosen = candidates.filter((c) => c <= limit).at(-1) ?? candidates[0];
   return new Date(chosen).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
+
+/** An instant as Israel's wall clock, `YYYY-MM-DD HH:MM:SS` — how currency stamps LAST_UPDATE. */
+export function isoToIsraelWall(iso: string): string {
+  const t = Date.parse(iso);
+  return new Date(t + zoneOffsetMs(t)).toISOString().slice(0, 19).replace("T", " ");
+}

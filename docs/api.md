@@ -76,7 +76,7 @@ merges nor chooses between them. Not counted as usage.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/v1/rates` | Every source in order (`boi`, `fixer`, `oxr`, `frankfurter`, `coinmarket`) → `sources[]`: `source`, `base`, `direction`, `last_update`, `fetched_at`, `stale`, `count`, `error`. A source never loaded has nulls and `stale: true`. |
-| `GET` | `/api/v1/rates/:source` | One source: the fields above without `count`, plus `rates[]` (`code`, `name` — null for `boi` —, `unit`, `rate`) in file order. A source never loaded → `503 RATES_NOT_LOADED`, with `last_error` naming its last failed fetch (or null); an unknown id → `404 UNKNOWN_SOURCE`. |
+| `GET` | `/api/v1/rates/:source?format=json\|xml&download=1` | One source: the fields above without `count`, plus `rates[]` (`code`, `name` — null for `boi` —, `unit`, `rate`) in file order. `format=xml` returns the source file itself, byte for byte. `download=1` adds `Content-Disposition` (`<source>.json` / `.xml`). A source never loaded → `503 RATES_NOT_LOADED`, with `last_error` naming its last failed fetch (or null); an unknown id → `404 UNKNOWN_SOURCE`. |
 
 - `direction` says how to read a row: `units_per_base` — 1 `base` buys `rate` units of `code`
   (`fixer`, `oxr`, `frankfurter`, base ILS); `base_per_unit` — `unit` units of `code` cost `rate`
@@ -86,6 +86,9 @@ merges nor chooses between them. Not counted as usage.
   is older than the source's cadence allows (30 minutes for `fixer` up to 4 days for `boi`).
 - `error` is the last fetch's failure, or null. Rows next to an error are the previous ones, still
   served.
+- `format=xml`: `application/xml`, the source's own file format — `<CURRENCIES>`, `<LAST_UPDATE>`
+  in Israeli time (`boi`: the rate date), `EXCHANGE` rows (`NAME`, `UNIT`, `CURRENCYCODE`, `RATE`)
+  or, for `boi`, `CURRENCY` rows without `NAME`; rates printed as the source printed them.
 
 ```json
 { "source": "boi", "base": "ILS", "direction": "base_per_unit",
@@ -332,6 +335,7 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 400 | `INVALID_BODY` | A field has the wrong type or value (e.g. `check_registries` is not `true`/`false`). |
 | 400 | `INVALID_MODEL` | `model` is not accepted. `PATCH /api/v1/settings` answers the detail `choose a model from model_choices`. An extraction's `model` field answers `choose one of: <ids>` for a value outside the model choices, and `a model can be chosen only on the anthropic backend; choose one of: <ids>` when the request would not run on the anthropic backend — `<ids>` being the choices listed under `POST /api/v1/extract`, comma-separated. |
 | 400 | `INVALID_QUERY` | A registries search needs a number, an account or two letters of a name. |
+| 400 | `INVALID_FORMAT` | `format` is not `json` or `xml`. |
 | 400 | `ANTHROPIC_KEY_INVALID` | Anthropic rejected the key saved in settings (`Anthropic rejected the API key saved in settings`), or a client's key (`Anthropic rejected the client's API key`). A rejected key of the service itself is `502 ENGINE_MISCONFIGURED`. |
 | 401 | `TOKEN_INVALID` | Unknown, malformed or revoked key — or a client key whose client was deleted, or whose issuing account is no longer a manager or the admin. |
 | 401 | `UNAUTHENTICATED` | No credentials (cloud mode). |

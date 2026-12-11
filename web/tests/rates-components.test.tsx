@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import en from "@/messages/en.json";
 import { navItems } from "@/components/app/nav-items";
 import { RateSourceForm, RatesControls, RatesTable, describeSchedule, formPatch } from "@/components/RatesPanel";
-import { RatesSourcePanel, RatesView, type RatesViewSource } from "@/components/rates/RatesView";
+import { RatesSourcePanel, RatesView, downloadHref, sourceJson, type RatesViewSource } from "@/components/rates/RatesView";
 import { resolveSettingsTabs } from "@/components/SettingsPanel";
 import type { AdminRateSource } from "@/lib/rates-handlers";
 import { rateState } from "@/lib/rates/view";
@@ -70,6 +70,37 @@ describe("RatesSourcePanel", () => {
   });
 });
 
+describe("flags, JSON and downloads", () => {
+  const crypto: RatesViewSource = { ...fixer, source: "coinmarket", base: "USD", direction: "base_per_unit", error: null, stale: false, rates: [{ code: "BTC", name: "Bitcoin", unit: 1, rate: 46709.77 }] };
+
+  it("puts the country's flag before a currency code, and keeps the space for a code without one", () => {
+    const html = render(<RatesSourcePanel source={boi} locale="en" isAdmin={false} />);
+    expect(html).toMatch(/fi fi-jp[^>]*><\/span>[\s\S]*?JPY/);
+    const btc = render(<RatesSourcePanel source={crypto} locale="en" isAdmin={false} />);
+    expect(btc).not.toContain("fi fi-");
+    expect(btc).toContain('data-flag="none"');
+  });
+
+  it("offers the JSON view and both downloads through the API", () => {
+    const html = render(<RatesSourcePanel source={boi} locale="en" isAdmin={false} />);
+    expect(html).toContain(">JSON<");
+    expect(html).toContain(`href="${downloadHref("boi", "json")}"`.replace(/&/g, "&amp;"));
+    expect(html).toContain(`href="${downloadHref("boi", "xml")}"`.replace(/&/g, "&amp;"));
+    expect(downloadHref("boi", "xml")).toBe("/api/v1/rates/boi?format=xml&download=1");
+  });
+
+  it("shows in the JSON view exactly what the API answers", () => {
+    expect(JSON.parse(sourceJson(boi))).toEqual({
+      source: "boi", base: "ILS", direction: "base_per_unit", last_update: "2026-12-11", fetched_at: "2026-12-11T17:20:01.000Z", stale: false, error: null,
+      rates: [{ code: "JPY", name: null, unit: 100, rate: 2.0657 }],
+    });
+  });
+
+  it("credits flag-icons", () => {
+    expect(render(<RatesView sources={[boi]} locale="en" isAdmin={false} />)).toContain("flag-icons");
+  });
+});
+
 describe("RatesView", () => {
   it("has one tab per source and credits the providers", () => {
     const html = render(<RatesView sources={[boi, fixer, never]} locale="en" isAdmin={false} />);
@@ -81,7 +112,7 @@ describe("RatesView", () => {
 const adminSource = (over: Partial<AdminRateSource> = {}): AdminRateSource => ({
   id: "fixer", enabled: true, cron: "1-59/5 * * * *", url: "https://rates.example/data/fixer.xml", status: "ok",
   lastUpdate: "2026-12-11T17:00:02Z", fetchedAt: "2026-12-11T17:01:00.000Z", rowCount: 174, error: null, errorAt: null, durationMs: 120,
-  running: false, nextRuns: ["2026-12-11T17:06:00.000Z"], runsPerMonth: 8928, defaultUrl: "https://rates.example/data/fixer.xml", ...over,
+  running: false, baselineReset: false, nextRuns: ["2026-12-11T17:06:00.000Z"], runsPerMonth: 8928, defaultUrl: "https://rates.example/data/fixer.xml", ...over,
 });
 
 const noop = () => {};

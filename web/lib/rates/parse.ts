@@ -3,10 +3,12 @@ import { israelWallToIsoNear } from "@/lib/israel-time";
 import type { RateSourceDef } from "@/lib/rates/sources";
 
 export interface RateRow { code: string; name: string | null; unit: number; rate: number }
+/** A row as stored: plus the rate exactly as the file printed it (`6.467984E-6`), so the XML can be written back unchanged. */
+export interface StoredRow extends RateRow { rateText?: string | null }
 export interface ParsedFile {
   /** ISO UTC instant (`2026-12-11T17:00:02Z`) for a datetime source; `YYYY-MM-DD` for boi. */
   lastUpdate: string;
-  rows: RateRow[];
+  rows: StoredRow[];
 }
 
 const parser = new XMLParser({
@@ -63,7 +65,7 @@ export function parseRatesXml(def: RateSourceDef, xml: string, now: Date = new D
   const items = root[def.row];
   if (!Array.isArray(items)) throw new Error(`no ${def.row} rows`);
 
-  const rows = items.map((item: Record<string, unknown>, i): RateRow => {
+  const rows = items.map((item: Record<string, unknown>, i): StoredRow => {
     const code = text(item.CURRENCYCODE);
     if (code === "" || code.length > 20) throw new Error(`row ${i + 1}: bad CURRENCYCODE "${clip(code)}"`);
     const unitText = text(item.UNIT);
@@ -73,7 +75,7 @@ export function parseRatesXml(def: RateSourceDef, xml: string, now: Date = new D
     const rate = DECIMAL.test(rateText) ? Number(rateText) : NaN;
     if (!Number.isFinite(rate) || rate <= 0) throw new Error(`row ${i + 1} (${code}): bad RATE "${clip(rateText)}"`);
     const name = def.hasName ? text(item.NAME) || null : null;
-    return { code, name, unit, rate };
+    return { code, name, unit, rate, rateText };
   });
   if (rows.length < def.minRows) throw new Error(`only ${rows.length} rows, expected at least ${def.minRows}`);
   return { lastUpdate, rows };

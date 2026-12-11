@@ -54,7 +54,7 @@ export async function refreshRateSource(db: RatesDb, id: RateSourceId, http: Htt
     if (!state.url) throw new Error("no address: set MAKOR_RATES_BASE_URL or the source's URL");
     const file = parseRatesXml(RATE_SOURCES[id], await fetchRatesXml(http, state.url), now());
     // Both sides are in one source's own form (ISO UTC, or a date for boi), so strings compare in time order.
-    if (state.lastUpdate && file.lastUpdate < state.lastUpdate) throw new Error(`LAST_UPDATE went back from ${state.lastUpdate} to ${file.lastUpdate}`);
+    if (state.lastUpdate && !state.baselineReset && file.lastUpdate < state.lastUpdate) throw new Error(`LAST_UPDATE went back from ${state.lastUpdate} to ${file.lastUpdate}`);
     saveSnapshot(db, id, file, Date.now() - started, now());
     console.info(`rates: ${id} ok, ${file.rows.length} rows in ${Date.now() - started} ms`);
     return true;

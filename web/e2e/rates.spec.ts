@@ -33,6 +33,7 @@ test("rates: the page, the admin's settings tab and the API answer render", asyn
     expect(body.sources.map((s) => s.source)).toEqual(["boi", "fixer", "oxr", "frankfurter", "coinmarket"]);
     expect(body.sources[0].direction).toBe("base_per_unit");
     expect((await page.request.get("/api/v1/rates/nope", { headers: { Authorization: `Bearer ${token}` } })).status()).toBe(404);
+    expect((await page.request.get("/api/v1/rates/boi?format=yaml", { headers: { Authorization: `Bearer ${token}` } })).status()).toBe(400);
   } finally {
     await page.request.delete(`/api/keys/${key.id}`);
   }

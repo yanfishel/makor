@@ -13,7 +13,7 @@ export const ENDPOINTS: readonly { method: string; path: string; key: string; gr
   { method: "GET", path: "/api/v1/usage", key: "usage", group: "extraction" },
   { method: "GET", path: "/api/v1/registries/search?id=&bank=&branch=&account=&name=", key: "registriesSearch", group: "search" },
   { method: "GET", path: "/api/v1/rates", key: "ratesList", group: "rates" },
-  { method: "GET", path: "/api/v1/rates/:source", key: "ratesSource", group: "rates" },
+  { method: "GET", path: "/api/v1/rates/:source?format=json|xml&download=1", key: "ratesSource", group: "rates" },
   { method: "GET", path: "/api/v1/settings", key: "settingsGet", group: "settings" },
   { method: "PATCH", path: "/api/v1/settings", key: "settingsPatch", group: "settings" },
 ];
@@ -41,6 +41,7 @@ export const ERROR_CODES = [
   { status: 400, code: "INVALID_BODY", key: "INVALID_BODY" },
   { status: 400, code: "INVALID_MODEL", key: "INVALID_MODEL" },
   { status: 400, code: "INVALID_QUERY", key: "INVALID_QUERY" },
+  { status: 400, code: "INVALID_FORMAT", key: "INVALID_FORMAT" },
   { status: 400, code: "ANTHROPIC_KEY_INVALID", key: "ANTHROPIC_KEY_INVALID" },
   { status: 403, code: "SESSION_REQUIRED", key: "SESSION_REQUIRED" },
   { status: 403, code: "CLIENT_KEY_FORBIDDEN", key: "CLIENT_KEY_FORBIDDEN" },

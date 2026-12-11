@@ -7,7 +7,7 @@ import { AuthError, type Principal } from "@/lib/auth";
 import { getConfig } from "@/lib/config";
 import { openDb } from "@/lib/db";
 import { RateLimiter } from "@/lib/rate-limit";
-import { markRateFailed, openRatesDb, saveSnapshot, type RatesDb } from "@/lib/rates/db";
+import { markRateFailed, openRatesDb, saveSnapshot, updateRateSettings, type RatesDb } from "@/lib/rates/db";
 import { isStale } from "@/lib/rates/view";
 import { RATE_SOURCES } from "@/lib/rates/sources";
 import { handleApiRates, handleApiRatesSource, type RatesDeps } from "@/lib/rates-handlers";
@@ -115,6 +115,46 @@ describe("GET /api/v1/rates/{source}", () => {
     markRateFailed(rates, "oxr", "HTTP 404", 3, T0);
     const body = await (await handleApiRatesSource(get("/api/v1/rates/oxr"), "oxr", setup(viaKey, rates))).json();
     expect(body).toMatchObject({ error: "RATES_NOT_LOADED", last_error: "HTTP 404" });
+  });
+
+  it("answers ?format=xml in currency's own format", async () => {
+    const rates = openRatesDb(tmpRatesFile());
+    saveSnapshot(rates, "boi", { lastUpdate: "2026-12-11", rows: [{ code: "JPY", name: null, unit: 100, rate: 2.0657, rateText: "2.0657" }] }, 5, T0);
+    const res = await handleApiRatesSource(get("/api/v1/rates/boi?format=xml"), "boi", setup(viaKey, rates));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/xml; charset=utf-8");
+    expect(res.headers.get("content-disposition")).toBeNull();
+    expect(await res.text()).toBe('<?xml version="1.0" encoding="utf-8" standalone="yes"?><CURRENCIES><LAST_UPDATE>2026-12-11</LAST_UPDATE>\r\n<CURRENCY>\r\n\t<CURRENCYCODE>JPY</CURRENCYCODE>\r\n\t<UNIT>100</UNIT>\r\n\t<RATE>2.0657</RATE>\r\n</CURRENCY>\r\n</CURRENCIES>');
+  });
+
+  it("still writes the XML's LAST_UPDATE after the source's URL changed", async () => {
+    const rates = openRatesDb(tmpRatesFile());
+    saveSnapshot(rates, "fixer", fixerFile, 5, T0);
+    updateRateSettings(rates, "fixer", { url: "https://mirror.example/fixer.xml" });
+    const res = await handleApiRatesSource(get("/api/v1/rates/fixer?format=xml"), "fixer", setup(viaKey, rates));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("<LAST_UPDATE>2026-12-11 19:00:02</LAST_UPDATE>");
+    const json = await (await handleApiRatesSource(get("/api/v1/rates/fixer"), "fixer", setup(viaKey, rates))).json();
+    expect(json.last_update).toBe("2026-12-11T17:00:02Z");
+  });
+
+  it("names the file with download=1, in either format", async () => {
+    const rates = openRatesDb(tmpRatesFile());
+    saveSnapshot(rates, "fixer", fixerFile, 5, T0);
+    const xml = await handleApiRatesSource(get("/api/v1/rates/fixer?format=xml&download=1"), "fixer", setup(viaKey, rates));
+    expect(xml.headers.get("content-disposition")).toBe('attachment; filename="fixer.xml"');
+    const json = await handleApiRatesSource(get("/api/v1/rates/fixer?download=1"), "fixer", setup(viaKey, rates));
+    expect(json.headers.get("content-disposition")).toBe('attachment; filename="fixer.json"');
+    expect(JSON.parse(await json.text()).rates).toHaveLength(2);
+  });
+
+  it("refuses an unknown format, and answers a never-loaded source 503 in XML as in JSON", async () => {
+    const rates = openRatesDb(tmpRatesFile());
+    saveSnapshot(rates, "fixer", fixerFile, 5, T0);
+    const bad = await handleApiRatesSource(get("/api/v1/rates/fixer?format=yaml"), "fixer", setup(viaKey, rates));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toBe("INVALID_FORMAT");
+    expect((await handleApiRatesSource(get("/api/v1/rates/oxr?format=xml"), "oxr", setup(viaKey, rates))).status).toBe(503);
   });
 
   it("answers 404 UNKNOWN_SOURCE for an id that is not a source", async () => {

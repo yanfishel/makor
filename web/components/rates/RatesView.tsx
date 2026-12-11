@@ -1,19 +1,61 @@
 "use client";
-import { Settings } from "lucide-react";
+import { Braces, Download, Settings } from "lucide-react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { CodeBlock } from "@/components/CodeBlock";
 import { EmptyState } from "@/components/EmptyState";
 import { LineTab, LineTabs, LineTabsContent, LineTabsList } from "@/components/LineTabs";
 import { LocalTime } from "@/components/LocalTime";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Link } from "@/i18n/routing";
 import { formatFieldDate } from "@/lib/format";
+import { flagClass } from "@/lib/rates/flags";
 import type { RateRow } from "@/lib/rates/parse";
 import { rateState, type ApiRateSource } from "@/lib/rates/view";
 import { rateSourceTone } from "@/lib/status-tone";
 
 export interface RatesViewSource extends ApiRateSource { count: number | null; rates: RateRow[] }
+
+/** The API address a download button points at: the session authenticates it like a key. */
+export const downloadHref = (source: string, format: "json" | "xml") => `/api/v1/rates/${source}?format=${format}&download=1`;
+
+/** What GET /api/v1/rates/{source} answers, pretty-printed: the page's JSON view. */
+export function sourceJson(s: RatesViewSource): string {
+  const { count: _count, ...body } = s;
+  void _count;
+  return JSON.stringify(body, null, 2);
+}
+
+/** The country's flag, or an empty box of the same width so the codes stay aligned. */
+function Flag({ code }: { code: string }) {
+  const cls = flagClass(code);
+  return cls
+    ? <span className={`${cls} shrink-0 rounded-[2px] ring-1 ring-foreground/10`} aria-hidden="true"></span>
+    : <span data-flag="none" className="inline-block h-[1em] w-[1.333em] shrink-0" aria-hidden="true"></span>;
+}
+
+/** View as JSON, download as JSON or as XML in the source's own file format. */
+function SourceActions({ source }: { source: RatesViewSource }) {
+  const t = useTranslations("rates");
+  const ta = useTranslations("app");
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}><Braces />JSON</Button>
+      <Button size="sm" variant="outline" asChild><a href={downloadHref(source.source, "json")} download><Download />{t("downloadJson")}</a></Button>
+      <Button size="sm" variant="outline" asChild><a href={downloadHref(source.source, "xml")} download><Download />{t("downloadXml")}</a></Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader><DialogTitle>{t(`sources.${source.source}`)} · JSON</DialogTitle></DialogHeader>
+          <CodeBlock code={sourceJson(source)} labels={{ copy: ta("copy"), copied: ta("copied") }} className="max-h-[60vh]" />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
 
 /** A rate date (boi) as the app prints dates; a moment in the reader's local time. */
 function Stamp({ value, locale }: { value: string; locale: string }) {
@@ -43,6 +85,7 @@ export function RatesSourcePanel({ source, locale, isAdmin }: { source: RatesVie
         <span>{t("count", { count: source.rates.length })}</span>
         <StatusBadge value={t(`state.${state}`)} tone={rateSourceTone(state)} />
       </div>
+      <SourceActions source={source} />
       {source.error && <p className="text-sm break-words text-destructive">{t("lastError", { error: source.error })}</p>}
       <div className="overflow-x-auto border-t border-foreground">
         <Table>
@@ -52,7 +95,10 @@ export function RatesSourcePanel({ source, locale, isAdmin }: { source: RatesVie
           <TableBody>
             {source.rates.map((r, i) => (
               <TableRow key={`${i}-${r.code}`}>
-                <TableCell className="font-mono" dir="ltr" lang="en">{r.code}</TableCell>
+                <TableCell>
+                  {/* dir only on the code itself, so the flag mirrors with the page in Hebrew */}
+                  <span className="inline-flex items-center gap-2"><Flag code={r.code} /><bdi dir="ltr" lang="en" className="font-mono">{r.code}</bdi></span>
+                </TableCell>
                 <TableCell>{r.name ?? "—"}</TableCell>
                 <TableCell className="font-mono" dir="ltr" lang="en">{r.unit}</TableCell>
                 <TableCell className="font-mono" dir="ltr" lang="en">{String(r.rate)}</TableCell>

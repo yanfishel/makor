@@ -105,11 +105,11 @@ describe("admin rates routes", () => {
     expect(await res.json()).toMatchObject({ url: "https://rates.example/data/fixer.xml", defaultUrl: "https://rates.example/data/fixer.xml" });
   });
 
-  it("PATCH a new URL clears lastUpdate", async () => {
+  it("PATCH a new URL resets the baseline and keeps lastUpdate", async () => {
     const rates = openRatesDb(tmpRatesFile(), { baseUrl: BASE_URL });
     saveSnapshot(rates, "fixer", { lastUpdate: "2026-12-11T17:00:02Z", rows: [{ code: "A", name: null, unit: 1, rate: 1 }] }, 1, T0);
     const body = await (await handleAdminRateSettings(req("PATCH", { url: "https://mirror.example/fixer.xml" }), "fixer", setup(admin, { rates }).deps)).json();
-    expect(body).toMatchObject({ url: "https://mirror.example/fixer.xml", lastUpdate: null });
+    expect(body).toMatchObject({ url: "https://mirror.example/fixer.xml", lastUpdate: "2026-12-11T17:00:02Z", baselineReset: true });
   });
 
   it("refresh of one source starts it, and a second while it runs is 409", async () => {

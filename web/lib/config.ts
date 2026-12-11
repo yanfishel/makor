@@ -21,7 +21,7 @@ export interface Config {
   apiSearchRateLimitPerMin: number;
   /** MAKOR_REGISTRIES_REFRESH_AT, Israeli time: when the registries refresh by themselves every day; null = only by hand. */
   registriesRefreshAt: RefreshAt | null;
-  /** The same for GET /api/v1/rates*: a COX install polls it, so it gets a budget of its own; 0 = no limit. */
+  /** The same for GET /api/v1/rates*, polled by API clients: a budget of its own; 0 = no limit. */
   apiRatesRateLimitPerMin: number;
   /** MAKOR_RATES_SCHEDULE=on: the rate sources refresh on their own masks. Off by default, so a dev machine never polls. */
   ratesSchedule: boolean;

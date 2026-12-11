@@ -112,8 +112,8 @@ is not offered: it spills past Metal's share of a 32 GB machine.
 
 ## Product / ops
 
-- **API keys have no scopes.** A key handed out for the exchange rates — a client key in a COX
-  install included — can also call `/api/v1/extract`, paid like any of that account's or client's
+- **API keys have no scopes.** A key handed out for the exchange rates — a client key
+  included — can also call `/api/v1/extract`, paid like any of that account's or client's
   documents. Which keys go to whom is the issuing manager's responsibility, by the owner's
   decision.
 - **The exchange rates come from the currency service's files** (phase A): Makor reads its
