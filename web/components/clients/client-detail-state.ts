@@ -25,6 +25,10 @@ export function markRevoked(d: Detail, keyId: string, at: Date): Detail {
   return { ...d, keys: d.keys.map((k) => (k.id === keyId ? { ...k, revokedAt: at.toISOString() } : k)), activeKeys: Math.max(0, d.activeKeys - 1) };
 }
 
+/** The edit dialog's Save: a name, and a change — compared trimmed, a blank note being no note (as the server stores it). */
+export const canSaveEdit = (d: Detail, name: string, note: string): boolean =>
+  name.trim() !== "" && (name.trim() !== d.name || (note.trim() || null) !== d.note);
+
 export const saveAction = async (call: Call, id: string, d: Detail, name: string, note: string) =>
   applyItem(d, await call<ClientListItem>(`/api/clients/${id}`, jsonBody("PATCH", { name: name.trim(), note: note.trim() })));
 

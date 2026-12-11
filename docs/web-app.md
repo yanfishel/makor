@@ -433,7 +433,7 @@ it pending). Clerk is reached through `ClerkAdminPort` (`lib/clerk-admin.ts`), i
 `Users` nav link and `/app/users` exist for admins only (a plain user gets 404).
 
 `/app/clients` (`ClientsPanel`: the list and a "New client" dialog, then `ClientsReport`, the owner's full report) and `/app/clients/:id`
-(`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the shown-once token or unsaved edits; name and note, the client's Anthropic key, its API keys with `KeyReveal`, delete)
+(`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the shown-once token or unsaved edits. `ClientHeader` is the page's head: the name, the note, the payer chip, an Edit dialog for name and note that keeps what was typed when a save fails, and a `⋯` menu holding Delete. Under it three `LineTabs`, named by `?tab=` (replaced, never pushed; anything else lands on the report): **Report** (`ClientReport`: period, `StatTiles`, the payer split, the documents — kept mounted while hidden, so the period survives a switch), **API keys** (the name form opens from New key; `KeyReveal`) and **Anthropic key** (its input opens from a button; removing it asks first))
 and their `Clients` nav link exist for the admin and managers (anyone else gets 404). The
 `PayerChip` names who pays for a client's extractions (`client` key, the owner's key, the server's
 key, or `none`, the destructive tone); its colours are `payerChipClass` in `lib/chip-tone.ts`.

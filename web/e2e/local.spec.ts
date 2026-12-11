@@ -161,9 +161,12 @@ test("local mode: client → client key → extract → report", async ({ page, 
   await page.getByRole("dialog").getByRole("button", { name: /create client/i }).click();
   await expect(page).toHaveURL(/\/app\/clients\/[^/]+$/);
   const clientId = page.url().split("/").pop()!;
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(clientName);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(clientName);
 
-  // The shown-once token sits in KeyReveal's <code>; the button is the one in the key-name form.
+  // Keys live on their own tab, and the key-name form opens from New key. The shown-once token sits in
+  // KeyReveal's <code>; the button is the one in the key-name form.
+  await page.getByRole("tab", { name: /api keys/i }).click();
+  await page.getByRole("button", { name: /new key/i }).click();
   const keyName = page.getByPlaceholder(/key name/i);
   await keyName.fill("e2e client key");
   await page.locator("form", { has: keyName }).getByRole("button", { name: /create/i }).click();
@@ -197,15 +200,16 @@ test("local mode: client → client key → extract → report", async ({ page, 
   expect(settings.status()).toBe(403);
   expect((await settings.json()).error).toBe("CLIENT_KEY_FORBIDDEN");
 
-  // The client's page reports exactly one document (the client is new, so the count is its own)...
+  // The client's page (its report tab by default) counts exactly one document (the client is new, so the count is its own)...
   await page.goto(`/app/clients/${clientId}`);
-  const docsCell = page.locator("tbody tr").filter({ hasText: clientName }).locator("td").nth(1);
-  await expect(docsCell).toHaveText("1");
+  const docsTile = page.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Documents$/ }) }).locator("dd").first();
+  await expect(docsTile).toHaveText("1");
   // ...and the owner's own documents did not grow.
   expect(await ownTotal()).toBe(before);
 
   await page.goto(`/app/clients/${clientId}`);
-  await page.getByRole("button", { name: /delete client/i }).click();
+  await page.getByRole("button", { name: /more actions/i }).click();
+  await page.getByRole("menuitem", { name: /delete client/i }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /delete client/i }).click();
   await expect(page).toHaveURL(/\/app\/clients$/);
   const after = await request.get("/api/v1/usage", { headers: auth });

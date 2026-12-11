@@ -2,14 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
+import { DirectionProvider } from "@/components/ui/direction";
 import en from "@/messages/en.json";
 import he from "@/messages/he.json";
 import { ClientDetailView, type ClientDetailViewProps } from "@/components/clients/ClientDetailView";
 import { PayerChip } from "@/components/clients/PayerChip";
-import { addKey, applyItem, createKeyAction, removeKeyAction, revokeKeyAction, saveAction, setKeyAction, type Call, type Detail } from "@/components/clients/client-detail-state";
+import { ClientEditForm } from "@/components/clients/ClientHeader";
+import { resolveClientTab } from "@/components/clients/client-tabs";
+import { addKey, applyItem, canSaveEdit, createKeyAction, removeKeyAction, revokeKeyAction, saveAction, setKeyAction, type Call, type Detail } from "@/components/clients/client-detail-state";
 
+/** As the locale layout wraps a page: messages and the reading direction (Radix reads it from DirectionProvider). */
 const wrap = (el: ReactElement, locale: "en" | "he" = "en") =>
-  renderToStaticMarkup(<NextIntlClientProvider locale={locale} messages={locale === "en" ? en : he} timeZone="UTC">{el}</NextIntlClientProvider>);
+  renderToStaticMarkup(<NextIntlClientProvider locale={locale} messages={locale === "en" ? en : he} timeZone="UTC"><DirectionProvider dir={locale === "he" ? "rtl" : "ltr"}>{el}</DirectionProvider></NextIntlClientProvider>);
 
 const key = (id: string, over = {}) => ({ id, name: `key ${id}`, prefix: "ak_abcd", createdAt: "2026-12-01T10:00:00Z", lastUsedAt: null, revokedAt: null, ...over });
 const detail = (over: Partial<Detail> = {}): Detail => ({
@@ -74,39 +78,122 @@ describe("actions apply the response and never refetch", () => {
 });
 
 const props = (over: Partial<ClientDetailViewProps> = {}): ClientDetailViewProps => ({
-  client: detail(), ownerLast4: null, name: "Acme", note: "", keyInput: "", keyName: "", fresh: null, error: null, busy: false,
+  client: detail(), ownerLast4: null, report: <div data-testid="report-slot">REPORT</div>,
+  tab: "report", onTab: () => {},
+  name: "Acme", note: "", keyInput: "", keyName: "", fresh: null, error: null, editError: null, busy: false,
+  editOpen: false, keyFormOpen: false, anthropicFormOpen: false,
+  onEditOpen: () => {}, onKeyFormOpen: () => {}, onAnthropicFormOpen: () => {},
   onName: () => {}, onNote: () => {}, onKeyInput: () => {}, onKeyName: () => {},
   onSave: () => {}, onSetKey: () => {}, onRemoveKey: () => {}, onCreateKey: () => {}, onRevoke: () => {}, onDelete: () => {}, ...over,
 });
+const ltrWithoutLang = (html: string) => (html.match(/<[^>]*dir="ltr"[^>]*>/g) ?? []).filter((tag) => !tag.includes('lang="en"'));
+
+describe("the tab in the address", () => {
+  it("lands a known tab, and anything else on the report", () => {
+    expect(resolveClientTab("keys")).toBe("keys");
+    expect(resolveClientTab("anthropic")).toBe("anthropic");
+    expect(resolveClientTab("report")).toBe("report");
+    for (const v of [null, "", "x", "KEYS"]) expect(resolveClientTab(v)).toBe("report");
+  });
+});
+
+describe("the edit dialog's Save", () => {
+  it("needs a name and a change; spaces and a blank note are no change", () => {
+    const c = detail({ name: "Demo", note: null });
+    expect(canSaveEdit(c, "   ", "")).toBe(false);
+    expect(canSaveEdit(c, "Demo", "")).toBe(false);
+    expect(canSaveEdit(c, "  Demo  ", "   ")).toBe(false);
+    expect(canSaveEdit(c, "Demo", "a note")).toBe(true);
+    expect(canSaveEdit(c, "Demo 2", "")).toBe(true);
+    expect(canSaveEdit(detail({ name: "Demo", note: "x" }), "Demo", "")).toBe(true);
+  });
+});
+
+describe("ClientEditForm", () => {
+  it("keeps what was typed and shows the error inside the form", () => {
+    const html = wrap(<ClientEditForm client={detail()} name="Edited name" note="Edited note" error="The name must be 1 to 64 characters." busy={false} onName={() => {}} onNote={() => {}} onSubmit={() => {}} onCancel={() => {}} />);
+    expect(html).toContain('value="Edited name"');
+    expect(html).toContain(">Edited note</textarea>");
+    expect(html).toContain("The name must be 1 to 64 characters.");
+    expect(html).toMatch(/<form[\s\S]*The name must be[\s\S]*<\/form>/);
+  });
+  it("labels both fields visibly, in both languages, with the limits", () => {
+    for (const [loc, m] of [["en", en], ["he", he]] as const) {
+      const html = wrap(<ClientEditForm client={detail()} name="Acme" note="" error={null} busy={false} onName={() => {}} onNote={() => {}} onSubmit={() => {}} onCancel={() => {}} />, loc);
+      expect(html).toContain(`>${m.clients.nameLabel}</label>`);
+      expect(html).toContain(`>${m.clients.noteLabel}</label>`);
+      expect(html).toMatch(/<input[^>]*maxLength="64"/);
+      expect(html).toMatch(/<textarea[^>]*maxLength="500"/);
+    }
+  });
+  it("disables Save until something changed", () => {
+    const html = wrap(<ClientEditForm client={detail({ name: "Acme" })} name="Acme" note="" error={null} busy={false} onName={() => {}} onNote={() => {}} onSubmit={() => {}} onCancel={() => {}} />);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
+  });
+});
 
 describe("ClientDetailView", () => {
-  it("shows the token shown once, with the client's keys, alongside an error", () => {
-    const html = wrap(<ClientDetailView {...props({ fresh: "ak_shown_once_token", error: "Could not do it" })} />);
+  it("heads the page with the client: its name, its note, both in their own direction", () => {
+    const html = wrap(<ClientDetailView {...props({ client: detail({ name: "Demo Insurance", note: "הערה" }) })} />, "he");
+    expect(html).toMatch(/<h1[^>]*dir="auto"[^>]*>Demo Insurance<\/h1>/);
+    expect(html).toMatch(/<p[^>]*dir="auto"[^>]*>הערה<\/p>/);
+  });
+  it("sizes the note to its text, so a Latin note sits under the name on a Hebrew page instead of at the far side", () => {
+    const html = wrap(<ClientDetailView {...props({ client: detail({ note: "a Latin note" }) })} />, "he");
+    expect(html).toMatch(/<p[^>]*dir="auto"[^>]*class="[^"]*\bw-fit\b[^"]*"[^>]*>a Latin note<\/p>/);
+  });
+  it("leaves the note out when there is none, and offers Edit and More actions, never a loose Delete", () => {
+    const html = wrap(<ClientDetailView {...props()} />);
+    expect(html).not.toMatch(/<p[^>]*dir="auto"/);
+    expect(html).toContain(`>${en.clients.edit}</button>`);
+    expect(html).toContain(`aria-label="${en.clients.moreActions}"`);
+    expect(html).not.toContain(en.clients.delete);
+  });
+  it("names the three tabs, the keys tab with its active count", () => {
+    const html = wrap(<ClientDetailView {...props()} />);
+    expect(html).toContain(">Report<");
+    expect(html).toContain(">API keys (1)<");
+    expect(html).toContain(">Anthropic key<");
+  });
+  it("shows the report on the report tab", () => {
+    const html = wrap(<ClientDetailView {...props()} />);
+    expect(html).toMatch(/data-state="active"[^>]*>[\s\S]*?REPORT/);
+  });
+  it("keeps the report mounted but hidden on another tab, and the shown-once token beside the keys", () => {
+    const html = wrap(<ClientDetailView {...props({ tab: "keys", fresh: "ak_shown_once_token", error: "Could not do it" })} />);
     expect(html).toContain("ak_shown_once_token");
     expect(html).toContain("Could not do it");
     expect(html).toContain("key k1");
+    expect(html).toMatch(/<div[^>]*data-state="inactive"[^>]*class="[^"]*data-\[state=inactive\]:hidden[^"]*"[^>]*>[\s\S]*?REPORT|<div[^>]*class="[^"]*data-\[state=inactive\]:hidden[^"]*"[^>]*data-state="inactive"[^>]*>[\s\S]*?REPORT/);
   });
-  it("keeps the edited, unsaved name and note in the inputs", () => {
-    const html = wrap(<ClientDetailView {...props({ name: "Edited name", note: "Edited note" })} />);
-    expect(html).toContain('value="Edited name"');
-    expect(html).toContain('value="Edited note"');
+  it("opens the key name only from New key, with a Cancel", () => {
+    const closed = wrap(<ClientDetailView {...props({ tab: "keys" })} />);
+    expect(closed).toContain(`>${en.clients.newKey}</button>`);
+    expect(closed).not.toContain(en.keys.namePlaceholder);
+    const open = wrap(<ClientDetailView {...props({ tab: "keys", keyFormOpen: true, keyName: "ci" })} />);
+    expect(open).toContain(en.keys.namePlaceholder);
+    expect(open).toContain('value="ci"');
+    expect(open).toContain(`>${en.app.cancel}</button>`);
   });
-  it("labels the name and note inputs visibly, in both languages", () => {
-    for (const [loc, m] of [["en", en], ["he", he]] as const) {
-      const html = wrap(<ClientDetailView {...props()} />, loc);
-      expect(html).toContain(`>${m.clients.nameLabel}</label>`);
-      expect(html).toContain(`>${m.clients.noteLabel}</label>`);
-      expect(html).toMatch(/<label[^>]*for="client-name"/);
-      expect(html).toMatch(/<input[^>]*id="client-name"/);
+  it("states the Anthropic key, opens its input from a button, and confirms a removal", () => {
+    const closed = wrap(<ClientDetailView {...props({ tab: "anthropic", client: detail({ keyLast4: "abcd", payer: "client" }) })} />);
+    expect(closed).toContain("Saved key ending in abcd");
+    expect(closed).toContain(`>${en.clients.keyReplace}</button>`);
+    expect(closed).not.toContain('type="password"');
+    expect(closed).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>Remove key<\/button>/);
+    const fresh = wrap(<ClientDetailView {...props({ tab: "anthropic" })} />);
+    expect(fresh).toContain(`>${en.clients.setKey}</button>`);
+    expect(fresh).not.toContain(en.clients.keyRemove);
+    const open = wrap(<ClientDetailView {...props({ tab: "anthropic", anthropicFormOpen: true })} />);
+    expect(open).toContain('type="password"');
+    expect(open).toContain(`>${en.app.cancel}</button>`);
+  });
+  it("renders every tab in Hebrew, every dir=ltr island with lang=en", () => {
+    for (const tab of ["report", "keys", "anthropic"] as const) {
+      const html = wrap(<ClientDetailView {...props({ tab, keyFormOpen: true, anthropicFormOpen: true, client: detail({ keyLast4: "abcd", payer: "client", keys: [key("k1", { lastUsedAt: "2026-12-02T10:00:00Z" })] }) })} />, "he");
+      expect(html).toContain(he.clients.tabAnthropic);
+      expect(ltrWithoutLang(html)).toEqual([]);
     }
-  });
-  it("renders in Hebrew", () => {
-    expect(wrap(<ClientDetailView {...props()} />, "he")).toContain(he.clients.details);
-  });
-  it("gives every dir=ltr island lang=en (Lightning CSS gates logical properties by :lang())", () => {
-    const html = wrap(<ClientDetailView {...props({ client: detail({ keys: [key("k1", { lastUsedAt: "2026-12-02T10:00:00Z" })] }) })} />, "he");
-    expect(html).toContain('dir="ltr"');
-    expect((html.match(/<[^>]*dir="ltr"[^>]*>/g) ?? []).filter((tag) => !tag.includes('lang="en"'))).toEqual([]);
   });
 });
 
