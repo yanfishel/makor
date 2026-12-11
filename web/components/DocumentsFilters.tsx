@@ -46,15 +46,11 @@ export function DocumentsFilters({ filters, facets, locale }: { filters: Filters
     </Field>
   );
   return (
-    // Engine and source carry short values (Ollama / Anthropic, Web / API), so their columns are narrower.
+    // The client leads (an owner's first question is whose documents); engine and source carry short values (Ollama /
+    // Anthropic, Web / API), so their columns are narrower.
     <form method="get" onSubmit={tidy} className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4 lg:items-end", facets.clients
-      ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,0.6fr)_minmax(0,1.1fr)_auto_auto]"
+      ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,0.6fr)_auto_auto]"
       : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,0.6fr)_auto_auto]")}>
-      {select("type", td("colType"), filters.family, "docTypes", facets.families)}
-      {select("verdict", td("colVerdict"), filters.verdict, "verdicts", facets.verdicts)}
-      {select("status", td("colStatus"), filters.status, "statuses", STATUS_FILTERS)}
-      {select("engine", td("colBackend"), filters.backend, "engines", facets.backends)}
-      {select("source", td("colSource"), filters.source, "sources", facets.sources)}
       {facets.clients && (
         <Field label={t("colClient")}>
           <span className="relative">
@@ -67,6 +63,11 @@ export function DocumentsFilters({ filters, facets, locale }: { filters: Filters
           </span>
         </Field>
       )}
+      {select("type", td("colType"), filters.family, "docTypes", facets.families)}
+      {select("verdict", td("colVerdict"), filters.verdict, "verdicts", facets.verdicts)}
+      {select("status", td("colStatus"), filters.status, "statuses", STATUS_FILTERS)}
+      {select("engine", td("colBackend"), filters.backend, "engines", facets.backends)}
+      {select("source", td("colSource"), filters.source, "sources", facets.sources)}
       {/* No label: the range ("All time", "Dec 5 – 11, 2026") says what it is. */}
       <DateRangeField from={filters.from} to={filters.to} locale={locale} />
       <div className="flex items-center">

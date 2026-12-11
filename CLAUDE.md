@@ -219,9 +219,10 @@ public surface; detail in `docs/web-app.md`.
   server-key manager always pay with the server's key, even with a saved key of their own
   (`PUT /api/settings/anthropic-key` → `409 KEY_POLICY_SERVER`); a manager on `own` without a
   key gets `402 ANTHROPIC_KEY_REQUIRED`. `documents.key_source` records who paid, and the trial
-  counts only rows without one or marked `trial`. Own API keys and the dashboard see only the
-  documents with `client_id IS NULL`; an admin's or manager's `/app/documents` lists their clients'
-  documents too (`listOwnerDocuments`, metadata only — a client's row never opens its result).
+  counts only rows without one or marked `trial`. Own API keys and the dashboard's figures see only the
+  documents with `client_id IS NULL`; an admin's or manager's document lists (`/app/documents`, the
+  dashboard's newest ten) show their clients' documents too (`listOwnerDocuments`, metadata only — a
+  client's row never opens its result).
 - Admins: in none mode the first user registered while no admin exists becomes admin
   (`ensureUser`, one transaction). Clerk mode is invite-only: a first-sight session user is
   admitted only with a verified address holding a pending invitation, or as

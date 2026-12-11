@@ -52,6 +52,10 @@ describe("the client filter", () => {
     expect(html).toContain('<option value="c1">Acme Ltd</option>');
     expect(html).toContain(`<option value="c2">Gone Ltd (${en.reports.deletedClient})</option>`);
   });
+  it("comes first in the bar", () => {
+    const html = render({}, withClients);
+    expect(html.indexOf('name="client"')).toBeLessThan(html.indexOf('name="type"'));
+  });
   it("is absent for a user without clients", () => {
     expect(render({})).not.toContain('name="client"');
   });

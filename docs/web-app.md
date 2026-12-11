@@ -480,9 +480,10 @@ A client key (`api_keys.client_id`) authenticates as its owner with `Principal.c
 only while its client exists, is live and belongs to that owner, and the owner is still an admin
 or manager — a demoted manager's client keys sleep (`401 TOKEN_INVALID`) and wake on
 re-promotion, a revoked one never. Every document query takes a `Scope` (`lib/documents.ts`:
-`{ userId, clientId }`, `ownScope` = `clientId` null), so own keys and the dashboard see only
+`{ userId, clientId }`, `ownScope` = `clientId` null), so own keys and the dashboard's figures see only
 `client_id IS NULL` and a client key only its client's documents and stored results — the one wider read is an
-owner's documents page (`listOwnerDocuments`: own and every client's rows, metadata only, by user id);
+owner's document lists, the documents page and the dashboard's newest ten (`listOwnerDocuments`: own and every
+client's rows, metadata only, by user id);
 `/api/keys*` lists and revokes the account's own keys only. A client key extracts as the
 client (`documents.client_id`; `chooseKey` with `viaClient`, so the client's Anthropic key pays
 first), reads its client's counts from `/api/v1/usage` (trial fields null), and gets `403
@@ -570,10 +571,11 @@ freed pages are reused by later writes rather than returned to the filesystem.
 above; `documents.registries` holds its value-free summary text (or the unavailable error, or
 null when no check ran).
 
-The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager) and links to
+The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager; an owner's with their clients', as the
+documents page lists them — its figures stay the owner's own) and links to
 `/app/documents`, the full list — for an admin or manager their own documents and every client's
 (`listOwnerDocuments`, `ownerDocumentFacets`), for a user their own: filters (type, verdict, status, engine, source,
-client for an owner, date range) live in the URL (`lib/document-filters.ts`: `parseFilters` / `filtersHref`, the query
+client for an owner — first —, date range) live in the URL (`lib/document-filters.ts`: `parseFilters` / `filtersHref`, the query
 names `type` `verdict` `status` `engine` `source` `client` (`own` or a client id) `from` `to`), the selects offer only
 the values the rows carry and `DocumentsFilters` is a plain GET form — selects submit on change, empty fields dropped
 — so a filtered view is a bookmarkable link. Its fields are uncontrolled, so the page keys the form by its filters

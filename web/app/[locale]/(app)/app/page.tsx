@@ -13,7 +13,8 @@ import { getDb } from "@/lib/db";
 import { docIcon } from "@/lib/doc-icons";
 import { docFamily, familyBarClass } from "@/lib/doc-types";
 import { DOCUMENTS_PATH } from "@/lib/document-filters";
-import { dashboardStats, ownScope, listDocuments, pendingWindowMs, trialUsed } from "@/lib/documents";
+import { dashboardStats, ownScope, listDocuments, listOwnerDocuments, pendingWindowMs, trialUsed } from "@/lib/documents";
+import { isOwnerRole } from "@/lib/users";
 import { formatCost, formatMs } from "@/lib/format";
 import { chooseKey, ownKeyInput } from "@/lib/mode";
 import { modeSummary } from "@/lib/mode-summary";
@@ -35,7 +36,9 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
   const { userId } = user;
   const db = getDb();
   const stats = dashboardStats(db, ownScope(userId));
-  const { items } = listDocuments(db, ownScope(userId), { limit: RECENT_LIMIT });
+  // The newest documents as the documents page lists them: an admin's or manager's clients' too, each named.
+  const owner = isOwnerRole(user.role);
+  const { items } = owner ? listOwnerDocuments(db, userId, { limit: RECENT_LIMIT }) : listDocuments(db, ownScope(userId), { limit: RECENT_LIMIT });
   const settings = getSettings(db, userId);
   const used = trialUsed(db, userId, new Date(), pendingWindowMs(cfg.engineTimeoutMs));
   const choice = chooseKey(ownKeyInput({ authMode: cfg.authMode, user, ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: cfg.trialDocs }));
@@ -67,7 +70,7 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
         </div>
         {items.length === 0
           ? <EmptyState title={t("empty")} action={cta} />
-          : <DocumentsTable rows={items} locale={locale} />}
+          : <DocumentsTable rows={items} locale={locale} clients={owner} />}
       </section>
     </div>
   );
