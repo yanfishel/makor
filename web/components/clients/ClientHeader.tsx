@@ -16,7 +16,7 @@ import { canSaveEdit, type Detail } from "@/components/clients/client-detail-sta
 const TEXTAREA = "w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 md:text-sm dark:bg-input/30";
 
 export interface ClientEditFormProps {
-  client: Detail; name: string; note: string; error: string | null; busy: boolean;
+  client: Pick<Detail, "name" | "note">; name: string; note: string; error: string | null; busy: boolean;
   onName: (v: string) => void; onNote: (v: string) => void; onSubmit: () => void; onCancel: () => void;
 }
 
@@ -37,7 +37,36 @@ export function ClientEditForm(p: ClientEditFormProps) {
   );
 }
 
-export interface ClientHeaderProps extends Omit<ClientEditFormProps, "onSubmit" | "onCancel"> {
+/** The edit dialog, shared by the client page and the clients list. It cannot close while a save is in flight: a
+ * failure must land in the open dialog, not in one the next open clears. */
+export function ClientEditDialog(p: ClientEditFormProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useTranslations("clients");
+  return (
+    <Dialog open={p.open} onOpenChange={(open) => { if (open || !p.busy) p.onOpenChange(open); }}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{t("editTitle")}</DialogTitle><DialogDescription>{t("editText")}</DialogDescription></DialogHeader>
+        <ClientEditForm {...p} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The delete confirmation, shared by the client page and the clients list. */
+export function ClientDeleteDialog({ open, name, onOpenChange, onConfirm }: { open: boolean; name: string; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
+  const t = useTranslations("clients");
+  const ta = useTranslations("app");
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader><AlertDialogTitle>{t("delete")}</AlertDialogTitle><AlertDialogDescription>{t("confirmDelete", { name })}</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel>{ta("cancel")}</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={onConfirm}>{t("delete")}</AlertDialogAction></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export interface ClientHeaderProps extends Omit<ClientEditFormProps, "client" | "onSubmit" | "onCancel"> {
+  client: Detail;
   ownerLast4: string | null; editOpen: boolean;
   onEditOpen: (open: boolean) => void; onSave: () => void; onDelete: () => void;
 }
@@ -45,7 +74,6 @@ export interface ClientHeaderProps extends Omit<ClientEditFormProps, "onSubmit" 
 /** The page's head is the client: name, note, who pays; Edit opens the dialog, the ⋯ menu holds Delete. */
 export function ClientHeader(p: ClientHeaderProps) {
   const t = useTranslations("clients");
-  const ta = useTranslations("app");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { client } = p;
   return (
@@ -67,20 +95,8 @@ export function ClientHeader(p: ClientHeaderProps) {
         </DropdownMenu>
       </div>
 
-      {/* No closing mid-save: a failure must land in the open dialog, not in one the next open clears. */}
-      <Dialog open={p.editOpen} onOpenChange={(open) => { if (open || !p.busy) p.onEditOpen(open); }}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{t("editTitle")}</DialogTitle><DialogDescription>{t("editText")}</DialogDescription></DialogHeader>
-          <ClientEditForm {...p} onSubmit={p.onSave} onCancel={() => p.onEditOpen(false)} />
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>{t("delete")}</AlertDialogTitle><AlertDialogDescription>{t("confirmDelete", { name: client.name })}</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>{ta("cancel")}</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={p.onDelete}>{t("delete")}</AlertDialogAction></AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ClientEditDialog {...p} client={client} open={p.editOpen} onOpenChange={p.onEditOpen} onSubmit={p.onSave} onCancel={() => p.onEditOpen(false)} />
+      <ClientDeleteDialog open={confirmDelete} name={client.name} onOpenChange={setConfirmDelete} onConfirm={p.onDelete} />
     </div>
   );
 }

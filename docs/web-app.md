@@ -101,7 +101,8 @@ the error table and the example response coming from `lib/api-reference.ts`) and
 (`SidebarProvider` + `AppSidebar` + `AppTopbar`; the footer is `components/app/UserCard.tsx`
 — avatar, name, admin badge, a mode line from `lib/mode-summary.ts`, our own account menu
 over Clerk's `openUserProfile()` / `signOut()`; no `<UserButton>`). The sidebar holds the app's
-pages, Settings among them; the menu adds only the two pages outside the app — API reference
+pages in the order `components/app/nav-items.ts` gives per role — the work pages, then Clients and Reports, then API
+keys, Settings and Users; the menu adds only the two pages outside the app — API reference
 and About — each with a trailing external-link mark. `/` sends the local build and a signed-in
 session to `/app`, so About points at `/about`: the same `LandingPage` without that redirect.
 The public header (`components/public/PublicHeader.tsx`) keeps language, theme and the account
@@ -432,7 +433,7 @@ it pending). Clerk is reached through `ClerkAdminPort` (`lib/clerk-admin.ts`), i
 `deps.clerkAdmin`; log lines carry Clerk's status and error code, never an address. The
 `Users` nav link and `/app/users` exist for admins only (a plain user gets 404).
 
-`/app/clients` (`ClientsPanel`: the list and a "New client" dialog, then `ClientsReport`, the owner's full report) and `/app/clients/:id`
+`/app/clients` (`ClientsPanel`: two `LineTabs` named by `?tab=` — **Clients**, the default, with the "New client" dialog and the list, each row carrying Edit and a `⋯` menu with Delete, the client page's own dialogs (`ClientEditDialog`, `ClientDeleteDialog`), applying each answer to the row in place; and **Report**, `ClientsReport`, the owner's full report, kept mounted while hidden) and `/app/clients/:id`
 (`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the shown-once token or unsaved edits. `ClientHeader` is the page's head: the name, the note, the payer chip, an Edit dialog for name and note that keeps what was typed when a save fails, and a `⋯` menu holding Delete. Under it three `LineTabs`, named by `?tab=` (replaced, never pushed; anything else lands on the report): **Report** (`ClientReport`: period, `StatTiles`, the payer split, the documents — kept mounted while hidden, so the period survives a switch), **API keys** (the name form opens from New key; `KeyReveal`) and **Anthropic key** (its input opens from a button; removing it asks first))
 and their `Clients` nav link exist for the admin and managers (anyone else gets 404). The
 `PayerChip` names who pays for a client's extractions (`client` key, the owner's key, the server's

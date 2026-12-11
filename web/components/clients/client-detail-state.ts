@@ -26,7 +26,7 @@ export function markRevoked(d: Detail, keyId: string, at: Date): Detail {
 }
 
 /** The edit dialog's Save: a name, and a change — compared trimmed, a blank note being no note (as the server stores it). */
-export const canSaveEdit = (d: Detail, name: string, note: string): boolean =>
+export const canSaveEdit = (d: Pick<Detail, "name" | "note">, name: string, note: string): boolean =>
   name.trim() !== "" && (name.trim() !== d.name || (note.trim() || null) !== d.note);
 
 export const saveAction = async (call: Call, id: string, d: Detail, name: string, note: string) =>

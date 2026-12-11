@@ -22,10 +22,11 @@ export function shownScope(rows: ReportRow[] | null, selected: string | null): s
 /**
  * One owner's report with its period: the whole table (own, every client, the total), and a row's Documents button
  * opens that scope's list below. `reportUrl` / `docsUrl` are the owner's routes or the admin's read-only ones. A
- * client's own page uses `ClientReport` instead.
+ * client's own page uses `ClientReport` instead. A new `version` refetches the same period in place (the owner changed a
+ * client elsewhere on the page): the old figures stay until the new ones arrive, since the period has not changed.
  */
-export function ReportPanel({ reportUrl, docsUrl, locale, perspective, linkClients = false }: {
-  reportUrl: string; docsUrl: string; locale: string; perspective: Perspective; linkClients?: boolean;
+export function ReportPanel({ reportUrl, docsUrl, locale, perspective, linkClients = false, version = 0 }: {
+  reportUrl: string; docsUrl: string; locale: string; perspective: Perspective; linkClients?: boolean; version?: number;
 }) {
   const t = useTranslations("reports");
   const [range, setRange] = useState<Range>(() => monthRange());
@@ -41,7 +42,7 @@ export function ReportPanel({ reportUrl, docsUrl, locale, perspective, linkClien
     let live = true;
     api<Report>(`${reportUrl}?${query}`).then((d) => { if (live) setData(d); }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [reportUrl, query]);
+  }, [reportUrl, query, version]);
   const rows = data && [data.own, ...data.clients];
   const shown = shownScope(rows, selected);
   return (
