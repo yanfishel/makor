@@ -30,7 +30,7 @@ describe("israelWallToIso", () => {
 describe("parseRatesXml", () => {
   it("keeps UNIT from the row and never divides the rate", () => {
     const p = parseRatesXml(boi, currencyXml("2026-12-11", [{ code: "JPY", unit: 100, rate: "2.0657" }, ...rows(10)]));
-    expect(p.rows[0]).toEqual({ code: "JPY", name: null, unit: 100, rate: 2.0657 });
+    expect(p.rows[0]).toEqual({ code: "JPY", name: null, unit: 100, rate: 2.0657, rateText: "2.0657" });
     expect(p.rows).toHaveLength(11);
     expect(p.lastUpdate).toBe("2026-12-11");
   });
@@ -48,9 +48,9 @@ describe("parseRatesXml", () => {
       ...rows(97),
     ]));
     expect(p.rows.slice(0, 3)).toEqual([
-      { code: "AAA", name: "Alpha & Beta", unit: 1, rate: 0.0000123 },
-      { code: "DUP", name: "First", unit: 1, rate: 2 },
-      { code: "DUP", name: "Second", unit: 1, rate: 3 },
+      { code: "AAA", name: "Alpha & Beta", unit: 1, rate: 0.0000123, rateText: "1.23E-5" },
+      { code: "DUP", name: "First", unit: 1, rate: 2, rateText: "2" },
+      { code: "DUP", name: "Second", unit: 1, rate: 3, rateText: "3" },
     ]);
   });
 

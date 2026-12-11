@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { getRateSource, getRates, listRateSources, markRateFailed, openRatesDb, saveSnapshot, updateRateSettings } from "@/lib/rates/db";
+import Database from "better-sqlite3";
+import { getRateSource, getRates, getStoredRows, listRateSources, markRateFailed, openRatesDb, saveSnapshot, updateRateSettings } from "@/lib/rates/db";
 import { RATE_SOURCE_IDS } from "@/lib/rates/sources";
 import { BASE_URL, tmpRatesFile } from "./rates-fixtures";
 
@@ -49,14 +50,16 @@ describe("rates db", () => {
     expect(getRateSource(db, "oxr")).toMatchObject({ status: "ok", error: null, errorAt: null });
   });
 
-  it("clears lastUpdate when the URL changes, and only then", () => {
+  it("resets the comparison baseline when the URL changes, and only then; lastUpdate keeps describing the rows", () => {
     const db = openRatesDb(tmpRatesFile(), { baseUrl: BASE_URL });
     saveSnapshot(db, "fixer", snap(3), 1, T0);
     updateRateSettings(db, "fixer", { url: "https://rates.example/data/fixer.xml", cron: "*/10 * * * *" });
-    expect(getRateSource(db, "fixer")).toMatchObject({ lastUpdate: "2026-12-11T17:00:02Z", cron: "*/10 * * * *" });
+    expect(getRateSource(db, "fixer")).toMatchObject({ lastUpdate: "2026-12-11T17:00:02Z", cron: "*/10 * * * *", baselineReset: false });
     const s = updateRateSettings(db, "fixer", { url: "https://mirror.example/fixer.xml" });
-    expect(s).toMatchObject({ lastUpdate: null, url: "https://mirror.example/fixer.xml", fetchedAt: T0.toISOString(), rowCount: 3 });
+    expect(s).toMatchObject({ lastUpdate: "2026-12-11T17:00:02Z", baselineReset: true, url: "https://mirror.example/fixer.xml", fetchedAt: T0.toISOString(), rowCount: 3 });
     expect(getRates(db, "fixer")).toHaveLength(3);
+    saveSnapshot(db, "fixer", snap(3), 1, T1);
+    expect(getRateSource(db, "fixer").baselineReset).toBe(false);
   });
 
   it("has no default address without a base URL, and a saved one still wins", () => {
@@ -75,14 +78,31 @@ describe("rates db", () => {
     expect(second.listRateSources(db)[0].url).toBe("https://rates.example/data/boi.xml");
   });
 
-  it("url null drops the saved address and falls back to the default; lastUpdate clears only if the address changes", () => {
+  it("url null drops the saved address and falls back to the default; the baseline resets only if the address changes", () => {
     const db = openRatesDb(tmpRatesFile(), { baseUrl: BASE_URL });
     saveSnapshot(db, "fixer", snap(3), 1, T0);
     updateRateSettings(db, "fixer", { url: "https://mirror.example/fixer.xml" });
     saveSnapshot(db, "fixer", snap(3), 1, T0);
-    expect(updateRateSettings(db, "fixer", { url: null })).toMatchObject({ url: "https://rates.example/data/fixer.xml", lastUpdate: null });
+    expect(updateRateSettings(db, "fixer", { url: null })).toMatchObject({ url: "https://rates.example/data/fixer.xml", baselineReset: true });
     saveSnapshot(db, "fixer", snap(3), 1, T0);
-    expect(updateRateSettings(db, "fixer", { url: null })).toMatchObject({ url: "https://rates.example/data/fixer.xml", lastUpdate: "2026-12-11T17:00:02Z" });
+    expect(updateRateSettings(db, "fixer", { url: null })).toMatchObject({ url: "https://rates.example/data/fixer.xml", baselineReset: false });
+  });
+
+  it("keeps the rate text for the XML, and the API rows stay without it", () => {
+    const db = openRatesDb(tmpRatesFile(), { baseUrl: BASE_URL });
+    saveSnapshot(db, "fixer", { lastUpdate: "2026-12-11T17:00:02Z", rows: [{ code: "AAA", name: null, unit: 1, rate: 6.467984e-6, rateText: "6.467984E-6" }] }, 1, T0);
+    expect(getStoredRows(db, "fixer")).toEqual([{ code: "AAA", name: null, unit: 1, rate: 6.467984e-6, rateText: "6.467984E-6" }]);
+    expect(getRates(db, "fixer")).toEqual([{ code: "AAA", name: null, unit: 1, rate: 6.467984e-6 }]);
+  });
+
+  it("adds the rate text column to a file written before it existed", () => {
+    const file = tmpRatesFile();
+    const old = new Database(file);
+    old.exec("create table rates (source text not null, position integer not null, code text not null, name text, unit integer not null, rate real not null, primary key (source, position))");
+    old.prepare("insert into rates values ('fixer', 0, 'AAA', null, 1, 1.5)").run();
+    old.close();
+    const db = openRatesDb(file, { baseUrl: BASE_URL });
+    expect(getStoredRows(db, "fixer")).toEqual([{ code: "AAA", name: null, unit: 1, rate: 1.5, rateText: null }]);
   });
 
   it("keeps settings across a reopen", () => {

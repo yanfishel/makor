@@ -1,3 +1,5 @@
+// flag-icons' classes (`fi fi-us`) for the flags before currency codes; each SVG loads only when shown.
+import "flag-icons/css/flag-icons.min.css";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/PageHeader";
 import { RatesView, type RatesViewSource } from "@/components/rates/RatesView";
@@ -17,7 +19,7 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
   const sources: RatesViewSource[] = listRateSources(db).map((s) => ({ ...toApiSource(s, now), count: s.rowCount, rates: s.fetchedAt ? getRates(db, s.id) : [] }));
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} description={t("intro")} />
+      <PageHeader title={t("title")} />
       <RatesView sources={sources} locale={locale} isAdmin={user.role === "admin"} />
     </div>
   );

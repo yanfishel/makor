@@ -111,7 +111,6 @@
   },
   "rates": {
     "title": "שערי מטבע",
-    "intro": "שערים לעיון מחמישה מקורות, כל אחד כפי שהקובץ שלו מפרסם אותו. למידע בלבד.",
     "sources": { "boi": "בנק ישראל", "fixer": "Fixer", "oxr": "Open Exchange Rates", "frankfurter": "Frankfurter", "coinmarket": "CoinMarketCap" },
     "direction": { "units_per_base": "יחידות של כל מטבע תמורת 1 {base}", "base_per_unit": "המחיר ב-{base} של היחידה הנקובה של כל מטבע" },
     "lastUpdate": "עדכון המקור",
@@ -123,7 +122,8 @@
     "neverLoaded": "עדיין לא נטען",
     "neverLoadedHint": "השערים יופיעו אחרי הרענון הראשון של המקור.",
     "openSettings": "מקורות השערים",
-    "attribution": "השערים כפי שפורסמו על ידי בנק ישראל, Fixer, Open Exchange Rates, Frankfurter ו-CoinMarketCap. מידע לעיון בלבד, ללא אחריות."
+    "attribution": "השערים כפי שפורסמו על ידי בנק ישראל, Fixer, Open Exchange Rates, Frankfurter ו-CoinMarketCap. מידע לעיון בלבד, ללא אחריות. דגלים: flag-icons (MIT).",
+    "download": "הורדה"
   },
   "labels": {
     "docTypes": { "teudat_zehut": "תעודת זהות", "israeli_passport": "דרכון ישראלי", "foreign_passport": "דרכון זר", "israeli_drivers_license": "רישיון נהיגה", "disability_card": "תעודת נכה", "senior_citizen_card": "תעודת אזרח ותיק", "weapon_license": "רישיון נשק", "cheque": "צ'ק", "not_a_document": "לא מסמך" },
@@ -438,7 +438,7 @@
       "חיפוש במאגרים: עד 50 שורות לכל מקור עם `total` אמיתי; חיפוש דורש מספר, חשבון או לפחות שתי אותיות של שם.",
       "תוצאות שמורות: תוצאה נשמרת רק כש-`store_results` פעיל; מפתח של החשבון עצמו יכול לכבות אותו, ורק הממשק המחובר מפעיל אותו."
     ] },
-    "snippetTitles": { "extract": "חילוץ מסמך ובדיקתו מול המאגרים", "search": "חיפוש במאגרים", "settings": "קריאה ושינוי של ההגדרות" },
+    "snippetTitles": { "extract": "חילוץ מסמך ובדיקתו מול המאגרים", "search": "חיפוש במאגרים", "rates": "קריאת שערי המטבע: הרשימה, מקור אחד, קובץ ה-XML", "settings": "קריאה ושינוי של ההגדרות" },
     "endpointsTitle": "נקודות קצה", "colMethod": "שיטה", "colPath": "נתיב", "colDescription": "תיאור",
     "endpoints": {
       "extract": "שדה multipart בשם `file` (תמונה או PDF, עד 30 MB; מ-PDF נקרא העמוד הראשון, עמודים נוספים מדווחים ב-`warnings`; עמודים מוקטנים בקליטה לצלע ארוכה של A4 ב-300 dpi) → שדות עם רמת ביטחון לכל שדה, דוח אימות, אזהרות, אזורים שזוהו, ו-`meta` (`document_id`, `mode`, `trial_remaining`, `backend`, `model`). המתינו עד ENGINE_TIMEOUT_MS (10 דקות כברירת מחדל) — בקשות עומדות בתור זו אחר זו. סרקו ב-150 dpi ומעלה (ראו *דרישות מהתמונה*). שדה multipart אופציונלי `check_registries` — אך ורק `true` / `false` באותיות קטנות (למשל `True` בפייתון אינו באותיות קטנות ומחזיר `400 INVALID_BODY`) — מריץ או מדלג על הבדיקה במאגרים לבקשה זו, בלי קשר להגדרות. שדה multipart אופציונלי `model` — אחד מ-{models} — קורא את הבקשה הזו במודל הענן הזה במקום המודל שבהגדרות; רק ב-backend של anthropic, ולכן התקנה עצמית שעובדת עם Ollama, או שלא נבחר בה backend, מחזירה `400 INVALID_MODEL`, וכך גם כל ערך אחר. מפתח של לקוח אינו יכול לקרוא את ההגדרות, ולכן כאן הוא בוחר מודל.",
@@ -446,7 +446,7 @@
       "settingsGet": "ההגדרות של בעל המפתח: `store_results`, `check_registries`, `backend`, `model`, `local_model`, וגם `model_choices` ו-`default_model`. מפתח Anthropic לעולם אינו מוצג.",
       "settingsPatch": "JSON עם כל אחד מהשדות `store_results`, `check_registries` (בוליאניים), `model`, `backend`, `local_model` → אותו גוף כמו GET. חלים כללי דף ההגדרות: בענן `model` חייב להיות אחד מ-`model_choices`; `backend` ו-`local_model` חלים רק על התקנה עצמית. מפתח יכול לכבות את `store_results` אך לא להפעיל אותו (`403 SESSION_REQUIRED`, דבר לא מוחל; שליחת `true` כשהשמירה כבר פעילה מותרת): שמירת תוצאות מופעלת רק מהממשק המחובר, כך שמפתח שדלף אינו יכול להתחיל לשמור מסמכים; גם מפתח Anthropic ומפתחות ה-API נשארים זמינים מהסשן בלבד.",
       "ratesList": "כל מקורות השערים לפי הסדר (`boi`, `fixer`, `oxr`, `frankfurter`, `coinmarket`) → `sources[]`: `source`, `base`, `direction`, `last_update`, `fetched_at`, `stale`, `count`, `error`. מקור שעוד לא נטען מקבל ערכי null ו-`stale: true`. לא נספר כשימוש.",
-      "ratesSource": "הקובץ של מקור אחד כפי שהוא, השורות בסדר הקובץ: `rates[]` עם `code`, `name` (null ב-`boi`), `unit`, `rate`, ובנוסף השדות שלמעלה. `direction` אומר איך לקרוא שער: `units_per_base` — תמורת 1 `base` מקבלים `rate` יחידות; `base_per_unit` — `unit` יחידות עולות `rate` של `base` (`boi`: ‏100 JPY = `rate` ILS). `last_update` הוא רגע בתבנית ISO, וב-`boi` תאריך השער; `error` לצד שורות פירושו שהמשיכה האחרונה נכשלה ומוגשות השורות הקודמות. מידע לעיון בלבד.",
+      "ratesSource": "הקובץ של מקור אחד כפי שהוא, השורות בסדר הקובץ: `rates[]` עם `code`, `name` (null ב-`boi`), `unit`, `rate`, ובנוסף השדות שלמעלה. `direction` אומר איך לקרוא שער: `units_per_base` — תמורת 1 `base` מקבלים `rate` יחידות; `base_per_unit` — `unit` יחידות עולות `rate` של `base` (`boi`: ‏100 JPY = `rate` ILS). `last_update` הוא רגע בתבנית ISO, וב-`boi` תאריך השער; `error` לצד שורות פירושו שהמשיכה האחרונה נכשלה ומוגשות השורות הקודמות. מידע לעיון בלבד. `format=xml` מחזיר את קובץ המקור עצמו, בית אחר בית; `download=1` מוסיף שם קובץ ב-`Content-Disposition`.",
       "registriesSearch": "חיפוש במאגרים שהורדו כמו בדף המאגרים: השדות שמולאו מצטרפים (AND), מילות שם מותאמות כתחילית, עד 50 שורות לכל מקור עם `total` אמיתי. → `groups[]` (מקורות עם תוצאות קודם: `source`, `loaded`, `data_date`, `fetched_at`, `total`, `name_only`, `rows`) — `name_only` מסמן שורה של רשימת הכרזות (המטה ללוחמה בטרור או נשק להשמדה המונית) שהותאמה לפי שם בלבד, בלי מספר זהות, ולכן יש לאמת אותה — ו-`skipped[]` (`source`, `missing`: השדות שמולאו שאותו מקור אינו נושא). לא נספר כשימוש.",
       "documentsList": "מטא-נתונים בעמודים, מהחדש לישן: מזהה, זמן, סטטוס, סוג מסמך, תוצאת אימות, מצב, מקור, משך. לעולם לא תוכן המסמך.",
       "documentGet": "התוצאה השמורה, מפוענחת — רק אם *שמירת תוצאות* הייתה פעילה באותה בקשה (אחרת 404 NOT_STORED).",
@@ -470,6 +470,7 @@
       "INVALID_MODEL": "`model` אינו אחד מהמודלים לבחירה (`model_choices` בהגדרות; הרשימה תחת `POST /api/v1/extract`), או שחילוץ ביקש מודל ב-backend שאינו anthropic.",
       "UNKNOWN_SOURCE": "אין מקור שערים במזהה הזה; המזהים מופיעים ב-`GET /api/v1/rates`.",
       "RATES_NOT_LOADED": "מקור השערים הזה עוד לא נטען; `last_error` מציין את המשיכה האחרונה שנכשלה (או null), ו-`GET /api/v1/rates` מציג את מצבו.",
+      "INVALID_FORMAT": "`format` אינו `json` או `xml`.",
       "INVALID_QUERY": "חיפוש במאגרים דורש מספר, חשבון או שתי אותיות של שם.",
       "RATE_LIMITED": "חריגה ממכסת הבקשות של המפתח: כברירת מחדל 30 בקשות בדקה ל-/api/v1/*, מכסה נפרדת של 20 לחיפוש במאגרים ו-60 לשערי המטבע. יש לנסות שוב אחרי מספר השניות ב-`Retry-After` (גם `retry_after` בגוף התשובה).",
       "ANTHROPIC_KEY_INVALID": "Anthropic דחתה את המפתח השמור בהגדרות, או את המפתח של הלקוח. מפתח של השירות עצמו שנדחה הוא 502 ENGINE_MISCONFIGURED.",

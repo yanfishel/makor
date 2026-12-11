@@ -111,7 +111,6 @@
   },
   "rates": {
     "title": "Exchange rates",
-    "intro": "Reference rates from five sources, each mirrored as its file publishes it. For information only.",
     "sources": { "boi": "Bank of Israel", "fixer": "Fixer", "oxr": "Open Exchange Rates", "frankfurter": "Frankfurter", "coinmarket": "CoinMarketCap" },
     "direction": { "units_per_base": "Units of each currency for 1 {base}", "base_per_unit": "Price in {base} of the stated unit of each currency" },
     "lastUpdate": "Source updated",
@@ -123,7 +122,8 @@
     "neverLoaded": "Not loaded yet",
     "neverLoadedHint": "The rates appear after the source's first refresh.",
     "openSettings": "Rate sources",
-    "attribution": "Rates as published by the Bank of Israel, Fixer, Open Exchange Rates, Frankfurter and CoinMarketCap. Reference information only, without warranty."
+    "attribution": "Rates as published by the Bank of Israel, Fixer, Open Exchange Rates, Frankfurter and CoinMarketCap. Reference information only, without warranty. Flags: flag-icons (MIT).",
+    "download": "Download"
   },
   "labels": {
     "docTypes": { "teudat_zehut": "Teudat Zehut", "israeli_passport": "Israeli passport", "foreign_passport": "Foreign passport", "israeli_drivers_license": "Driver's license", "disability_card": "Disability card", "senior_citizen_card": "Senior citizen card", "weapon_license": "Weapon license", "cheque": "Cheque", "not_a_document": "Not a document" },
@@ -438,7 +438,8 @@
       "Registries search: up to 50 rows per source with the true `total`; a query needs a number, an account or at least two letters of a name.",
       "Stored results: a result is kept only while `store_results` is on; an account's own key can turn it off, and only the signed-in UI turns it on."
     ] },
-    "snippetTitles": { "extract": "Extract a document and check it against the registries", "search": "Search the registries", "settings": "Read and change the settings" },
+    "snippetTitles": { "extract": "Extract a document and check it against the registries", "search": "Search the registries",
+      "rates": "Read the exchange rates: the list, one source, the XML file", "settings": "Read and change the settings" },
     "endpointsTitle": "Endpoints", "colMethod": "Method", "colPath": "Path", "colDescription": "Description",
     "endpoints": {
       "extract": "Multipart field `file` (image or PDF, ≤ 30 MB; a PDF's first page is read, further pages are reported in `warnings`; pages are downscaled to an A4-at-300-dpi long edge on ingest) → fields with per-field confidence, validation report, warnings, detected regions, plus `meta` (`document_id`, `mode`, `trial_remaining`, `backend`, `model`). Wait up to ENGINE_TIMEOUT_MS (10 min by default) — requests queue behind each other. Scan at 150 dpi or more (see *Image requirements*). Optional multipart field `check_registries` — lower-case `true` / `false` only (a Python `True` is not lower-case and gets `400 INVALID_BODY`) — runs or skips the registries check for this request, whatever the settings say. Optional multipart field `model` — one of {models} — reads this request with that cloud model instead of the settings' model; only on the anthropic backend, so a self-hosted instance on Ollama, or with no backend chosen, answers `400 INVALID_MODEL`, as does any other value. A client key cannot read the settings, so this is where it picks a model.",
@@ -446,7 +447,7 @@
       "settingsGet": "The key owner's settings: `store_results`, `check_registries`, `backend`, `model`, `local_model`, plus `model_choices` and `default_model`. The Anthropic key is never shown.",
       "settingsPatch": "JSON with any of `store_results`, `check_registries` (booleans), `model`, `backend`, `local_model` → the same body as GET. The settings page's rules apply: in the cloud `model` must be one of `model_choices`; `backend` and `local_model` apply to a self-hosted instance only. A key may turn `store_results` off but not on (`403 SESSION_REQUIRED`, nothing applied; sending `true` while it is already on is fine): storing results is switched on in the signed-in UI only, so a leaked key cannot start keeping documents; the Anthropic key and API keys stay session-only too.",
       "ratesList": "Every rate source in order (`boi`, `fixer`, `oxr`, `frankfurter`, `coinmarket`) → `sources[]`: `source`, `base`, `direction`, `last_update`, `fetched_at`, `stale`, `count`, `error`. A source never loaded has nulls and `stale: true`. Not counted as usage.",
-      "ratesSource": "One source's file mirrored, rows in file order: `rates[]` of `code`, `name` (null for `boi`), `unit`, `rate`, plus the fields above. `direction` says how to read a rate: `units_per_base` — 1 `base` buys `rate` units; `base_per_unit` — `unit` units cost `rate` of `base` (`boi`: 100 JPY = `rate` ILS). `last_update` is an ISO instant, for `boi` the rate date; `error` next to rows means the last fetch failed and older rows are served. Reference information only.",
+      "ratesSource": "One source's file mirrored, rows in file order: `rates[]` of `code`, `name` (null for `boi`), `unit`, `rate`, plus the fields above. `direction` says how to read a rate: `units_per_base` — 1 `base` buys `rate` units; `base_per_unit` — `unit` units cost `rate` of `base` (`boi`: 100 JPY = `rate` ILS). `last_update` is an ISO instant, for `boi` the rate date; `error` next to rows means the last fetch failed and older rows are served. Reference information only. `format=xml` returns the source file itself, byte for byte; `download=1` adds a `Content-Disposition` file name.",
       "registriesSearch": "Searches the downloaded registries like the Registries page: filled fields combine (AND), name words match as prefixes, up to 50 rows per source with the true `total`. → `groups[]` (sources with results first: `source`, `loaded`, `data_date`, `fetched_at`, `total`, `name_only`, `rows`) — `name_only` marks a row of a designation list (NBCTF or WMD) matched by name alone, with no ID, so verify it — and `skipped[]` (`source`, `missing`: the filled fields that source does not carry). Not counted as usage.",
       "documentsList": "Paged metadata, newest first: id, timestamp, status, document type, verdict, mode, source, latency. Never document content.",
       "documentGet": "The stored result, decrypted — only if *store results* was on for that request (404 NOT_STORED otherwise).",
@@ -470,6 +471,7 @@
       "INVALID_MODEL": "`model` is not one of the model choices (`model_choices` in the settings; the list under `POST /api/v1/extract`), or an extraction named a model on a backend other than anthropic.",
       "UNKNOWN_SOURCE": "No rate source by that id; the ids are listed by `GET /api/v1/rates`.",
       "RATES_NOT_LOADED": "That rate source has not been loaded yet; `last_error` names its last failed fetch (or is null), and `GET /api/v1/rates` shows its state.",
+      "INVALID_FORMAT": "`format` is not `json` or `xml`.",
       "INVALID_QUERY": "A registries search needs a number, an account or two letters of a name.",
       "RATE_LIMITED": "Over the key's request budget: 30 requests a minute on /api/v1/*, a separate 20 for the registries search and 60 for the rates, by default. Retry after the `Retry-After` seconds (also `retry_after` in the body).",
       "ANTHROPIC_KEY_INVALID": "Anthropic rejected the key saved in settings, or the client's key. A rejected key of the service itself is 502 ENGINE_MISCONFIGURED.",

@@ -281,7 +281,8 @@ public surface; detail in `docs/web-app.md`.
   `DATA_DIR/rates.sqlite3` (Settings → Rates, admin only), the timers run only with
   `MAKOR_RATES_SCHEDULE=on`. A file is validated before it replaces a snapshot, a failure keeps the
   old rows and is served as `error`, `stale` is computed on read, and an error message never names
-  the URL. Any key reads the rates, client keys included, on their own budget; keys have no scopes.
+  the URL. `?format=xml` serves the stored file back in the source's format byte for byte
+  (`rates.rate_text` keeps each rate as printed). Any key reads the rates, client keys included, on their own budget; keys have no scopes.
 - **`/terms` and `/privacy` state what the code does** (`legal.*` in the messages, Hebrew
   prevails): a change to what is stored, logged, sent to Anthropic/Clerk or set as a cookie
   edits both languages and bumps `LEGAL_DATE` (`lib/legal.ts`) in the same commit. Never write

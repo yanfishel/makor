@@ -17,12 +17,12 @@ describe("api reference", () => {
     expect(html).toContain("One document per");
     expect(html.match(/<li/g)!.length).toBeGreaterThanOrEqual(en.docs.image.items.length);
   });
-  it("offers each example — extraction, registries search, settings — as curl / Python / TypeScript tabs, curl first", () => {
+  it("offers each example — extraction, registries search, rates, settings — as curl / Python / TypeScript tabs, curl first", () => {
     const html = renderToStaticMarkup(createElement(ApiDocs, { m: en.docs, siteUrl: "https://makor.example" }));
     const examples = html.slice(html.indexOf('id="snippets"'));
     const tabs = [...examples.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((x) => x[1]);
-    expect(tabs).toEqual(["curl", "Python", "TypeScript", "curl", "Python", "TypeScript", "curl", "Python", "TypeScript"]);
-    expect(examples.match(/role="tab"[^>]*aria-selected="true"[^>]*>curl</g)).toHaveLength(3);
+    expect(tabs).toEqual(Array.from({ length: 4 }, () => ["curl", "Python", "TypeScript"]).flat());
+    expect(examples.match(/role="tab"[^>]*aria-selected="true"[^>]*>curl</g)).toHaveLength(4);
     for (const title of Object.values(en.docs.snippetTitles)) expect(examples).toContain(title);
   });
   it("groups the endpoints into extraction, registries search, rates and settings, each with its own table, in that order", () => {
@@ -56,7 +56,7 @@ describe("api reference", () => {
   });
   it("snippets point at the site, every language sends the bearer header, and each example calls its endpoint", () => {
     const s = snippets("https://makor.example");
-    const calls = { extract: ["https://makor.example/api/v1/extract", "check_registries"], search: ["https://makor.example/api/v1/registries/search?id=510000003"], settings: ["https://makor.example/api/v1/settings", "PATCH", "check_registries"] } as const;
+    const calls = { extract: ["https://makor.example/api/v1/extract", "check_registries"], search: ["https://makor.example/api/v1/registries/search?id=510000003"], rates: ["https://makor.example/api/v1/rates", "/boi", "format", "xml"], settings: ["https://makor.example/api/v1/settings", "PATCH", "check_registries"] } as const;
     for (const [example, needles] of Object.entries(calls)) {
       for (const code of Object.values(s[example as keyof typeof s])) {
         expect(code).toContain("Bearer ak_");
@@ -88,8 +88,9 @@ describe("api reference", () => {
     for (const e of ENDPOINTS) { expect(en.docs.endpoints).toHaveProperty(e.key); expect(he.docs.endpoints).toHaveProperty(e.key); }
     for (const e of ERROR_CODES) { expect(en.docs.errors).toHaveProperty(e.key); expect(he.docs.errors).toHaveProperty(e.key); }
   });
-  it("documents the rates: both paths, a client key may read them, and their two errors", () => {
-    expect(ENDPOINTS.filter((e) => e.group === "rates").map((e) => e.path)).toEqual(["/api/v1/rates", "/api/v1/rates/:source"]);
+  it("documents the rates: both paths with the format and download parameters, a client key may read them, and their errors", () => {
+    expect(ENDPOINTS.filter((e) => e.group === "rates").map((e) => e.path)).toEqual(["/api/v1/rates", "/api/v1/rates/:source?format=json|xml&download=1"]);
+    expect(ERROR_CODES).toContainEqual({ status: 400, code: "INVALID_FORMAT", key: "INVALID_FORMAT" });
     expect(CLIENT_KEY_ROWS).toContainEqual({ key: "rates", paths: ["GET /api/v1/rates", "GET /api/v1/rates/:source"] });
     expect(ERROR_CODES).toContainEqual({ status: 404, code: "UNKNOWN_SOURCE", key: "UNKNOWN_SOURCE" });
     expect(ERROR_CODES).toContainEqual({ status: 503, code: "RATES_NOT_LOADED", key: "RATES_NOT_LOADED" });

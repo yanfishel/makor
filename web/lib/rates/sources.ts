@@ -32,6 +32,8 @@ export interface RateSourceDef {
   defaultCron: string;
   /** LAST_UPDATE is a moment (`YYYY-MM-DD HH:MM:SS`, Israeli time) or, in boi.xml, the rate date. */
   lastUpdate: "datetime" | "date";
+  /** Country flags before the codes: fiat only — crypto tickers reuse currency codes (MNT, RON). */
+  flags: boolean;
 }
 
 const MIN = 60_000;
@@ -42,15 +44,15 @@ export const RATE_SOURCES: Record<RateSourceId, RateSourceDef> = {
   // Hourly, though currency writes boi.xml once a day: reading currency costs nothing, and the
   // observed write time (~19:04) does not match the mask in currency's repository.
   // Stale after 4 days: a rate date, and the Bank of Israel does not publish on weekends and holidays.
-  boi: { id: "boi", file: "boi.xml", row: "CURRENCY", hasName: false, direction: "base_per_unit", base: "ILS", minRows: 10, staleAfterMs: 4 * DAY, defaultCron: "20 * * * *", lastUpdate: "date" },
+  boi: { id: "boi", file: "boi.xml", row: "CURRENCY", hasName: false, direction: "base_per_unit", base: "ILS", minRows: 10, staleAfterMs: 4 * DAY, defaultCron: "20 * * * *", lastUpdate: "date", flags: true },
   // currency: */5 * * * *
-  fixer: { id: "fixer", file: "fixer.xml", row: "EXCHANGE", hasName: true, direction: "units_per_base", base: "ILS", minRows: 100, staleAfterMs: 30 * MIN, defaultCron: "1-59/5 * * * *", lastUpdate: "datetime" },
+  fixer: { id: "fixer", file: "fixer.xml", row: "EXCHANGE", hasName: true, direction: "units_per_base", base: "ILS", minRows: 100, staleAfterMs: 30 * MIN, defaultCron: "1-59/5 * * * *", lastUpdate: "datetime", flags: true },
   // currency: 3 * * * * (the free plan's 1000 requests a month allow no more)
-  oxr: { id: "oxr", file: "oxr.xml", row: "EXCHANGE", hasName: true, direction: "units_per_base", base: "ILS", minRows: 100, staleAfterMs: 3 * HOUR, defaultCron: "5 * * * *", lastUpdate: "datetime" },
+  oxr: { id: "oxr", file: "oxr.xml", row: "EXCHANGE", hasName: true, direction: "units_per_base", base: "ILS", minRows: 100, staleAfterMs: 3 * HOUR, defaultCron: "5 * * * *", lastUpdate: "datetime", flags: true },
   // currency: 7 */2 * * *
-  frankfurter: { id: "frankfurter", file: "frankfurter.xml", row: "EXCHANGE", hasName: true, direction: "units_per_base", base: "ILS", minRows: 100, staleAfterMs: 6 * HOUR, defaultCron: "10 */2 * * *", lastUpdate: "datetime" },
+  frankfurter: { id: "frankfurter", file: "frankfurter.xml", row: "EXCHANGE", hasName: true, direction: "units_per_base", base: "ILS", minRows: 100, staleAfterMs: 6 * HOUR, defaultCron: "10 */2 * * *", lastUpdate: "datetime", flags: true },
   // currency: */15 * * * *
-  coinmarket: { id: "coinmarket", file: "coinmarket.xml", row: "EXCHANGE", hasName: true, direction: "base_per_unit", base: "USD", minRows: 100, staleAfterMs: HOUR, defaultCron: "2-59/15 * * * *", lastUpdate: "datetime" },
+  coinmarket: { id: "coinmarket", file: "coinmarket.xml", row: "EXCHANGE", hasName: true, direction: "base_per_unit", base: "USD", minRows: 100, staleAfterMs: HOUR, defaultCron: "2-59/15 * * * *", lastUpdate: "datetime", flags: false },
 };
 
 /** The source's file under the currency service's data directory (MAKOR_RATES_BASE_URL, with its

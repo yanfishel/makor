@@ -13,7 +13,7 @@ export const ENDPOINTS: readonly { method: string; path: string; key: string; gr
   { method: "GET", path: "/api/v1/usage", key: "usage", group: "extraction" },
   { method: "GET", path: "/api/v1/registries/search?id=&bank=&branch=&account=&name=", key: "registriesSearch", group: "search" },
   { method: "GET", path: "/api/v1/rates", key: "ratesList", group: "rates" },
-  { method: "GET", path: "/api/v1/rates/:source", key: "ratesSource", group: "rates" },
+  { method: "GET", path: "/api/v1/rates/:source?format=json|xml&download=1", key: "ratesSource", group: "rates" },
   { method: "GET", path: "/api/v1/settings", key: "settingsGet", group: "settings" },
   { method: "PATCH", path: "/api/v1/settings", key: "settingsPatch", group: "settings" },
 ];
@@ -41,6 +41,7 @@ export const ERROR_CODES = [
   { status: 400, code: "INVALID_BODY", key: "INVALID_BODY" },
   { status: 400, code: "INVALID_MODEL", key: "INVALID_MODEL" },
   { status: 400, code: "INVALID_QUERY", key: "INVALID_QUERY" },
+  { status: 400, code: "INVALID_FORMAT", key: "INVALID_FORMAT" },
   { status: 400, code: "ANTHROPIC_KEY_INVALID", key: "ANTHROPIC_KEY_INVALID" },
   { status: 403, code: "SESSION_REQUIRED", key: "SESSION_REQUIRED" },
   { status: 403, code: "CLIENT_KEY_FORBIDDEN", key: "CLIENT_KEY_FORBIDDEN" },
@@ -59,11 +60,12 @@ export const ERROR_CODES = [
   { status: 0, code: "ENGINE_ERROR", key: "ENGINE_ERROR" },
 ] as const;
 
-/** The /docs examples, each in curl, Python and TypeScript: an extraction checked against the registries, a registries search, the settings read and changed. */
+/** The /docs examples, each in curl, Python and TypeScript: an extraction checked against the registries, a registries search, the rates (list, one source, the XML file), the settings read and changed. */
 export function snippets(siteUrl: string) {
   const extract = `${siteUrl}/api/v1/extract`;
   const search = `${siteUrl}/api/v1/registries/search?id=510000003`;
   const settings = `${siteUrl}/api/v1/settings`;
+  const rates = `${siteUrl}/api/v1/rates`;
   return {
     extract: {
       curl: `curl -s -X POST ${extract} \\\n  -H "Authorization: Bearer ak_…" \\\n  -F "file=@document.jpg" \\\n  -F "check_registries=true"`,
@@ -74,6 +76,11 @@ export function snippets(siteUrl: string) {
       curl: `curl -s "${search}" \\\n  -H "Authorization: Bearer ak_…"`,
       python: `import requests\n\nr = requests.get(\n    "${search}",\n    headers={"Authorization": "Bearer ak_…"},\n    timeout=30,\n)\nif r.status_code == 429:\n    print("retry in", r.headers["Retry-After"], "s")\nr.raise_for_status()\nfor group in r.json()["groups"]:\n    print(group["source"], group["total"])`,
       typescript: `const res = await fetch("${search}", {\n  headers: { Authorization: "Bearer ak_…" },\n});\nif (res.status === 429) console.log("retry in", res.headers.get("Retry-After"), "s");\nif (!res.ok) throw new Error((await res.json()).error);\nfor (const group of (await res.json()).groups) console.log(group.source, group.total);`,
+    },
+    rates: {
+      curl: `curl -s ${rates} -H "Authorization: Bearer ak_…"\n\ncurl -s ${rates}/boi -H "Authorization: Bearer ak_…"\n\ncurl -s "${rates}/fixer?format=xml" -H "Authorization: Bearer ak_…" -o fixer.xml`,
+      python: `import requests\n\nheaders = {"Authorization": "Bearer ak_…"}\nprint(requests.get("${rates}", headers=headers, timeout=30).json())\n\nr = requests.get("${rates}/boi", headers=headers, timeout=30)\nr.raise_for_status()\nboi = r.json()\nfor row in boi["rates"]:\n    print(row["code"], row["unit"], row["rate"])  # base_per_unit: unit units cost rate ILS\n\nxml = requests.get("${rates}/fixer", params={"format": "xml"}, headers=headers, timeout=30).text`,
+      typescript: `const headers = { Authorization: "Bearer ak_…" };\nconsole.log(await (await fetch("${rates}", { headers })).json());\n\nconst res = await fetch("${rates}/boi", { headers });\nif (!res.ok) throw new Error((await res.json()).error);\nconst boi = await res.json();\nfor (const r of boi.rates) console.log(r.code, r.unit, r.rate);\n\nconst xml = await (await fetch("${rates}/fixer?format=xml", { headers })).text();`,
     },
     settings: {
       curl: `curl -s ${settings} -H "Authorization: Bearer ak_…"\n\ncurl -s -X PATCH ${settings} \\\n  -H "Authorization: Bearer ak_…" \\\n  -H "Content-Type: application/json" \\\n  -d '{"check_registries": true, "store_results": false}'`,

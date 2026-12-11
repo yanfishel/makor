@@ -206,8 +206,12 @@ query, not metered, nothing logged.
 `/app/rates` (every signed-in user) shows the exchange-rate sources (`lib/rates/`), one `LineTabs`
 tab each: what a row's `rate` means (`direction`, `base`), the source's own `last_update`, when Makor
 fetched it, a current / stale / failed / not-loaded chip (`rateState`, `rateSourceTone`), the last
-error, and the rows in file order. A never-loaded source shows an empty state with the admin's link
-to Settings → Rates, and its last error when it tried and failed. The providers are credited under the tabs.
+error, and the rows in file order with the country's flag before each code (`lib/rates/flags.ts`
+→ flag-icons classes; the CSS is imported by the page; no flag for crypto, metals, multi-country
+units). Per source: JSON (a dialog with the API answer, `sourceJson`), JSON file and XML file
+(`/api/v1/rates/:source?format=…&download=1`, authenticated by the session). A never-loaded source
+shows an empty state with the admin's link to Settings → Rates, and its last error when it tried
+and failed. The providers are credited under the tabs.
 
 ## The extract page
 
@@ -340,8 +344,8 @@ Every `/api/v1` handler spends a per-principal request budget after authenticati
 (`lib/rate-limit.ts`, a token bucket in the one Node process, passed as `deps.limiter` by
 `readDeps()`): `API_RATE_LIMIT_PER_MIN` (30) for the key — per user for a session — and a
 separate `API_SEARCH_RATE_LIMIT_PER_MIN` (20) for the registries search, whose FTS queries
-run synchronously in that process, and `API_RATES_RATE_LIMIT_PER_MIN` (60) for the rates, which a
-COX install polls; 0 turns a limit off. A refusal is `429 RATE_LIMITED` with
+run synchronously in that process, and `API_RATES_RATE_LIMIT_PER_MIN` (60) for the rates, polled
+by API clients; 0 turns a limit off. A refusal is `429 RATE_LIMITED` with
 `Retry-After`; `handleExtract` checks it before `prepareExtract`, so a refused extraction
 records no row and reserves no trial document. The UI's own routes (the stream, settings,
 keys) are not limited, but its document delete and "delete all" call `/api/v1/documents*`
@@ -604,7 +608,9 @@ null when no check ran).
 `DATA_DIR/rates.sqlite3` holds the exchange rates, apart from `makor.sqlite3` like the
 registries: `rate_sources` (the admin's `enabled` / `cron` / `url` — null means the code default
 in `lib/rates/sources.ts` — and the last run: `status`, `last_update`, `fetched_at`, `row_count`,
-`error`, `error_at`, `duration_ms`) and `rates` (each source's latest rows by position). No
+`error`, `error_at`, `duration_ms`, `baseline_reset`) and `rates` (each source's latest rows by
+position, with `rate_text`, the rate as the file printed it, so `ratesXml` writes the file back
+byte for byte; a column a file lacks is added on open). No
 history is kept; losing the file costs only the custom schedules. The five sources (`boi`,
 `fixer`, `oxr`, `frankfurter`, `coinmarket`) are read from the office's currency service —
 `<MAKOR_RATES_BASE_URL><id>.xml` unless the admin saved another URL; with neither, the source is
@@ -615,7 +621,7 @@ anything is stored — well-formed, the source's row element, a `LAST_UPDATE` in
 nearest before the fetch wins; `boi` prints the rate date), every code / `UNIT` (a
 positive integer, `boi` prints 100 for JPY) / `RATE` (finite, positive) valid, at least the
 source's minimum of rows — and `refreshRateSource` also refuses a `LAST_UPDATE` older than the
-stored one (changing the URL clears it). A failure records `error` and keeps the rows and
+stored one (a URL change sets `baseline_reset`, which skips that check once). A failure records `error` and keeps the rows and
 `fetched_at`; the error never names the URL. A good file replaces the rows in one transaction.
 **Schedule:** `MAKOR_RATES_SCHEDULE=on` makes `instrumentation.ts` arm `lib/rates/schedule.ts`
 once per process — one `setTimeout` per enabled source aimed at its mask's next run on the

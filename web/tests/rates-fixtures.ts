@@ -16,11 +16,11 @@ export function exchangeXml(lastUpdate: string | null, rows: FixtureRow[], row =
   return `${s}</CURRENCIES>`;
 }
 
-/** The live `boi.xml` shape: no line break after the header, no NAME, UNIT may be 100. */
+/** The live `boi.xml` shape: CRLF line ends, no line break after the header, no NAME, UNIT may be 100. */
 export function currencyXml(date: string | null, rows: FixtureRow[]): string {
   let s = '<?xml version="1.0" encoding="utf-8" standalone="yes"?><CURRENCIES>';
-  if (date !== null) s += `<LAST_UPDATE>${date}</LAST_UPDATE>\n`;
-  for (const r of rows) s += `<CURRENCY>\n\t<CURRENCYCODE>${r.code}</CURRENCYCODE>\n\t<UNIT>${r.unit ?? 1}</UNIT>\n\t<RATE>${r.rate}</RATE>\n</CURRENCY>\n`;
+  if (date !== null) s += `<LAST_UPDATE>${date}</LAST_UPDATE>\r\n`;
+  for (const r of rows) s += `<CURRENCY>\r\n\t<CURRENCYCODE>${r.code}</CURRENCYCODE>\r\n\t<UNIT>${r.unit ?? 1}</UNIT>\r\n\t<RATE>${r.rate}</RATE>\r\n</CURRENCY>\r\n`;
   return `${s}</CURRENCIES>`;
 }
 
