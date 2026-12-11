@@ -26,8 +26,12 @@ export function RatesSourcePanel({ source, locale, isAdmin }: { source: RatesVie
   const state = rateState(source);
   if (!source.fetched_at) {
     return (
-      <EmptyState silhouette="other" title={t("neverLoaded")} text={t("neverLoadedHint")}
-        action={isAdmin ? <Button asChild variant="outline"><Link href={{ pathname: "/app/settings", query: { tab: "rates" } }}><Settings />{t("openSettings")}</Link></Button> : undefined} />
+      <div className="space-y-3">
+        <EmptyState silhouette="other" title={t("neverLoaded")} text={t("neverLoadedHint")}
+          action={isAdmin ? <Button asChild variant="outline"><Link href={{ pathname: "/app/settings", query: { tab: "rates" } }}><Settings />{t("openSettings")}</Link></Button> : undefined} />
+        {/* A source that tried and failed says why, rather than looking merely not yet loaded. */}
+        {source.error && <p className="text-sm break-words text-destructive">{t("lastError", { error: source.error })}</p>}
+      </div>
     );
   }
   return (

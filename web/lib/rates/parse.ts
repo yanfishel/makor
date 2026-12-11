@@ -19,6 +19,14 @@ const parser = new XMLParser({
 
 const DATETIME = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** A plain decimal, optionally with an exponent, as PHP prints a float: Number() alone would also take 0x1A and 0b101. */
+const DECIMAL = /^(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+
+/** Date.UTC rolls 2026-02-31 over into March; a date that does not round-trip is not one. */
+function realDate(y: number, mo: number, d: number): boolean {
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
 
 /** A piece of the file quoted in an error: stored, served to every key and logged, so kept short. */
 const clip = (v: string) => (v.length > 40 ? `${v.slice(0, 40)}…` : v);
@@ -27,12 +35,13 @@ const text = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof 
 
 function parseLastUpdate(def: RateSourceDef, raw: string, now: Date): string {
   if (def.lastUpdate === "date") {
-    if (!DATE.test(raw)) throw new Error(`LAST_UPDATE is not a date: "${clip(raw)}"`);
+    const m = DATE.exec(raw);
+    if (!m || !realDate(Number(m[1]), Number(m[2]), Number(m[3]))) throw new Error(`LAST_UPDATE is not a date: "${clip(raw)}"`);
     return raw;
   }
   const m = DATETIME.exec(raw);
-  if (!m) throw new Error(`LAST_UPDATE is not a date and time: "${clip(raw)}"`);
-  const [y, mo, d, h, mi, s] = m.slice(1).map(Number);
+  const [y, mo, d, h, mi, s] = m ? m.slice(1).map(Number) : [];
+  if (!m || !realDate(y, mo, d) || h > 23 || mi > 59 || s > 59) throw new Error(`LAST_UPDATE is not a date and time: "${clip(raw)}"`);
   return israelWallToIsoNear(y, mo, d, h, mi, s, now);
 }
 
@@ -61,7 +70,7 @@ export function parseRatesXml(def: RateSourceDef, xml: string, now: Date = new D
     const unit = /^\d+$/.test(unitText) ? Number(unitText) : NaN;
     if (!(unit > 0)) throw new Error(`row ${i + 1} (${code}): bad UNIT "${clip(unitText)}"`);
     const rateText = text(item.RATE);
-    const rate = rateText === "" ? NaN : Number(rateText);
+    const rate = DECIMAL.test(rateText) ? Number(rateText) : NaN;
     if (!Number.isFinite(rate) || rate <= 0) throw new Error(`row ${i + 1} (${code}): bad RATE "${clip(rateText)}"`);
     const name = def.hasName ? text(item.NAME) || null : null;
     return { code, name, unit, rate };

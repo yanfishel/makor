@@ -18,6 +18,9 @@ export const POLL_MS = 3000;
 
 type Patch = { enabled?: boolean; cron?: string; url?: string };
 
+/** An editor remounts — dropping its unsaved edits — only when its own stored settings change, never on another source's save or a status poll. */
+export const editorKey = (s: AdminRateSource) => `${s.id}|${s.enabled}|${s.cron}|${s.url}`;
+
 /** The heading, the schedule-off note and "Refresh all" — split out so a test can render it without the fetch. */
 export function RatesControls({ schedule, anyRunning, onRefreshAll }: { schedule: boolean; anyRunning: boolean; onRefreshAll: () => void }) {
   const t = useTranslations("settings.rates");
@@ -108,8 +111,6 @@ export function RatesPanel({ locale }: { locale: string }) {
   const [data, setData] = useState<AdminRatesBody | null>(null);
   const [failed, setFailed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | null>>({});
-  // Bumped after a save, so each editor starts again from the stored values.
-  const [generation, setGeneration] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -151,7 +152,6 @@ export function RatesPanel({ locale }: { locale: string }) {
       setErrors((e) => ({ ...e, [id]: null }));
       toast.success(t("saved"));
       await load();
-      setGeneration((g) => g + 1);
       return true;
     } catch {
       setErrors((e) => ({ ...e, [id]: t("errors.generic") }));
@@ -164,7 +164,7 @@ export function RatesPanel({ locale }: { locale: string }) {
       <RatesControls schedule={data?.schedule ?? true} anyRunning={anyRunning} onRefreshAll={() => void refresh()} />
       {failed && <p className="text-sm text-destructive">{t("loadFailed")}</p>}
       {data?.sources.map((s) => (
-        <RatesSourceEditor key={`${s.id}-${generation}`} source={s} locale={locale} error={errors[s.id] ?? null} onSave={(p) => save(s.id, p)} onRefresh={() => void refresh(s.id)} />
+        <RatesSourceEditor key={editorKey(s)} source={s} locale={locale} error={errors[s.id] ?? null} onSave={(p) => save(s.id, p)} onRefresh={() => void refresh(s.id)} />
       ))}
     </section>
   );
