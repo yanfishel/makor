@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { Cron } from "croner";
+import { describe, expect, it, vi } from "vitest";
 import { nextRunAfter, nextRuns, runsPerMonth, validateCron } from "@/lib/rates/cron";
 import { RATE_SOURCE_IDS, RATE_SOURCES } from "@/lib/rates/sources";
 
@@ -33,9 +34,15 @@ describe("rates cron", () => {
 describe("runsPerMonth on day-restricted masks", () => {
   it.each([["* * * * *", 44640], ["0 9 * * 1-5", 21], ["30 6 1,15 * *", 2], ["0 0 31 2 *", 0]])(
     "%s runs %i times in 31 days", (mask, n) => expect(runsPerMonth(mask)).toBe(n));
-  it("is fast on the busiest mask", () => {
-    const t = performance.now();
-    runsPerMonth("* * * * *");
-    expect(performance.now() - t).toBeLessThan(150);
+  // Counts croner steps, not milliseconds: a shared CI runner's clock made a timing bound flaky.
+  // Walking every run of "* * * * *" would take 44,640 steps; one day plus a probe per day stays near 1,500.
+  it("takes about a day's worth of steps on the busiest mask, not a month's", () => {
+    const steps = vi.spyOn(Cron.prototype, "nextRun");
+    try {
+      expect(runsPerMonth("* * * * *")).toBe(44640);
+      expect(steps.mock.calls.length).toBeLessThan(2000);
+    } finally {
+      steps.mockRestore();
+    }
   });
 });
