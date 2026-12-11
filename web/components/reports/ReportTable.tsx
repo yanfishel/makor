@@ -22,10 +22,13 @@ const Ltr = ({ className, children }: { className?: string; children: ReactNode 
 
 /** In / out / cached, in the page's direction: each number is its own LTR run (`<bdi lang="en">`) and the separators
  * stay in the flow, so in Hebrew the first number sits under the first header word, as the header reads right to left. */
-export function TokensTriple({ tokensIn, tokensOut, tokensCached, locale }: { tokensIn: number; tokensOut: number; tokensCached: number; locale: string }) {
+export function TokenRun({ parts, locale }: { parts: number[]; locale: string }) {
   const n = new Intl.NumberFormat(locale);
-  const parts = [tokensIn, tokensOut, tokensCached];
   return <>{parts.map((v, i) => <Fragment key={i}>{i > 0 && " / "}<bdi lang="en">{n.format(v)}</bdi></Fragment>)}</>;
+}
+
+export function TokensTriple({ tokensIn, tokensOut, tokensCached, locale }: { tokensIn: number; tokensOut: number; tokensCached: number; locale: string }) {
+  return <TokenRun parts={[tokensIn, tokensOut, tokensCached]} locale={locale} />;
 }
 
 /** The money cell: the formatted sum (never the raw float), and how many successes carry no price, so a sum never
@@ -55,24 +58,25 @@ function DocsCell({ totals }: { totals: Totals }) {
   return <TableCell className="tabular-nums"><Tip text={t("docsDetail", { ok: totals.ok, failed: totals.failed, pending: totals.pending })} dir="auto"><span>{totals.docs}</span></Tip></TableCell>;
 }
 
-function PayersCell({ totals, perspective }: { totals: Totals; perspective: Perspective }) {
+/** Each payer present in `totals`: its chip, its document count and its cost; a dash when there is none. */
+export function PayerSplit({ totals, perspective }: { totals: Totals; perspective: Perspective }) {
   const present = [...PAYERS, "unknown" as const].filter((p) => (totals.byPayer[p]?.docs ?? 0) > 0);
   return (
-    <TableCell>
-      <div className="flex flex-wrap gap-1.5">
-        {present.map((p) => (
-          <span key={p} className="inline-flex items-center gap-1">
-            <PayerChip payer={p} clientLast4={null} ownerLast4={null} perspective={perspective} />
-            <span className="inline-flex items-baseline gap-1 text-xs tabular-nums text-muted-foreground">
-              {totals.byPayer[p]!.docs}<span aria-hidden>·</span><Ltr className="font-mono">{formatCost(totals.byPayer[p]!.costUsd)}</Ltr>
-            </span>
+    <div className="flex flex-wrap gap-1.5">
+      {present.map((p) => (
+        <span key={p} className="inline-flex items-center gap-1">
+          <PayerChip payer={p} clientLast4={null} ownerLast4={null} perspective={perspective} />
+          <span className="inline-flex items-baseline gap-1 text-xs tabular-nums text-muted-foreground">
+            {totals.byPayer[p]!.docs}<span aria-hidden>·</span><Ltr className="font-mono">{formatCost(totals.byPayer[p]!.costUsd)}</Ltr>
           </span>
-        ))}
-        {present.length === 0 && <span className="text-muted-foreground">—</span>}
-      </div>
-    </TableCell>
+        </span>
+      ))}
+      {present.length === 0 && <span className="text-muted-foreground">—</span>}
+    </div>
   );
 }
+
+const PayersCell = ({ totals, perspective }: { totals: Totals; perspective: Perspective }) => <TableCell><PayerSplit totals={totals} perspective={perspective} /></TableCell>;
 
 /** The figures shared by every report line: documents (ok / failed / pending on hover), tokens, cost, payer split (each payer's count and cost). */
 function TotalsCells({ totals, locale, perspective }: { totals: Totals; locale: string; perspective: Perspective }) {

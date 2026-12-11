@@ -13,6 +13,10 @@ describe("StatTiles", () => {
     // Value and hint are separate flex items: as one text run RTL fuses "21.3 s" and a numeric hint into one digit run.
     expect(html).toMatch(/<dd[^>]*flex[^>]*><span>21.3 s<\/span><span[^>]*>median<\/span><\/dd>/);
   });
+  it("renders an element value inside the mono figure", () => {
+    const html = renderToStaticMarkup(createElement(StatTiles, { tiles: [{ label: "Tokens", value: createElement("bdi", { lang: "en" }, "5") }] }));
+    expect(html).toMatch(/<dd[^>]*font-mono[^>]*><span><bdi lang="en">5<\/bdi><\/span><\/dd>/);
+  });
   it("lays five tiles out in five columns on wide screens", () => {
     const tiles = ["a", "b", "c", "d", "e"].map((label) => ({ label, value: "1" }));
     expect(renderToStaticMarkup(createElement(StatTiles, { tiles }))).toContain("md:grid-cols-5");

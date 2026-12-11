@@ -6,8 +6,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import en from "@/messages/en.json";
 import he from "@/messages/he.json";
 import { ReportDocumentsTable } from "@/components/reports/ReportDocuments";
-import { OwnersTable, ReportTable } from "@/components/reports/ReportTable";
+import { OwnersTable, PayerSplit, ReportTable } from "@/components/reports/ReportTable";
 import { shownScope } from "@/components/reports/ReportPanel";
+import { clientTiles } from "@/components/reports/ClientReport";
+import { StatTiles } from "@/components/StatTiles";
+import { createTranslator } from "next-intl";
 import type { OwnerSummary, ReportDocument, ReportRow, Totals } from "@/lib/reports";
 
 const wrap = (el: ReactElement, locale: "en" | "he" = "en") =>
@@ -94,8 +97,47 @@ describe("the selected scope", () => {
     expect(shownScope(null, "c1")).toBeNull();
     expect(shownScope(rows, null)).toBeNull();
   });
-  it("is always the client on a client's own page", () => {
-    expect(shownScope([row()], null, "c1")).toBe("c1");
+});
+
+describe("a client's tiles", () => {
+  const t = createTranslator({ locale: "en", messages: en, namespace: "reports" }) as unknown as Parameters<typeof clientTiles>[2];
+  const tiles = (r: ReportRow | undefined, locale: "en" | "he" = "en") => clientTiles(r, locale, locale === "en" ? t : createTranslator({ locale: "he", messages: he, namespace: "reports" }) as unknown as Parameters<typeof clientTiles>[2]);
+  const render = (r: ReportRow | undefined, locale: "en" | "he" = "en") => wrap(<StatTiles tiles={tiles(r, locale)} />, locale);
+  const busy = row({ totals: totals({ docs: 3, ok: 2, failed: 1, pending: 0, tokensIn: 5958, tokensOut: 397, tokensCached: 12, costUsd: 0.058, unpriced: 1 }) });
+  const clean = row({ totals: totals({ docs: 3, ok: 3, failed: 0, pending: 0, tokensCached: 0, unpriced: 0 }) });
+
+  it("labels four tiles: documents, tokens in / out, cost, last document", () => {
+    expect(tiles(busy).map((x) => x.label)).toEqual(["Documents", "Tokens in / out", "Cost", "Last document"]);
+  });
+  it("hints failed documents, cached tokens and unpriced successes only when there are any", () => {
+    const html = render(busy);
+    expect(html).toContain("2 succeeded · 1 failed · 0 pending");
+    expect(html).toContain("12 cached");
+    expect(html).toContain("1 unpriced");
+    const quiet = render(clean);
+    expect(quiet).not.toContain("succeeded");
+    expect(quiet).not.toContain("cached");
+    expect(quiet).not.toContain("unpriced");
+  });
+  it("sets every figure in an English LTR run: tokens per number, the cost as one", () => {
+    const html = render(busy);
+    expect(html).toContain('<bdi lang="en">5,958</bdi> / <bdi lang="en">397</bdi>');
+    expect(html).toMatch(/<bdi lang="en">\$0\.058<\/bdi>/);
+    expect(ltrWithoutLang(render(busy, "he"))).toEqual([]);
+  });
+  it("shows zeros and dashes for a client with no line in the period", () => {
+    const html = render(undefined);
+    expect(html).toMatch(/<span>0<\/span>/);
+    expect(html).toContain('<bdi lang="en">0</bdi> / <bdi lang="en">0</bdi>');
+    expect(html.match(/\u2014/g)?.length).toBe(2);
+  });
+});
+
+describe("PayerSplit", () => {
+  it("draws each payer's chip with its document count", () => {
+    const html = wrap(<PayerSplit totals={totals({ byPayer: { local: { docs: 1, costUsd: null } } })} perspective="self" />);
+    expect(html).toContain(en.clients.payer.local);
+    expect(html).toMatch(/>1<span aria-hidden="true">·/);
   });
 });
 

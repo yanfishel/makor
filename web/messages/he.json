@@ -252,7 +252,7 @@
   "reports": {
     "title": "דוחות", "intro": "מסמכים, טוקנים ועלות של כל מנהל לקוחות ושל הלקוחות של מנהל המערכת, לתקופה. לחצו על בעלים כדי לקרוא את הדוח שלו.",
     "ownerTitle": "דוח", "ownerIntro": "הדוח של בעלים אחד, לקריאה בלבד: מסמכים אישיים, כל לקוח וסך הכול.",
-    "clientReportTitle": "דוח", "reportCrumb": "דוח",
+    "tileTokens": "טוקנים קלט / פלט", "tileCached": "{n} במטמון", "clientReportTitle": "דוח", "reportCrumb": "דוח",
     "loadFailed": "לא ניתן היה לטעון את הדוח.", "period": "תקופה",
     "own": "מסמכים אישיים", "total": "סך הכול", "deletedClient": "נמחק", "deletedManager": "מנהל לקוחות שנמחק", "noClients": "אין עדיין לקוחות.",
     "colOwner": "בעלים", "colRole": "תפקיד", "colClients": "לקוחות", "colName": "שם", "colDocs": "מסמכים", "colTokens": "טוקנים קלט / פלט / במטמון", "colCost": "עלות", "colPayers": "מי שילם", "colLast": "מסמך אחרון",

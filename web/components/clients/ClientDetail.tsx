@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ReportPanel } from "@/components/reports/ReportPanel";
+import { ClientReport } from "@/components/reports/ClientReport";
 import { ClientDetailView } from "@/components/clients/ClientDetailView";
 import { createKeyAction, removeKeyAction, revokeKeyAction, saveAction, setKeyAction, type Detail } from "@/components/clients/client-detail-state";
 import { useRouter } from "@/i18n/routing";
@@ -74,7 +74,7 @@ export function ClientDetail({ id }: { id: string }) {
   return (
     <ClientDetailView
       client={client} ownerLast4={ownerLast4}
-      report={<Card size="sm"><CardHeader><CardTitle>{tr("clientReportTitle")}</CardTitle></CardHeader><CardContent><ReportPanel reportUrl="/api/reports" docsUrl="/api/reports/documents" locale={locale} perspective="self" only={id} /></CardContent></Card>} name={name} note={note} keyInput={keyInput} keyName={keyName} fresh={fresh} error={error} busy={busy}
+      report={<Card size="sm"><CardHeader><CardTitle>{tr("clientReportTitle")}</CardTitle></CardHeader><CardContent><ClientReport clientId={id} locale={locale} /></CardContent></Card>} name={name} note={note} keyInput={keyInput} keyName={keyName} fresh={fresh} error={error} busy={busy}
       onName={setName} onNote={setNote} onKeyInput={setKeyInput} onKeyName={setKeyName}
       onSave={() => void save()} onSetKey={() => void setKey()} onRemoveKey={() => void removeKey()} onCreateKey={() => void createKey()}
       onRevoke={(keyId) => void revoke(keyId)} onDelete={() => void remove()}

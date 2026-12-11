@@ -252,7 +252,7 @@
   "reports": {
     "title": "Reports", "intro": "Documents, tokens and cost for every manager and the admin's own clients, for a period. Click an owner to read their report.",
     "ownerTitle": "Report", "ownerIntro": "One owner's report, read-only: own documents, each client and the total.",
-    "clientReportTitle": "Report", "reportCrumb": "Report",
+    "tileTokens": "Tokens in / out", "tileCached": "{n} cached", "clientReportTitle": "Report", "reportCrumb": "Report",
     "loadFailed": "The report could not be loaded.", "period": "Period",
     "own": "Own documents", "total": "Total", "deletedClient": "Deleted", "deletedManager": "Deleted manager", "noClients": "No clients yet.",
     "colOwner": "Owner", "colRole": "Role", "colClients": "Clients", "colName": "Name", "colDocs": "Documents", "colTokens": "Tokens in / out / cached", "colCost": "Cost", "colPayers": "Paid by", "colLast": "Last document",
