@@ -6,7 +6,7 @@ import { DirectionProvider } from "@/components/ui/direction";
 import en from "@/messages/en.json";
 import he from "@/messages/he.json";
 import { KeyCreateForm, KeysView, type KeysViewProps } from "@/components/KeysPanel";
-import { canCreateKey, filterKeys, keyRevokeUrl, targetForFilter } from "@/components/keys-state";
+import { canCreateKey, filterKeys, keyRevokeUrl, keysPage, keysUrl, parseKeysQuery, targetForFilter } from "@/components/keys-state";
 import type { OwnerKeyMeta } from "@/lib/api-keys";
 
 const wrap = (el: ReactElement, locale: "en" | "he" = "en") =>
@@ -16,16 +16,36 @@ const keys = [key({ id: "own", name: "mine" }), key({ id: "a", name: "acme ci", 
 const clients = [{ id: "c1", name: "Acme Ltd" }];
 
 describe("the key list's filter", () => {
-  it("keeps all, own keys, or one client's", () => {
-    expect(filterKeys(keys, "").map((k) => k.id)).toEqual(["own", "a", "g"]);
-    expect(filterKeys(keys, "own").map((k) => k.id)).toEqual(["own"]);
-    expect(filterKeys(keys, "c1").map((k) => k.id)).toEqual(["a"]);
+  it("shows the active keys by default; revoked or all on request; by client too", () => {
+    expect(filterKeys(keys, { client: "", status: "active" }).map((k) => k.id)).toEqual(["own", "a"]);
+    expect(filterKeys(keys, { client: "", status: "revoked" }).map((k) => k.id)).toEqual(["g"]);
+    expect(filterKeys(keys, { client: "", status: "all" }).map((k) => k.id)).toEqual(["own", "a", "g"]);
+    expect(filterKeys(keys, { client: "own", status: "all" }).map((k) => k.id)).toEqual(["own"]);
+    expect(filterKeys(keys, { client: "c1", status: "active" }).map((k) => k.id)).toEqual(["a"]);
   });
   it("preselects the dialog's choice from it: a client, yourself for own keys, nothing for all", () => {
     expect(targetForFilter("c1", clients)).toBe("c1");
     expect(targetForFilter("own", clients)).toBe("self");
     expect(targetForFilter("", clients)).toBe("");
     expect(targetForFilter("c2", clients)).toBe(""); // a deleted client takes no new keys
+  });
+});
+
+describe("the key list's address", () => {
+  it("reads client, status and page, an unknown status as the default", () => {
+    expect(parseKeysQuery(new URLSearchParams("client=c1&status=revoked&page=2"))).toEqual({ client: "c1", status: "revoked", page: 2 });
+    expect(parseKeysQuery(new URLSearchParams(""))).toEqual({ client: "", status: "active", page: 1 });
+    expect(parseKeysQuery(new URLSearchParams("status=weird&page=-3"))).toEqual({ client: "", status: "active", page: 1 });
+  });
+  it("writes only what differs from the default", () => {
+    expect(keysUrl("/he/app/keys", { client: "", status: "active", page: 1 })).toBe("/he/app/keys");
+    expect(keysUrl("/app/keys", { client: "c1", status: "all", page: 3 })).toBe("/app/keys?client=c1&status=all&page=3");
+  });
+  it("cuts a page of twenty, never past the last", () => {
+    const many = Array.from({ length: 45 }, (_, i) => key({ id: `k${i}` }));
+    expect(keysPage(many, 1).map((k) => k.id)).toEqual(many.slice(0, 20).map((k) => k.id));
+    expect(keysPage(many, 3).map((k) => k.id)).toEqual(["k40", "k41", "k42", "k43", "k44"]);
+    expect(keysPage(many, 9).map((k) => k.id)).toEqual(["k40", "k41", "k42", "k43", "k44"]);
   });
 });
 
@@ -72,12 +92,12 @@ describe("KeyCreateForm", () => {
 });
 
 const view = (over: Partial<KeysViewProps> = {}): KeysViewProps => ({
-  keys, clients, filter: "", onFilter: () => {}, fresh: null, error: null, onNew: () => {}, onRevoke: () => {}, ...over,
+  keys, clients, query: { client: "", status: "active", page: 1 }, onQuery: () => {}, fresh: null, error: null, onNew: () => {}, onRevoke: () => {}, ...over,
 });
 
 describe("KeysView", () => {
   it("heads the page with New key and names each key's client second", () => {
-    const html = wrap(<KeysView {...view()} />);
+    const html = wrap(<KeysView {...view({ query: { client: "", status: "all", page: 1 } })} />);
     expect(html).toMatch(/<h1[^>]*>API keys<\/h1>/);
     expect(html).toContain(`>${en.keys.new}</button>`);
     const th = (label: string) => html.search(new RegExp(`<th[^>]*>${label}</th>`));
@@ -88,13 +108,32 @@ describe("KeysView", () => {
     expect(html).toContain(en.reports.deletedClient);
   });
   it("filters by client, offering own keys, the live clients and the deleted ones still listed", () => {
-    const html = wrap(<KeysView {...view({ filter: "c1" })} />);
+    const html = wrap(<KeysView {...view({ query: { client: "c1", status: "active", page: 1 } })} />);
     expect(html).toMatch(/<select[^>]*name="client"/);
     expect(html).toContain(`<option value="own">${en.keys.ownKeys}</option>`);
     expect(html).toContain('<option value="c1" selected="">Acme Ltd</option>');
     expect(html).toContain(`<option value="c2">Gone Ltd (${en.reports.deletedClient})</option>`);
     expect(html).toContain("acme ci");
     expect(html).not.toContain(">mine<");
+  });
+  it("filters by status, the active keys by default, hiding the revoked", () => {
+    const html = wrap(<KeysView {...view()} />);
+    expect(html).toMatch(/<select[^>]*name="status"/);
+    expect(html).toContain(`<option value="active" selected="">${en.keys.statusActive}</option>`);
+    expect(html).toContain(`<option value="revoked">${en.keys.statusRevoked}</option>`);
+    expect(html).not.toContain("gone ci");
+  });
+  it("pages a long list by twenty", () => {
+    const many = Array.from({ length: 25 }, (_, i) => key({ id: `k${i}`, name: `key-${i}` }));
+    const first = wrap(<KeysView {...view({ keys: many })} />);
+    expect(first).toContain(">key-19<");
+    expect(first).not.toContain(">key-20<");
+    expect(first).toContain("page 1 of 2");
+    expect(wrap(<KeysView {...view({ keys: many, query: { client: "", status: "active", page: 2 } })} />)).toContain(">key-24<");
+  });
+  it("gives a user the status filter but neither the client column nor its filter", () => {
+    const html = wrap(<KeysView {...view({ keys: [key({ name: "mine" })], clients: null })} />);
+    expect(html).toMatch(/<select[^>]*name="status"/);
   });
   it("shows a user their own keys with neither the client column nor the filter", () => {
     const html = wrap(<KeysView {...view({ keys: [key({ name: "mine" })], clients: null })} />);

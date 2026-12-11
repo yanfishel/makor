@@ -448,7 +448,7 @@ while a tab that reads it shows; no editing — that is the list's. Three `LineT
 period's `from`/`to` (replaced, never pushed;
 anything else lands on the report): **Report** (`ClientReport`: `StatTiles` and the payer split), **Documents**
 (`ReportDocuments`, paged) — both kept mounted while hidden — and **API keys** (the name form opens from New key;
-`KeyReveal`); Delete client is a button of its own at the bottom). In an owner's report a row's Documents goes to its
+`KeyReveal`; revoked keys behind "Show revoked (N)"); Delete client is a button of its own at the bottom). In an owner's report a row's Documents goes to its
 page (`ownerDocumentsHref`: own documents to `/app/documents?from=&to=`, a live client to its documents tab); a row
 without one — a deleted client, or any row the admin reads on `/app/reports/:ownerId` for another owner — opens its
 documents, paged, in a side sheet. A report's period field always sits in its page header, opposite the title
@@ -485,7 +485,9 @@ only its client's documents and stored results — the one wider read is an owne
 (`listOwnerDocuments`, `dashboardStats` with `clientId: "*"`: own and every client's rows, metadata only, by user id);
 `/api/keys*` creates and revokes the account's own keys only; its list (`GET /api/keys`) gives an admin or manager
 their clients' keys too (`listOwnerKeys`, each with its client) and the live clients a key can be issued for
-(`clients`, null for anyone else). The keys page (`KeysPanel`) shows them with a Client column and filter, and its
+(`clients`, null for anyone else). The keys page (`KeysPanel`) shows them with a Client column and filter and a status filter (active by default,
+revoked, all), paged by twenty in the browser, the filters and page in the address (`?client=&status=&page=`, pushed,
+so Back steps through them); its
 New key dialog makes an owner choose who uses the key — nothing chosen by default, a warning when it is their own —
 creating and revoking a client's key through `/api/clients/:id/keys*`. A client key extracts as the
 client (`documents.client_id`; `chooseKey` with `viaClient`, so the client's Anthropic key pays

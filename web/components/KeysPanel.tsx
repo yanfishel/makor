@@ -1,6 +1,7 @@
 "use client";
 import { KeyRound, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -14,7 +15,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { EmptyState } from "@/components/EmptyState";
 import { KeyReveal } from "@/components/KeyReveal";
 import { PageHeader } from "@/components/PageHeader";
-import { canCreateKey, filterKeys, keyCreateUrl, keyRevokeUrl, targetForFilter, type KeyTarget, type ListedKey } from "@/components/keys-state";
+import { Pagination } from "@/components/Pagination";
+import { canCreateKey, filterKeys, keyCreateUrl, keyRevokeUrl, keysPage, keysUrl, parseKeysQuery, targetForFilter, type KeyStatus, type KeyTarget, type KeysQuery, type ListedKey } from "@/components/keys-state";
+import { PAGE_SIZE, clampPage, pageCount } from "@/lib/paging";
 import { ApiError, api, jsonBody } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
 
@@ -69,11 +72,13 @@ export function KeyCreateForm(p: KeyCreateFormProps) {
 
 export interface KeysViewProps {
   keys: ListedKey[] | null; clients: ClientChoice[] | null;
-  filter: string; onFilter: (v: string) => void;
+  /** The list's state (client, status, page), as the address holds it; every change goes through `onQuery`. */
+  query: KeysQuery; onQuery: (q: KeysQuery) => void;
   fresh: string | null; error: string | null; onNew: () => void; onRevoke: (k: ListedKey) => void;
 }
 
-/** The keys page, pure over its props: its head with New key, an owner's client filter, the shown-once token and the list. */
+/** The keys page, pure over its props: its head with New key, the filters (an owner's client, the status — active by
+ * default), the shown-once token, and the list, paged by twenty. */
 export function KeysView(p: KeysViewProps) {
   const t = useTranslations("keys");
   const ta = useTranslations("app");
@@ -84,22 +89,39 @@ export function KeysView(p: KeysViewProps) {
   const listed = new Map<string, { name: string; deleted: boolean }>();
   for (const c of p.clients ?? []) listed.set(c.id, { name: c.name, deleted: false });
   for (const k of p.keys ?? []) if (k.clientId && !listed.has(k.clientId)) listed.set(k.clientId, { name: k.clientName ?? k.clientId, deleted: Boolean(k.clientDeleted) });
-  const shown = p.keys && filterKeys(p.keys, p.filter);
+  const td = useTranslations("dashboard");
+  const filtered = p.keys && filterKeys(p.keys, p.query);
+  const page = filtered ? clampPage(p.query.page, filtered.length) : 1;
+  const shown = filtered && keysPage(filtered, page);
+  // A filter change starts on page 1; the page alone keeps the filters.
+  const set = (patch: Partial<KeysQuery>) => p.onQuery({ ...p.query, page: 1, ...patch });
   return (
     <div className="space-y-6">
       <PageHeader title={t("title")} description={t("intro")} actions={<Button type="button" onClick={p.onNew}><Plus />{t("new")}</Button>} />
-      {owner && (
-        <label className="flex max-w-xs flex-col gap-1 text-xs text-muted-foreground"><span>{t("colClient")}</span>
+      <div className="grid max-w-lg grid-cols-2 gap-3">
+        {owner && (
+          <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground"><span>{t("colClient")}</span>
+            <span className="relative">
+              <select name="client" value={p.query.client} onChange={(e) => set({ client: e.target.value })} className={SELECT_CLASS} aria-label={t("colClient")}>
+                <option value="">{t("allKeys")}</option>
+                <option value="own">{t("ownKeys")}</option>
+                {[...listed].map(([id, c]) => <option key={id} value={id}>{c.deleted ? `${c.name} (${tr("deletedClient")})` : c.name}</option>)}
+              </select>
+              <Chevron />
+            </span>
+          </label>
+        )}
+        <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground"><span>{t("colStatus")}</span>
           <span className="relative">
-            <select name="client" value={p.filter} onChange={(e) => p.onFilter(e.target.value)} className={SELECT_CLASS} aria-label={t("colClient")}>
-              <option value="">{t("allKeys")}</option>
-              <option value="own">{t("ownKeys")}</option>
-              {[...listed].map(([id, c]) => <option key={id} value={id}>{c.deleted ? `${c.name} (${tr("deletedClient")})` : c.name}</option>)}
+            <select name="status" value={p.query.status} onChange={(e) => set({ status: e.target.value as KeyStatus })} className={SELECT_CLASS} aria-label={t("colStatus")}>
+              <option value="active">{t("statusActive")}</option>
+              <option value="revoked">{t("statusRevoked")}</option>
+              <option value="all">{t("statusAll")}</option>
             </select>
             <Chevron />
           </span>
         </label>
-      )}
+      </div>
       {p.error && <Alert variant="destructive"><AlertTitle>{p.error}</AlertTitle></Alert>}
       {p.fresh && (
         <Alert className="border-success/30 bg-success/5">
@@ -142,6 +164,8 @@ export function KeysView(p: KeysViewProps) {
           </Table>
         </div>
       )}
+      {filtered && <Pagination page={page} total={filtered.length} pageSize={PAGE_SIZE} onPage={(n) => p.onQuery({ ...p.query, page: n })}
+        labels={{ prev: td("prev"), next: td("next"), pageOf: td("pageOf", { page, pages: pageCount(filtered.length) }) }} />}
     </div>
   );
 }
@@ -152,7 +176,10 @@ export function KeysPanel() {
   const t = useTranslations("keys");
   const [keys, setKeys] = useState<ListedKey[] | null>(null);
   const [clients, setClients] = useState<ClientChoice[] | null>(null);
-  const [filter, setFilter] = useState("");
+  // The list's filters and page live in the address: a pushed entry each, so Back steps through them, and Next syncs
+  // `useSearchParams` from the History API with no server request.
+  const query = parseKeysQuery(useSearchParams());
+  const onQuery = (q: KeysQuery) => window.history.pushState(null, "", keysUrl(window.location.pathname, q));
   const [fresh, setFresh] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -167,7 +194,7 @@ export function KeysPanel() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch once on mount; `load` only closes over the stable setters plus `t`
   useEffect(() => { void load(); }, []);
   /** Every open starts clean, on the filter's client (or yourself for own keys) — else nothing chosen. */
-  const openNew = () => { setName(""); setTarget(targetForFilter(filter, clients ?? [])); setFormError(null); setOpen(true); };
+  const openNew = () => { setName(""); setTarget(targetForFilter(query.client, clients ?? [])); setFormError(null); setOpen(true); };
   async function create() {
     setFormError(null); setBusy(true);
     try {
@@ -185,7 +212,7 @@ export function KeysPanel() {
   }
   return (
     <>
-      <KeysView keys={keys} clients={clients} filter={filter} onFilter={setFilter} fresh={fresh} error={error} onNew={openNew} onRevoke={(k) => void revoke(k)} />
+      <KeysView keys={keys} clients={clients} query={query} onQuery={onQuery} fresh={fresh} error={error} onNew={openNew} onRevoke={(k) => void revoke(k)} />
       <Dialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{t("newTitle")}</DialogTitle><DialogDescription>{t("newText")}</DialogDescription></DialogHeader>

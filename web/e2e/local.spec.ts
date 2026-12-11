@@ -145,7 +145,10 @@ test("local mode: extract → dashboard → key → API → revoke", async ({ pa
   await expect(row).toHaveCount(1);
   await row.getByRole("button", { name: /revoke/i }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /revoke/i }).click();
-  await expect(row).toHaveClass(/line-through/);
+  // The list shows active keys by default: a revoked one leaves it, and is under the Revoked status, struck through.
+  await expect(row).toHaveCount(0);
+  await page.getByLabel(/status/i).selectOption("revoked");
+  await expect(page.locator("tr", { hasText: keyName })).toHaveClass(/line-through/);
 
   const after = await request.get("/api/v1/usage", { headers: { Authorization: `Bearer ${token}` } });
   expect(after.status()).toBe(401);

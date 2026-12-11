@@ -1,13 +1,43 @@
 import type { ApiKeyMeta, OwnerKeyMeta } from "@/lib/api-keys";
+import { PAGE_SIZE, clampPage, parsePage } from "@/lib/paging";
 
 /** A key as the keys page lists it: an owner's carry their client; a user's are their own. */
 export type ListedKey = ApiKeyMeta & Partial<Pick<OwnerKeyMeta, "clientId" | "clientName" | "clientDeleted">>;
 /** Who a new key is for: not chosen yet (""), yourself, or a client's id. */
 export type KeyTarget = "" | "self" | string;
 
-/** The list's client filter: "" all, "own" the account's own keys, or one client's id. */
-export const filterKeys = <K extends ListedKey>(keys: K[], filter: string): K[] =>
-  !filter ? keys : filter === "own" ? keys.filter((k) => !k.clientId) : keys.filter((k) => k.clientId === filter);
+export const KEY_STATUSES = ["active", "revoked", "all"] as const;
+export type KeyStatus = (typeof KEY_STATUSES)[number];
+/** The list's state, kept in the address: client ("" all, "own", or a client's id), status (active by default — a
+ * revoked key is history, not something to act on) and the page. */
+export interface KeysQuery { client: string; status: KeyStatus; page: number }
+
+export const parseKeysQuery = (params: URLSearchParams): KeysQuery => {
+  const status = params.get("status") ?? "";
+  return { client: params.get("client") ?? "", status: (KEY_STATUSES as readonly string[]).includes(status) ? (status as KeyStatus) : "active", page: parsePage(params.get("page")) };
+};
+
+/** The address for a list state: only what differs from the default (all clients, active, page 1). */
+export function keysUrl(path: string, q: KeysQuery): string {
+  const params = new URLSearchParams();
+  if (q.client) params.set("client", q.client);
+  if (q.status !== "active") params.set("status", q.status);
+  if (q.page > 1) params.set("page", String(q.page));
+  const qs = params.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+/** The list's filters: a client ("" all, "own" the account's own keys, or one client's id) and a status. */
+export function filterKeys<K extends ListedKey>(keys: K[], f: Pick<KeysQuery, "client" | "status">): K[] {
+  const byClient = !f.client ? keys : f.client === "own" ? keys.filter((k) => !k.clientId) : keys.filter((k) => k.clientId === f.client);
+  return f.status === "all" ? byClient : byClient.filter((k) => (f.status === "revoked" ? k.revokedAt : !k.revokedAt));
+}
+
+/** One page of the (filtered) list, never past the last — a stale page after revocations still shows rows. */
+export const keysPage = <K>(keys: K[], page: number): K[] => {
+  const p = clampPage(page, keys.length);
+  return keys.slice((p - 1) * PAGE_SIZE, p * PAGE_SIZE);
+};
 
 /** The create dialog opens on what the filter shows: a live client, yourself for own keys — else nothing, so an
  * owner always chooses. */

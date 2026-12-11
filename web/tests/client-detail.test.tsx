@@ -160,6 +160,13 @@ describe("ClientDetailView", () => {
     expect(hiddenHolding(html, "REPORT")).toBe(true);
     expect(hiddenHolding(html, "DOCUMENTS")).toBe(true);
   });
+  it("lists a client's active keys, the revoked behind a Show revoked link with their count", () => {
+    const html = wrap(<ClientDetailView {...props({ tab: "keys", client: detail({ keys: [key("k1"), key("k2", { name: "old key", revokedAt: "2026-12-05T00:00:00Z" })] }) })} />);
+    expect(html).toContain("key k1");
+    expect(html).not.toContain("old key");
+    expect(html).toContain(`>${en.clients.showRevoked.replace("{n}", "1")}</button>`);
+    expect(wrap(<ClientDetailView {...props({ tab: "keys", client: detail({ keys: [key("k1")] }) })} />)).not.toContain(en.clients.showRevoked.split(" (")[0]);
+  });
   it("opens the key name only from New key, with a Cancel", () => {
     const closed = wrap(<ClientDetailView {...props({ tab: "keys" })} />);
     expect(closed).toContain(`>${en.clients.newKey}</button>`);

@@ -50,11 +50,15 @@ export function ClientDetailView(p: ClientDetailViewProps) {
   );
 }
 
+/** A client's keys: the active ones, the revoked behind "Show revoked (N)" — history, not something to act on. */
 function KeysTab(p: ClientDetailViewProps) {
   const t = useTranslations("clients");
   const tk = useTranslations("keys");
   const ta = useTranslations("app");
   const { client, fresh, busy } = p;
+  const [showRevoked, setShowRevoked] = useState(false);
+  const revoked = client.keys.filter((k) => k.revokedAt).length;
+  const listed = showRevoked ? client.keys : client.keys.filter((k) => !k.revokedAt);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -75,11 +79,11 @@ function KeysTab(p: ClientDetailViewProps) {
           <AlertDescription className="w-full space-y-3"><KeyReveal value={fresh} labels={{ copy: ta("copy"), copied: ta("copied") }} /></AlertDescription>
         </Alert>
       )}
-      {client.keys.length === 0 ? <p className="text-sm text-muted-foreground">{tk("empty")}</p> : (
+      {listed.length === 0 ? <p className="text-sm text-muted-foreground">{tk("empty")}</p> : (
         <div className="overflow-x-auto border-t border-foreground">
           <Table>
             <TableHeader><TableRow><TableHead>{tk("colName")}</TableHead><TableHead>{tk("colPrefix")}</TableHead><TableHead>{tk("colCreated")}</TableHead><TableHead>{tk("colLastUsed")}</TableHead><TableHead /></TableRow></TableHeader>
-            <TableBody>{client.keys.map((k) => (
+            <TableBody>{listed.map((k) => (
               <TableRow key={k.id} className={cn(k.revokedAt && "text-muted-foreground line-through")}>
                 <TableCell>{k.name}</TableCell>
                 <TableCell className="font-mono text-xs" dir="ltr" lang="en">{k.prefix}…</TableCell>
@@ -101,6 +105,7 @@ function KeysTab(p: ClientDetailViewProps) {
           </Table>
         </div>
       )}
+      {revoked > 0 && <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setShowRevoked((v) => !v)}>{showRevoked ? t("hideRevoked") : t("showRevoked", { n: revoked })}</Button>}
     </div>
   );
 }
