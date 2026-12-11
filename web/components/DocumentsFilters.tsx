@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
 import { DateRangeField } from "@/components/DateRangeField";
-import { DOCUMENTS_PATH, FILTER_PARAMS, STATUS_FILTERS } from "@/lib/document-filters";
+import { DOCUMENTS_PATH, STATUS_FILTERS } from "@/lib/document-filters";
 import { cn } from "@/lib/utils";
 import type { DocumentFacets, DocumentFilters as Filters } from "@/lib/documents";
 
@@ -22,7 +22,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
  * The list page's filter bar. A plain GET form: the URL is the state (shareable, back button works,
  * no JS needed), selects submit on change, the date range when its popover closes or a preset is picked.
  */
-export function DocumentsFilters({ filters, facets }: { filters: Filters; facets: DocumentFacets & { clients?: ClientFacet[] } }) {
+export function DocumentsFilters({ filters, facets, locale }: { filters: Filters; facets: DocumentFacets & { clients?: ClientFacet[] }; locale: string }) {
   const t = useTranslations("documents");
   const td = useTranslations("dashboard");
   const tr = useTranslations("reports");
@@ -46,10 +46,10 @@ export function DocumentsFilters({ filters, facets }: { filters: Filters; facets
     </Field>
   );
   return (
-    <form method="get" onSubmit={tidy} className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4 lg:items-end", facets.clients ? "lg:grid-cols-[repeat(6,minmax(0,1fr))_auto]" : "lg:grid-cols-[repeat(5,minmax(0,1fr))_auto]")}>
-      {/* The dates are the page header's (DocumentsDates); they ride along here so a select change keeps them. */}
-      {filters.from && <input type="hidden" name="from" value={filters.from} />}
-      {filters.to && <input type="hidden" name="to" value={filters.to} />}
+    // Engine and source carry short values (Ollama / Anthropic, Web / API), so their columns are narrower.
+    <form method="get" onSubmit={tidy} className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4 lg:items-end", facets.clients
+      ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,0.6fr)_minmax(0,1.1fr)_auto_auto]"
+      : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,0.6fr)_auto_auto]")}>
       {select("type", td("colType"), filters.family, "docTypes", facets.families)}
       {select("verdict", td("colVerdict"), filters.verdict, "verdicts", facets.verdicts)}
       {select("status", td("colStatus"), filters.status, "statuses", STATUS_FILTERS)}
@@ -67,6 +67,8 @@ export function DocumentsFilters({ filters, facets }: { filters: Filters; facets
           </span>
         </Field>
       )}
+      {/* No label: the range ("All time", "Dec 5 – 11, 2026") says what it is. */}
+      <DateRangeField from={filters.from} to={filters.to} locale={locale} />
       <div className="flex items-center">
         {active && <Button asChild variant="ghost" size="sm"><Link href={DOCUMENTS_PATH}>{t("reset")}</Link></Button>}
       </div>
@@ -74,17 +76,3 @@ export function DocumentsFilters({ filters, facets }: { filters: Filters; facets
   );
 }
 
-/**
- * The list's dates, in the page header opposite the title: a GET form of its own, carrying the other active filters as
- * hidden fields so a pick keeps them (and drops the page — a new range starts on page 1).
- */
-export function DocumentsDates({ filters, locale }: { filters: Filters; locale: string }) {
-  const t = useTranslations("documents");
-  return (
-    <form method="get" className="flex items-center gap-2">
-      {FILTER_PARAMS.filter(({ key }) => key !== "from" && key !== "to" && filters[key]).map(({ param, key }) => <input key={param} type="hidden" name={param} value={filters[key]} />)}
-      <span className="text-sm text-muted-foreground">{t("dates")}</span>
-      <DateRangeField from={filters.from} to={filters.to} locale={locale} />
-    </form>
-  );
-}

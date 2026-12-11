@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { DocumentsDates, DocumentsFilters } from "@/components/DocumentsFilters";
+import { DocumentsFilters } from "@/components/DocumentsFilters";
 import { DocumentsTable } from "@/components/DocumentsTable";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
@@ -7,7 +7,7 @@ import { Pagination } from "@/components/Pagination";
 import { ExtractCta } from "@/components/app/ExtractCta";
 import { currentUser } from "@/lib/current-user";
 import { getDb } from "@/lib/db";
-import { filtersHref, parseFilters } from "@/lib/document-filters";
+import { filtersHref, filtersKey, parseFilters } from "@/lib/document-filters";
 import { documentFacets, listDocuments, listOwnerDocuments, ownerDocumentFacets, ownScope } from "@/lib/documents";
 import { isOwnerRole } from "@/lib/users";
 import { PAGE_SIZE, clampPage, pageCount, parsePage } from "@/lib/paging";
@@ -16,8 +16,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Every document of the caller, newest first, filtered and paged through the URL (`lib/document-filters.ts`). An admin
- * or manager sees their clients' documents too, each named, with a client filter; a user, their own. The dates sit in
- * the header, opposite the title.
+ * or manager sees their clients' documents too, each named, with a client filter; a user, their own.
  */
 export default async function DocumentsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { locale } = await params;
@@ -40,8 +39,8 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
   const cta = <ExtractCta label={td("extractCta")} short={ta("extract")} />;
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} actions={<><DocumentsDates filters={filters} locale={locale} />{cta}</>} />
-      <DocumentsFilters filters={filters} facets={facets} />
+      <PageHeader title={t("title")} actions={cta} />
+      <DocumentsFilters key={filtersKey(filters)} filters={filters} facets={facets} locale={locale} />
       <section className="space-y-3">
         <p className="font-mono text-xs text-muted-foreground">{t("count", { n: total })}</p>
         {items.length === 0

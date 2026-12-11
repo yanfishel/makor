@@ -576,8 +576,9 @@ The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager) and links
 client for an owner, date range) live in the URL (`lib/document-filters.ts`: `parseFilters` / `filtersHref`, the query
 names `type` `verdict` `status` `engine` `source` `client` (`own` or a client id) `from` `to`), the selects offer only
 the values the rows carry and `DocumentsFilters` is a plain GET form — selects submit on change, empty fields dropped
-— so a filtered view is a bookmarkable link. The dates are `DocumentsDates`, a GET form of its own in the page header
-opposite the title, carrying the other filters as hidden fields (and the filter bar carries the dates). Paging (`lib/paging.ts`, `components/Pagination`): `?page=` in the URL,
+— so a filtered view is a bookmarkable link. Its fields are uncontrolled, so the page keys the form by its filters
+(`filtersKey`): a navigation that changes them, Reset included, remounts it rather than leaving stale values. The date
+range sits in the bar without a label; engine and source, short values, get narrower columns. Paging (`lib/paging.ts`, `components/Pagination`): `?page=` in the URL,
 20 rows (`PAGE_SIZE`), a page past the end is clamped; the pager renders links (`hrefFor`)
 or buttons (`onPage`) where a navigation would close the view (the stats modal).
 

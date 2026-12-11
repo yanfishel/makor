@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import en from "@/messages/en.json";
-import { DocumentsDates, DocumentsFilters } from "@/components/DocumentsFilters";
+import { DocumentsFilters } from "@/components/DocumentsFilters";
+import { filtersKey } from "@/lib/document-filters";
 import type { DocumentFacets } from "@/lib/documents";
 
 const facets: DocumentFacets = { families: ["cheque", "teudat_zehut"], verdicts: ["verified"], backends: ["ollama"], sources: ["ui"] };
@@ -10,17 +11,15 @@ type Props = Parameters<typeof DocumentsFilters>[0];
 const render = (filters: Props["filters"], f: Props["facets"] = facets) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-      <DocumentsFilters filters={filters} facets={f} />
+      <DocumentsFilters filters={filters} facets={f} locale="en" />
     </NextIntlClientProvider>,
   );
-const dates = (filters: Props["filters"]) =>
-  renderToStaticMarkup(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC"><DocumentsDates filters={filters} locale="en" /></NextIntlClientProvider>);
 
 describe("DocumentsFilters", () => {
   it("is a GET form whose selects carry the URL parameter names and human labels for the facet values", () => {
     const html = render({});
     expect(html).toContain('method="get"');
-    for (const name of ["type", "verdict", "status", "engine", "source"]) expect(html).toContain(`name="${name}"`);
+    for (const name of ["type", "verdict", "status", "engine", "source", "from", "to"]) expect(html).toContain(`name="${name}"`);
     expect(html).toContain('<option value="teudat_zehut">Teudat Zehut</option>');
     expect(html).toContain('<option value="verified">Verified</option>');
     expect(html).toContain('<option value="failed">Failed</option>');
@@ -28,13 +27,17 @@ describe("DocumentsFilters", () => {
     expect(html).toContain('<option value="ui">Web</option>');
     expect(html).not.toContain("Reset");
     expect(html).not.toContain('type="date"');
-    expect(html).not.toContain("All time"); // the dates are the page header's
+    expect(html).toContain("All time");
+    expect(html).not.toContain(">Dates<"); // the range speaks for itself
+  });
+  it("gives the short-valued engine and source selects narrower columns", () => {
+    expect(render({})).toContain("lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,0.6fr)_auto_auto]");
   });
   it("preselects the active filters and offers a reset link", () => {
     const html = render({ family: "cheque", status: "ok", from: "2026-09-01" });
     expect(html).toContain('<option value="cheque" selected="">Cheque</option>');
     expect(html).toContain('<option value="ok" selected="">OK</option>');
-    expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="from"[^>]*value="2026-09-01"|<input[^>]*name="from"[^>]*type="hidden"[^>]*value="2026-09-01"/); // kept across a select change
+    expect(html).toContain('value="2026-09-01"');
     expect(html).toContain('href="/app/documents"');
     expect(html).toContain("Reset");
   });
@@ -54,13 +57,9 @@ describe("the client filter", () => {
   });
 });
 
-describe("DocumentsDates", () => {
-  it("is a GET form of its own that keeps the other filters across a pick", () => {
-    const html = dates({ family: "cheque", client: "c1", from: "2026-09-01" });
-    expect(html).toContain('method="get"');
-    expect(html).toContain("2026");
-    expect(html).toMatch(/type="hidden"[^>]*name="type"[^>]*value="cheque"|name="type"[^>]*type="hidden"[^>]*value="cheque"/);
-    expect(html).toMatch(/name="client"[^>]*value="c1"/);
-    expect(html.match(/name="from"/g)?.length).toBe(1);
+describe("the filter form's identity", () => {
+  it("changes with every filter, so a navigation (Reset too) remounts the form instead of keeping stale fields", () => {
+    expect(filtersKey({})).toBe(filtersKey({}));
+    for (const f of [{ family: "cheque" }, { client: "own" }, { from: "2026-12-05" }, { to: "2026-12-11" }] as const) expect(filtersKey(f)).not.toBe(filtersKey({}));
   });
 });

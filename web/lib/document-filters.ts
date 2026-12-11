@@ -33,3 +33,8 @@ export function filtersHref(filters: DocumentFilters, page: number = 1): string 
   const s = q.toString();
   return s ? `${DOCUMENTS_PATH}?${s}` : DOCUMENTS_PATH;
 }
+
+/** The filter form's React key. Its fields are uncontrolled (a select's `defaultValue`, the range's own state), and the
+ * page is a server component — so the key lives here, not in the client module: a navigation that changes the filters,
+ * Reset included, must remount the form, or it keeps showing the old values. */
+export const filtersKey = (filters: DocumentFilters): string => filtersHref(filters);
