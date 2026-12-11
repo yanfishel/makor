@@ -33,6 +33,9 @@ SYNTHETIC = {"123456782", "200000008", "300000007", "400000006", "510000003", "1
              # in the re-read tests (tests/test_anthropic_path.py, tests/test_sefach.py).
              "123456287"}
 _DIGITS = re.compile(r"(?<!\d)\d{8,10}(?!\d)")
+# The ID as documents print it, "1 2345678 2": flagged only when its check digit holds, so
+# ordinary numbers that happen to be spaced like it add no candidates.
+_SPACED_ID = re.compile(r"(?<!\d)\d \d{7} \d(?!\d)")
 # A 40-hex git sha CAN contain a spurious 8-10 decimal-digit run (hex digits 0-9 are
 # decimal digits too) — the scan is safe not because hashes are hex, but because it
 # never feeds a full sha to find_hits: only lines starting with "+" (and the extracted
@@ -60,6 +63,11 @@ def find_hits(text: str, values: list[str]) -> list[tuple[str, str]]:
         if (kind, v) not in seen:
             seen.add((kind, v))
             hits.append((kind, v))
+    for m in _SPACED_ID.finditer(text):
+        v = m.group(0).replace(" ", "")
+        if v not in SYNTHETIC and israeli_id_checksum_valid(v) and ("id", v) not in seen:
+            seen.add(("id", v))
+            hits.append(("id", v))
     lower = text.lower()
     for needle in values:
         n = needle.strip().lower()

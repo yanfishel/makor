@@ -46,7 +46,7 @@ export ENGINE_SECRET=${MAKOR_ENGINE_SECRET:-}
 export ENGINE_TIMEOUT_MS=${ENGINE_TIMEOUT_MS:-600000}
 export DATA_DIR=${DATA_DIR:-$ROOT/data/web}
 export NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-http://localhost:${WEB_PORT}}
-export TRIAL_DOCS=${TRIAL_DOCS:-5}
+export TRIAL_DOCS=${TRIAL_DOCS:-10}
 
 missing=()
 need() { [[ -n "${!1:-}" ]] && return; for m in "${missing[@]-}"; do [[ "$m" == "$1" ]] && return; done; missing+=("$1"); }

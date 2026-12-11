@@ -1,7 +1,7 @@
 # State and known gaps
 
-Where the extraction line was left. **Image work is closed** (the maintainer's decision of
-2026-09-11): the preprocessing and extraction-quality line stops here. State of 2026-09-12.
+Where the extraction line was left. **Image work is closed** by the maintainer's decision: the
+preprocessing and extraction-quality line stops here.
 
 ## The verification corpus
 

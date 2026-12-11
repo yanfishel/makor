@@ -27,6 +27,16 @@ def test_find_hits_flags_a_valid_id_that_is_not_synthetic():
     assert all(v != "123456782" for _, v in hits)
 
 
+def test_find_hits_flags_a_valid_id_printed_spaced():
+    # Documents print the ID as "1 2345678 2"; a spaced copy in a doc must not slip past.
+    spaced = f"{REAL_LOOKING[0]} {REAL_LOOKING[1:8]} {REAL_LOOKING[8]}"
+    hits = history_scan.find_hits(f'the card prints ("{spaced}") on one line', [])
+    assert ("id", REAL_LOOKING) in hits
+    assert ("id", REAL_LOOKING) in history_scan.find_hits(f"ID {spaced} printed", [])
+    assert history_scan.find_hits('the synthetic ("1 2345678 2") is allowed', []) == []
+    assert history_scan.find_hits("cheque line 80001234 11 14841 0000123456", []) == []
+
+
 def test_find_hits_matches_values_case_insensitively():
     hits = history_scan.find_hits("Found TZ-Sample.jpg in the log", ["tz-sample.jpg"])
     assert ("value", "TZ-Sample.jpg") in hits

@@ -413,6 +413,7 @@
       "ANTHROPIC_KEY_INVALID": "Anthropic rejected the key saved in settings, or the client's key. A rejected key of the service itself is 502 ENGINE_MISCONFIGURED.",
       "SESSION_REQUIRED": "A session-only route was called with an API key.",
       "CLIENT_KEY_FORBIDDEN": "A client key called `/api/v1/settings`: the settings belong to the admin or manager who issued it.",
+      "INVITE_REQUIRED": "A signed-in account with no invitation (cloud sign-up is invite-only).",
       "NOT_FOUND": "No such document for this key: the account's own documents, or with a client key that client's.",
       "NOT_STORED": "The document exists but its result was not stored.",
       "TOO_LARGE": "Over 30 MB.",
@@ -558,7 +559,7 @@
           "title": "Managers and clients",
           "items": [
             "A manager sees in the app their clients and those clients' API keys, and at most the document records of their clients (the metadata in the previous section) — never the values extracted from them. The admin may see the same records for every manager's clients, and never the results either.",
-            "An account's own pages — the dashboard, the documents list and a document's page — and the account's own API keys show only the account's own documents, not its clients' documents.",
+            "An account's own API keys and a document's page show only the account's own documents. An admin's or a manager's dashboard and documents list also list their clients' document records — the metadata only: a client's record never opens and its result is never shown.",
             "A client's Anthropic key is used only to read that client's documents."
           ]
         },
@@ -614,7 +615,7 @@
           "title": "Your rights",
           "items": [
             "You may ask to see the personal data we hold about you, to correct it or to delete it — including your account and all its document records — under sections 13 and 14 of the Privacy Protection Law. [Send us the request by e-mail](mailto:{email}); we answer within 30 days.",
-            "You can delete stored results and remove your Anthropic key yourself at any time in the settings. A manager removes a client's Anthropic key, revokes its API keys or deletes it on the client's page.",
+            "You can delete stored results and remove your Anthropic key yourself at any time in the settings. A manager removes a client's Anthropic key in that client's dialog on the Clients page, revokes its API keys on the client's page or the API keys page, and deletes the client on the Clients page or the client's page.",
             "If you believe your data has been mishandled, you may file a complaint with the Privacy Protection Authority."
           ]
         },
