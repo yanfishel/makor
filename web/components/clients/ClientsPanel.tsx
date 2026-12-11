@@ -87,8 +87,8 @@ export interface ClientsPanelViewProps {
   deleting: ClientListItem | null; onDelete: (c: ClientListItem) => void; onDeleteClose: () => void; onConfirmDelete: () => void;
 }
 
-/** The clients page, pure over its props: its head (New client, or the period on the report tab), the list tab — its intro,
- * then each client with its actions — and the report tab. */
+/** The clients page, pure over its props: its head (New client, or the period on the report tab), the list tab (each client with its
+ * actions; the empty list explains clients) and the report tab. */
 export function ClientsPanelView(p: ClientsPanelViewProps) {
   const t = useTranslations("clients");
   const label: Record<ClientsTab, string> = { clients: t("tabClients"), report: t("tabReport") };
@@ -99,8 +99,7 @@ export function ClientsPanelView(p: ClientsPanelViewProps) {
       <PageHeader title={t("title")} actions={p.tab === "report" ? p.period : <Button type="button" onClick={p.onNew}><Plus />{t("new")}</Button>} />
       <LineTabs value={p.tab} onValueChange={(v) => p.onTab(v as ClientsTab)} className="gap-6">
         <LineTabsList>{CLIENTS_TABS.map((k) => <LineTab key={k} value={k}>{label[k]}</LineTab>)}</LineTabsList>
-        <LineTabsContent value="clients" className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t("intro")}</p>
+        <LineTabsContent value="clients">
           {p.failed ? <Alert variant="destructive"><AlertTitle>{t("loadFailed")}</AlertTitle></Alert>
             : p.data === null ? <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
             : <ClientsTable clients={p.data.clients} ownerLast4={p.data.owner_key_last4} onEdit={p.onOpenEdit} onDelete={p.onDelete} />}

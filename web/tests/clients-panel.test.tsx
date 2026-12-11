@@ -70,11 +70,9 @@ describe("ClientsPanelView", () => {
     expect(html).toMatch(/<h1[^>]*>Clients<\/h1>/);
     expect(html.indexOf(en.clients.new)).toBeLessThan(html.indexOf('role="tablist"'));
   });
-  it("carries the page's intro inside the clients tab, not under the title", () => {
-    const html = wrap(<ClientsPanelView {...view()} />);
-    const intro = en.clients.intro.split(".")[0];
-    expect(html.indexOf(intro)).toBeGreaterThan(html.indexOf('role="tabpanel"'));
-    expect(wrap(<ClientsPanelView {...view({ tab: "report" })} />)).not.toContain(intro);
+  it("has no intro on either tab: a new owner's empty list explains clients", () => {
+    for (const tab of ["clients", "report"] as const) expect(wrap(<ClientsPanelView {...view({ tab })} />)).not.toContain("The people and companies");
+    expect(wrap(<ClientsPanelView {...view({ data: { clients: [], owner_key_last4: null } })} />)).toContain(en.clients.emptyText);
   });
   it("offers New client on the clients tab and hides it on the report tab", () => {
     expect(wrap(<ClientsPanelView {...view()} />)).toContain(en.clients.new);

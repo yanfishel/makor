@@ -434,7 +434,7 @@ it pending). Clerk is reached through `ClerkAdminPort` (`lib/clerk-admin.ts`), i
 `Users` nav link and `/app/users` exist for admins only (a plain user gets 404).
 
 `/app/clients` (`ClientsPanel`: the page header carries New client, or the report's period in its place while the
-Report tab shows; the page's intro opens the Clients tab; two `LineTabs` named by `?tab=` — **Clients**, the
+Report tab shows; neither tab has an intro — an empty list explains clients; two `LineTabs` named by `?tab=` — **Clients**, the
 default, the list with Edit and a `⋯` menu holding Delete on each row, and **Report**, `ClientsReport`, the owner's full
 report, kept mounted while hidden and refetched after a client changes. One dialog creates and edits
 (`ClientEditDialog`): name, note and the client's own Anthropic key — a saved key by its last four with Remove, a typed

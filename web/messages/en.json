@@ -225,8 +225,7 @@
     }
   },
   "clients": {
-    "title": "Clients", "intro": "The people and companies whose documents you run. Each client has its own API keys and, if you like, its own Anthropic key.",
-    "loading": "Loading clients…", "loadFailed": "Could not load clients.",
+    "title": "Clients", "loading": "Loading clients…", "loadFailed": "Could not load clients.",
     "empty": "No clients yet.", "emptyText": "Add a client to give it API keys and run its documents.",
     "new": "New client", "newText": "A client gets its own API keys on its page; its Anthropic key is optional.",
     "namePlaceholder": "Client name", "notePlaceholder": "Note (optional)", "nameLabel": "Name", "noteLabel": "Note", "create": "Create client", "createFailed": "Could not create the client, try again.",
