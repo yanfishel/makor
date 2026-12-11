@@ -20,7 +20,7 @@ type LeafLabels = { documentTitle: string; clientTitle: string; reportTitle: str
 export function leafLabel(pathname: string, labels: LeafLabels, crumb: string | null): string | null {
   if (pathname.startsWith("/app/documents/")) return labels.documentTitle;
   if (pathname.startsWith("/app/clients/")) return crumb ?? labels.clientTitle;
-  if (pathname.startsWith("/app/reports/")) return labels.reportTitle;
+  if (pathname.startsWith("/app/reports/")) return crumb ?? labels.reportTitle;
   return null;
 }
 

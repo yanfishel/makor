@@ -511,7 +511,7 @@ Reports (`lib/reports.ts`, handlers `lib/reports-handlers.ts`): every route take
 caller's is `404`). The admin's `GET /api/admin/reports` is the overview (admin, managers, users who
 own clients, a deleted manager's group), `/api/admin/reports/:ownerId[/documents]` one owner read-only,
 also for an id with no `users` row. `/app/reports` (admin nav) and `/app/reports/:ownerId` render them
-(the page is a 404 for an id that is neither a user nor a deleted manager with clients or client documents;
+(the breadcrumb names the owner by address, or as the deleted manager, through `NameCrumb`; the page is a 404 for an id that is neither a user nor a deleted manager with clients or client documents;
 a deleted manager's former id appears only in the link target, never as text).
 The owner reads the same `ReportTable` under the client list on `/app/clients` (`linkClients`: a live client's
 name opens its page; a deleted client stays listed while it has documents in the period, so the lines add up to

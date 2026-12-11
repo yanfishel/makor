@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { NameCrumb } from "@/components/app/crumb";
 import { ReportPanel } from "@/components/reports/ReportPanel";
 import { currentUser } from "@/lib/current-user";
 import { getDb } from "@/lib/db";
@@ -31,7 +32,10 @@ export default async function OwnerReportPage({ params }: { params: Promise<{ lo
   const owner = getUser(db, ownerId);
   const base = `/api/admin/reports/${encodeURIComponent(ownerId)}`;
   return (
+    <>
+    <NameCrumb name={owner ? owner.email ?? ownerId : t("deletedManager")} />
     <ReportPanel reportUrl={base} docsUrl={`${base}/documents`} locale={locale} perspective={ownerId === user.userId ? "self" : "other"} linkClients={ownerId === user.userId}
       header={{ title: t("ownerTitle"), description: <>{owner ? <bdi dir="ltr" lang="en">{owner.email ?? ownerId}</bdi> : t("deletedManager")} — {t("ownerIntro")}</> }} />
+    </>
   );
 }

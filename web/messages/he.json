@@ -259,7 +259,7 @@
   "users": {
     "title": "משתמשים", "loading": "טוען משתמשים…", "loadFailed": "לא ניתן היה לטעון את המשתמשים.",
     "intro": "כל מי שנכנס למערכת. מכסת הניסיון היא {n} מסמכים; מנהל המערכת וכל מנהל לקוחות שרץ על מפתח ה-Anthropic של השרת פועלים ללא הגבלה.",
-    "colUser": "משתמש", "colRole": "תפקיד", "colTrial": "ניסיון", "colDocs": "מסמכים", "colMonth": "החודש", "colLastSeen": "נראה לאחרונה",
+    "colUser": "משתמש", "colRole": "תפקיד", "colTrial": "ניסיון", "colDocs": "מסמכים אישיים", "colMonth": "החודש", "colLastSeen": "נראה לאחרונה",
     "role": { "admin": "מנהל מערכת", "manager": "מנהל לקוחות", "user": "משתמש" }, "keyPolicy": { "server": "מפתח השרת", "own": "מפתח אישי" },
     "you": "את/ה", "unlimited": "ללא הגבלה", "keyRequired": "נדרש מפתח", "ofN": "{used} מתוך {n}", "byok": "מפתח משלו",
     "report": "דוח", "stats": "סטטיסטיקה", "makeManager": "הפוך למנהל לקוחות", "makeUser": "הפוך למשתמש",
