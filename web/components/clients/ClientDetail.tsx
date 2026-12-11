@@ -8,8 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ClientReport } from "@/components/reports/ClientReport";
 import { ClientDetailView } from "@/components/clients/ClientDetailView";
 import { createKeyAction, removeKeyAction, revokeKeyAction, saveAction, setKeyAction, type Detail } from "@/components/clients/client-detail-state";
-import { resolveClientTab, type ClientTab } from "@/components/clients/client-tabs";
-import { usePathname, useRouter } from "@/i18n/routing";
+import { clientTabUrl, resolveClientTab, type ClientTab } from "@/components/clients/client-tabs";
+import { useRouter } from "@/i18n/routing";
 import { ApiError, api } from "@/lib/client-api";
 
 const ERRORS = ["INVALID_NAME", "INVALID_NOTE", "KEY_LIMIT", "ANTHROPIC_KEY_INVALID", "ANTHROPIC_UNREACHABLE"];
@@ -19,7 +19,6 @@ export function ClientDetail({ id }: { id: string }) {
   const tk = useTranslations("keys");
   const locale = useLocale();
   const router = useRouter();
-  const pathname = usePathname();
   const tab = resolveClientTab(useSearchParams().get("tab"));
   const [client, setClient] = useState<Detail | null>(null);
   const [ownerLast4, setOwnerLast4] = useState<string | null>(null);
@@ -82,8 +81,10 @@ export function ClientDetail({ id }: { id: string }) {
 
   if (failed) return <Alert variant="destructive"><AlertTitle>{t("loadFailed")}</AlertTitle></Alert>;
   if (!client) return <div className="space-y-2"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>;
-  /** The tab lives in the address, replaced rather than pushed: switching tabs is not a page to go back to. */
-  const onTab = (next: ClientTab) => router.replace(next === "report" ? pathname : `${pathname}?tab=${next}`, { scroll: false });
+  /** The tab lives in the address, replaced rather than pushed: switching tabs is not a page to go back to. The History
+   * API, not `router.replace`: Next syncs `useSearchParams` from it with no server request, so a switch never re-renders
+   * the page on the server — a render that redirected (an expired session) would take the shown-once token with it. */
+  const onTab = (next: ClientTab) => window.history.replaceState(null, "", clientTabUrl(window.location.pathname, next));
   return (
     <ClientDetailView
       client={client} ownerLast4={ownerLast4} report={<ClientReport clientId={id} locale={locale} />} tab={tab} onTab={onTab}

@@ -8,7 +8,7 @@ import he from "@/messages/he.json";
 import { ClientDetailView, type ClientDetailViewProps } from "@/components/clients/ClientDetailView";
 import { PayerChip } from "@/components/clients/PayerChip";
 import { ClientEditForm } from "@/components/clients/ClientHeader";
-import { resolveClientTab } from "@/components/clients/client-tabs";
+import { clientTabUrl, resolveClientTab } from "@/components/clients/client-tabs";
 import { addKey, applyItem, canSaveEdit, createKeyAction, removeKeyAction, revokeKeyAction, saveAction, setKeyAction, type Call, type Detail } from "@/components/clients/client-detail-state";
 
 /** As the locale layout wraps a page: messages and the reading direction (Radix reads it from DirectionProvider). */
@@ -97,6 +97,14 @@ describe("the tab in the address", () => {
   });
 });
 
+describe("the address a tab writes", () => {
+  it("keeps the path with its locale, names a tab, and leaves the report bare", () => {
+    expect(clientTabUrl("/he/app/clients/c1", "keys")).toBe("/he/app/clients/c1?tab=keys");
+    expect(clientTabUrl("/app/clients/c1", "anthropic")).toBe("/app/clients/c1?tab=anthropic");
+    expect(clientTabUrl("/he/app/clients/c1", "report")).toBe("/he/app/clients/c1");
+  });
+});
+
 describe("the edit dialog's Save", () => {
   it("needs a name and a change; spaces and a blank note are no change", () => {
     const c = detail({ name: "Demo", note: null });
@@ -125,6 +133,10 @@ describe("ClientEditForm", () => {
       expect(html).toMatch(/<input[^>]*maxLength="64"/);
       expect(html).toMatch(/<textarea[^>]*maxLength="500"/);
     }
+  });
+  it("cannot be cancelled while a save is in flight, so its failure has somewhere to show", () => {
+    const html = wrap(<ClientEditForm client={detail()} name="New" note="" error={null} busy onName={() => {}} onNote={() => {}} onSubmit={() => {}} onCancel={() => {}} />);
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*disabled=""[^>]*>Cancel<\/button>/);
   });
   it("disables Save until something changed", () => {
     const html = wrap(<ClientEditForm client={detail({ name: "Acme" })} name="Acme" note="" error={null} busy={false} onName={() => {}} onNote={() => {}} onSubmit={() => {}} onCancel={() => {}} />);

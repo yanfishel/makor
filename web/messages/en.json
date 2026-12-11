@@ -239,7 +239,7 @@
     "keyIntroSet": "This client's documents run on its own Anthropic key. Replace or remove it below.",
     "keySaved": "Saved key ending in {last4}", "keyPlaceholder": "sk-ant-…", "keySave": "Save key", "keyReplace": "Replace key", "keyRemove": "Remove key",
     "keyFailed": "Could not update the key, try again.",
-    "apiKeys": "API keys", "apiKeysIntro": "A client's key reads and extracts only that client's documents. It is shown once at creation.",
+    "apiKeysIntro": "A client's key reads and extracts only that client's documents. It is shown once at creation.",
     "delete": "Delete client", "deleted": "Client deleted.", "deleteFailed": "Could not delete the client, try again.",
     "confirmDelete": "Delete {name}? Its API keys stop working and its stored results are erased; its history stays in reports.",
     "errors": {
@@ -251,7 +251,7 @@
   "reports": {
     "title": "Reports", "intro": "Documents, tokens and cost for every manager and the admin's own clients, for a period. Click an owner to read their report.",
     "ownerTitle": "Report", "ownerIntro": "One owner's report, read-only: own documents, each client and the total.",
-    "tileTokens": "Tokens in / out", "tileCached": "{n} cached", "clientReportTitle": "Report", "reportCrumb": "Report",
+    "tileTokens": "Tokens in / out", "tileCached": "{n} cached", "reportCrumb": "Report",
     "loadFailed": "The report could not be loaded.", "period": "Period",
     "own": "Own documents", "total": "Total", "deletedClient": "Deleted", "deletedManager": "Deleted manager", "noClients": "No clients yet.",
     "colOwner": "Owner", "colRole": "Role", "colClients": "Clients", "colName": "Name", "colDocs": "Documents", "colTokens": "Tokens in / out / cached", "colCost": "Cost", "colPayers": "Paid by", "colLast": "Last document",

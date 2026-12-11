@@ -30,7 +30,7 @@ export function ClientEditForm(p: ClientEditFormProps) {
       <div className="space-y-1.5"><Label htmlFor="client-note">{t("noteLabel")}</Label><textarea id="client-note" dir="auto" rows={3} value={p.note} onChange={(e) => p.onNote(e.target.value)} placeholder={t("notePlaceholder")} maxLength={500} className={TEXTAREA} /></div>
       {p.error && <Alert variant="destructive"><AlertTitle>{p.error}</AlertTitle></Alert>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={p.onCancel}>{ta("cancel")}</Button>
+        <Button type="button" variant="outline" disabled={p.busy} onClick={p.onCancel}>{ta("cancel")}</Button>
         <Button type="submit" disabled={p.busy || !canSaveEdit(p.client, p.name, p.note)}>{t("save")}</Button>
       </div>
     </form>
@@ -67,7 +67,8 @@ export function ClientHeader(p: ClientHeaderProps) {
         </DropdownMenu>
       </div>
 
-      <Dialog open={p.editOpen} onOpenChange={p.onEditOpen}>
+      {/* No closing mid-save: a failure must land in the open dialog, not in one the next open clears. */}
+      <Dialog open={p.editOpen} onOpenChange={(open) => { if (open || !p.busy) p.onEditOpen(open); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{t("editTitle")}</DialogTitle><DialogDescription>{t("editText")}</DialogDescription></DialogHeader>
           <ClientEditForm {...p} onSubmit={p.onSave} onCancel={() => p.onEditOpen(false)} />
