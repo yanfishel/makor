@@ -79,8 +79,12 @@ export function DocumentsTable({ rows, locale, clients = false }: { rows: (Docum
                 <TableCell>{registriesCell(r)}</TableCell>
                 <TableCell><Tip text={s === "failed" ? r.errorCode ?? String(r.status) : null} mono><StatusBadge value={status(s)} tone={s} className="font-sans" /></Tip></TableCell>
                 <TableCell>{r.backend ? <Tip text={r.model} mono><StatusBadge value={engine(r.backend)} tone="neutral" className={cn("font-sans", engineChipClass(r.backend))} /></Tip> : "—"}</TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground"><Tip text={r.latencyMs ? formatMs(r.latencyMs) : null} mono><span dir="ltr" lang="en">{formatTokens(r.tokensIn, r.tokensOut, locale)}</span></Tip></TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatCost(r.costUsd)}</TableCell>
+                {/* The latency rides under the tokens as a second line: visible on touch and to a keyboard, at no column's cost. */}
+                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
+                  <span dir="ltr" lang="en" className="block">{formatTokens(r.tokensIn, r.tokensOut, locale)}</span>
+                  {r.latencyMs ? <span dir="ltr" lang="en" className="block text-[10px] opacity-80">{formatMs(r.latencyMs)}</span> : null}
+                </TableCell>
+                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground" dir="ltr" lang="en">{formatCost(r.costUsd)}</TableCell>
               </TableRow>
             );
           })}

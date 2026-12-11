@@ -38,3 +38,12 @@ export function filtersHref(filters: DocumentFilters, page: number = 1): string 
  * page is a server component — so the key lives here, not in the client module: a navigation that changes the filters,
  * Reset included, must remount the form, or it keeps showing the old values. */
 export const filtersKey = (filters: DocumentFilters): string => filtersHref(filters);
+
+/** An owner's filters with a client they do not have dropped (an id from another session, a typo): otherwise the
+ * select shows "Any" over a list filtered to nothing. "own" always stands. */
+export function dropUnknownClient(filters: DocumentFilters, clientIds: string[]): DocumentFilters {
+  if (!filters.client || filters.client === "own" || clientIds.includes(filters.client)) return filters;
+  const { client: _dropped, ...rest } = filters;
+  void _dropped;
+  return rest;
+}

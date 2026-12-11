@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { EmptyState } from "@/components/EmptyState";
 import { KeyReveal } from "@/components/KeyReveal";
 import { PageHeader } from "@/components/PageHeader";
+import { useOpenerFocus } from "@/components/focus-return";
 import { Pagination } from "@/components/Pagination";
 import { canCreateKey, filterKeys, keyCreateUrl, keyErrorKey, keyRevokeUrl, keysPage, keysUrl, parseKeysQuery, targetForFilter, type KeyStatus, type KeyTarget, type KeysQuery, type ListedKey } from "@/components/keys-state";
 import { PAGE_SIZE, clampPage, pageCount } from "@/lib/paging";
@@ -45,7 +46,7 @@ export function KeyCreateForm(p: KeyCreateFormProps) {
   const owner = Array.isArray(p.clients);
   return (
     <form onSubmit={(e) => { e.preventDefault(); p.onSubmit(); }} className="space-y-4">
-      <div className="space-y-1.5"><Label htmlFor="key-name">{t("nameLabel")}</Label><Input id="key-name" value={p.name} onChange={(e) => p.onName(e.target.value)} placeholder={t("namePlaceholder")} maxLength={64} autoFocus /></div>
+      <div className="space-y-1.5"><Label htmlFor="key-name">{t("nameLabel")}</Label><Input id="key-name" value={p.name} onChange={(e) => p.onName(e.target.value)} placeholder={t("namePlaceholder")} maxLength={64} /></div>
       {owner && (
         <div className="space-y-1.5">
           <Label htmlFor="key-target">{t("forLabel")}</Label>
@@ -74,7 +75,8 @@ export interface KeysViewProps {
   keys: ListedKey[] | null; clients: ClientChoice[] | null;
   /** The list's state (client, status, page), as the address holds it; every change goes through `onQuery`. */
   query: KeysQuery; onQuery: (q: KeysQuery) => void;
-  fresh: string | null; error: string | null; onNew: () => void; onRevoke: (k: ListedKey) => void;
+  /** The key just created, shown once, with whose it is: a client's name, or null for the account's own. */
+  fresh: { token: string; for: string | null } | null; error: string | null; onNew: () => void; onRevoke: (k: ListedKey) => void;
 }
 
 /** The keys page, pure over its props: its head with New key, the filters (an owner's client, the status — active by
@@ -101,7 +103,7 @@ export function KeysView(p: KeysViewProps) {
     <div className="space-y-6">
       {/* New key waits for the list: until it loads (or if it fails) owner or user is unknown, and a dialog guessing
           "user" would issue an owner's key with no choice made. */}
-      <PageHeader title={t("title")} description={t("intro")} actions={<Button type="button" disabled={p.keys === null} onClick={p.onNew}><Plus />{t("new")}</Button>} />
+      <PageHeader title={t("title")} description={t.rich("intro", { code: (c) => <code dir="ltr" lang="en" className="font-mono text-xs">{c}</code> })} actions={<Button type="button" disabled={p.keys === null} onClick={p.onNew}><Plus />{t("new")}</Button>} />
       <div className="grid max-w-lg grid-cols-2 gap-3">
         {owner && (
           <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground"><span>{t("colClient")}</span>
@@ -130,8 +132,8 @@ export function KeysView(p: KeysViewProps) {
       {p.fresh && (
         <Alert className="border-success/30 bg-success/5">
           <KeyRound />
-          <AlertTitle>{t("shownOnce")}</AlertTitle>
-          <AlertDescription className="w-full space-y-3"><KeyReveal value={p.fresh} labels={{ copy: ta("copy"), copied: ta("copied") }} /></AlertDescription>
+          <AlertTitle>{!owner ? t("shownOnce") : p.fresh.for ? t("shownOnceFor", { name: p.fresh.for }) : t("shownOnceOwn")}</AlertTitle>
+          <AlertDescription className="w-full space-y-3"><KeyReveal value={p.fresh.token} labels={{ copy: ta("copy"), copied: ta("copied") }} /></AlertDescription>
         </Alert>
       )}
       {shown === null ? <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
@@ -183,13 +185,14 @@ export function KeysPanel() {
   // `useSearchParams` from the History API with no server request.
   const query = parseKeysQuery(useSearchParams());
   const onQuery = (q: KeysQuery) => window.history.pushState(null, "", keysUrl(window.location.pathname, q));
-  const [fresh, setFresh] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<{ token: string; for: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [target, setTarget] = useState<KeyTarget>("");
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const focus = useOpenerFocus();
   const load = async () => {
     try { const body = await api<{ keys: ListedKey[]; clients: ClientChoice[] | null }>("/api/keys"); setKeys(body.keys); setClients(Array.isArray(body.clients) ? body.clients : null); }
     catch { setError(t("loadFailed")); }
@@ -202,7 +205,7 @@ export function KeysPanel() {
     setFormError(null); setBusy(true);
     try {
       const made = await api<{ token: string }>(keyCreateUrl(target), jsonBody("POST", { name: name.trim() }));
-      setFresh(made.token); setOpen(false); void load();
+      setFresh({ token: made.token, for: target && target !== "self" ? clients?.find((c) => c.id === target)?.name ?? null : null }); setOpen(false); void load();
     } catch (err) {
       const msg = keyErrorKey(err instanceof ApiError ? err.code : undefined, target);
       setFormError(msg ? tg(msg) : t("createFailed"));
@@ -217,7 +220,7 @@ export function KeysPanel() {
     <>
       <KeysView keys={keys} clients={clients} query={query} onQuery={onQuery} fresh={fresh} error={error} onNew={openNew} onRevoke={(k) => void revoke(k)} />
       <Dialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
-        <DialogContent>
+        <DialogContent {...focus}>
           <DialogHeader><DialogTitle>{t("newTitle")}</DialogTitle><DialogDescription>{t("newText")}</DialogDescription></DialogHeader>
           <KeyCreateForm clients={clients} name={name} target={target} error={formError} busy={busy} onName={setName} onTarget={setTarget} onSubmit={() => void create()} onCancel={() => setOpen(false)} />
         </DialogContent>

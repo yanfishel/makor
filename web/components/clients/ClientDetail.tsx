@@ -9,7 +9,9 @@ import type { Range } from "@/components/DateRangeField";
 import { ClientReport } from "@/components/reports/ClientReport";
 import { PeriodField } from "@/components/reports/PeriodField";
 import { ReportDocuments } from "@/components/reports/ReportDocuments";
-import { periodQuery, rangeFromSearch } from "@/components/reports/period";
+import { periodQuery, periodSearch, rangeFromSearch } from "@/components/reports/period";
+import { PageHeader } from "@/components/PageHeader";
+import { useNameCrumb } from "@/components/app/crumb";
 import { ClientDetailView } from "@/components/clients/ClientDetailView";
 import { createKeyAction, revokeKeyAction, type Detail } from "@/components/clients/client-detail-state";
 import { clientTabUrl, resolveClientTab, type ClientTab } from "@/components/clients/client-tabs";
@@ -26,7 +28,9 @@ export function ClientDetail({ id }: { id: string }) {
   const search = useSearchParams();
   const tab = resolveClientTab(search.get("tab"));
   // The period opens on the one the address names (a report's Documents link carries it), else this month.
-  const [range, setRange] = useState<Range>(() => rangeFromSearch(new URLSearchParams(search.toString())));
+  const [range, setRangeState] = useState<Range>(() => rangeFromSearch(new URLSearchParams(search.toString())));
+  /** A new period is written into the address too (replaced, beside the tab), so a reload or a shared link keeps it. */
+  const setRange = (r: Range) => { setRangeState(r); window.history.replaceState(null, "", `${window.location.pathname}${periodSearch(window.location.search, r)}`); };
   const query = periodQuery(range);
   const [client, setClient] = useState<Detail | null>(null);
   const [ownerLast4, setOwnerLast4] = useState<string | null>(null);
@@ -36,6 +40,7 @@ export function ClientDetail({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [keyFormOpen, setKeyFormOpen] = useState(false);
+  useNameCrumb(client?.name);
 
   // The one load. Every later change applies its own response (client-detail-state.ts): a refetch could fail and
   // replace the page — the shown-once token with it.
@@ -69,8 +74,9 @@ export function ClientDetail({ id }: { id: string }) {
     catch { setError(t("deleteFailed")); setBusy(false); }
   }
 
-  if (failed) return <Alert variant="destructive"><AlertTitle>{t("loadFailed")}</AlertTitle></Alert>;
-  if (!client) return <div className="space-y-2"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>;
+  // Loading or failed, the page still has its heading: the generic title until the client names it.
+  if (failed) return <div className="space-y-6"><PageHeader title={t("detailTitle")} /><Alert variant="destructive"><AlertTitle>{t("loadFailed")}</AlertTitle></Alert></div>;
+  if (!client) return <div className="space-y-6"><PageHeader title={t("detailTitle")} /><div className="space-y-2"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div></div>;
   /** The tab lives in the address beside the period, replaced rather than pushed: switching tabs is not a page to go
    * back to. The History API, not `router.replace`: Next syncs `useSearchParams` from it with no server request, so a
    * switch never re-renders the page on the server — a render that redirected (an expired session) would take the

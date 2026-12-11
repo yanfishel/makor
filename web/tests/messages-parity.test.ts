@@ -4,7 +4,9 @@ import he from "@/messages/he.json";
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
-const placeholders = (s: string): string[] => [...s.matchAll(/\{[^}]+\}/g)].map((m) => m[0]).sort();
+/** The arguments a message takes — `{name}`, `{n, plural, …}` — by name, once each. An ICU plural's branches are
+ * translations (`{# documents}` / `{מסמך אחד}`), not arguments, so only the names must match across languages. */
+const placeholders = (s: string): string[] => [...new Set([...s.matchAll(/\{\s*([A-Za-z_]\w*)\s*[,}]/g)].map((m) => `{${m[1]}}`))].sort();
 
 /** Recursively asserts en/he have the same shape (object keys, array lengths) and both hold strings at the leaves. */
 function walk(path: string, a: Json, b: Json): void {

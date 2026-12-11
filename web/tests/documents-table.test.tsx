@@ -27,10 +27,18 @@ describe("DocumentsTable", () => {
     const html = render([row({})]);
     expect(html).not.toContain(">Latency<");
     expect(html).not.toContain(">Source<");
-    expect(html).toContain('data-tip="21.0s"');
+    expect(html).toContain("21.0s");
     expect(html.indexOf("Tokens")).toBeLessThan(html.indexOf("Cost"));
     expect(html).toContain("1,500 / 400");
     expect(html).toContain("$0.045");
+  });
+  it("shows the latency under the tokens, readable on touch and by keyboard, not in a tip", () => {
+    const html = render([row({})]);
+    expect(html).toMatch(/<td[^>]*>[\s\S]*?1,500 \/ 400[\s\S]*?21\.0s[\s\S]*?<\/td>/);
+    expect(html).not.toContain('data-tip="21.0s"');
+  });
+  it("gives every dir=ltr island lang=en", () => {
+    expect((render([row({})]).match(/<[^>]*dir="ltr"[^>]*>/g) ?? []).filter((t) => !t.includes('lang="en"'))).toEqual([]);
   });
   it("gives no latency tip where there is no latency", () => {
     expect(render([row({ status: 102, latencyMs: null as unknown as number })])).not.toContain('data-tip="—"');

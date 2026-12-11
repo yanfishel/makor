@@ -122,6 +122,11 @@ describe("KeysView", () => {
     expect(html).toContain("acme ci");
     expect(html).not.toContain(">mine<");
   });
+  it("sets the header's code in code, never as raw backticks", () => {
+    const html = wrap(<KeysView {...view()} />);
+    expect(html).toMatch(/<code[^>]*dir="ltr"[^>]*lang="en"[^>]*>Authorization: Bearer ak_…<\/code>/);
+    expect(html).not.toContain("`");
+  });
   it("offers New key only once the list has loaded — before that, owner or user is unknown", () => {
     expect(wrap(<KeysView {...view({ keys: null, clients: null })} />)).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?New key<\/button>/);
     expect(wrap(<KeysView {...view()} />)).not.toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?New key<\/button>/);

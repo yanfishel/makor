@@ -648,7 +648,7 @@ Stateless. `main.py` is HTTP only: `X-Engine-Secret` as a `Depends` (runs before
 validates the multipart body, so a wrong secret is 401 rather than 422), `X-Backend` /
 `X-Model` / `X-Anthropic-Key` into `RunOptions`, size/type checks, error mapping (400
 unreadable image, 413 too large, 422 model refusal, 429 rate limit, 502 upstream — with
-`anthropic_status: 401` in the body when the user's key is rejected — 503 queue full with
+`anthropic_status: 401` in the body when Anthropic rejects the key it ran on — the one the request sent or the engine's own — 503 queue full with
 `Retry-After`), `usage` (per-call token counts) in the response body, `GET /healthz` with
 the gate's `queue` counters and `anthropic_key` (whether the engine holds its own key), `GET
 /models` (`LOCAL_MODELS` ∩ Ollama's `/api/tags`, `installed` per entry, `ollama_reachable`,

@@ -4,6 +4,7 @@ import { getMessages, getTranslations } from "next-intl/server";
 import { AppSidebar } from "@/components/app/AppSidebar";
 import { navItems } from "@/components/app/nav-items";
 import { AppTopbar } from "@/components/app/AppTopbar";
+import { CrumbProvider } from "@/components/app/crumb";
 import { Signature, type SignatureLabels } from "@/components/Signature";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { getConfig } from "@/lib/config";
@@ -44,11 +45,11 @@ export default async function AppLayout({ children, params }: { children: ReactN
       <AppSidebar items={items} locale={locale} user={userCard} />
       {/* min-w-0: a flex item's automatic minimum is its content's min width, so a wide table would push
           the page past the viewport instead of scrolling inside its own overflow-x-auto wrapper. */}
-      <SidebarInset className="min-w-0">
+      <SidebarInset className="min-w-0"><CrumbProvider>
         <AppTopbar items={items} labels={{ language: t("language"), theme, documentTitle: td("title"), clientTitle: tc("detailTitle"), reportTitle: tp("reportCrumb") }} />
         <div className="mx-auto w-full min-w-0 max-w-6xl p-4 sm:p-6">{children}</div>
         <Signature labels={signature} locale={locale} className="mt-auto" />
-      </SidebarInset>
+      </CrumbProvider></SidebarInset>
     </SidebarProvider>
   );
 }
