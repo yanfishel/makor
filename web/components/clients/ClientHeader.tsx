@@ -42,7 +42,7 @@ export function ClientEditForm(p: ClientEditFormProps) {
               : <><span>{t("keySaved", { last4: client.keyLast4 })}</span><Button type="button" variant="link" size="sm" className="h-auto p-0 text-destructive" onClick={() => p.onEdit({ removeKey: true, keyInput: "" })}>{t("keyRemove")}</Button></>}
           </div>
         )}
-        {!edit.removeKey && <Input id="client-key" type="password" autoComplete="off" dir="ltr" lang="en" value={edit.keyInput} onChange={(e) => p.onEdit({ keyInput: e.target.value })} placeholder={t("keyPlaceholder")} className="font-mono" />}
+        {!edit.removeKey && <Input id="client-key" type="password" autoComplete="new-password" dir="ltr" lang="en" value={edit.keyInput} onChange={(e) => p.onEdit({ keyInput: e.target.value })} placeholder={t("keyPlaceholder")} className="font-mono" />}
         <p className="text-xs text-muted-foreground">{t(client.keyLast4 ? "keyHintSet" : "keyHint")}</p>
       </div>
       {p.error && <Alert variant="destructive"><AlertTitle>{p.error}</AlertTitle></Alert>}

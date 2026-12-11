@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/client-api";
-import { applyClientEdit, canSaveEdit, createClientAction, type Call, type ClientEdit } from "@/components/clients/client-detail-state";
+import { applyClientEdit, canSaveEdit, createClientAction, submitClientDialog, type Call, type ClientEdit } from "@/components/clients/client-detail-state";
 import type { ClientListItem } from "@/components/clients/ClientsPanel";
 
 const item = (over: Partial<ClientListItem> = {}): ClientListItem => ({
@@ -81,6 +81,11 @@ describe("creating a client", () => {
     expect((await createClientAction(call, edit({ name: "Acme" }))).id).toBe("c9");
     expect(calls).toEqual(['POST /api/clients {"name":"Acme"}']);
   });
+  it("hands back no client, never a throw, when the client cannot be read after its key is rejected", async () => {
+    const rejected = new ApiError("ANTHROPIC_KEY_INVALID");
+    const { call } = fake({ "POST /api/clients": { ...item(), id: "c9" }, "PUT /api/clients/c9/anthropic-key": rejected, "GET /api/clients/c9": new ApiError(undefined) });
+    expect(await createClientAction(call, edit({ name: "Acme", keyInput: "sk-ant-bad" }))).toEqual({ id: "c9", failure: rejected, item: null });
+  });
   it("keeps the created client when its key is rejected, and hands back the client as it stands to edit", async () => {
     const rejected = new ApiError("ANTHROPIC_KEY_INVALID");
     const stands = { ...item({ id: "c9", name: "Acme" }), keys: [], owner_key_last4: null };
@@ -89,5 +94,40 @@ describe("creating a client", () => {
     expect(out.id).toBe("c9");
     expect(out.failure).toBe(rejected);
     expect(out.item).toEqual(item({ id: "c9", name: "Acme" }));
+  });
+});
+
+describe("what the dialog becomes after a Save", () => {
+  const rejected = new ApiError("ANTHROPIC_KEY_INVALID");
+  it("closes on a saved edit, with the client to put in the list", async () => {
+    const { call } = fake({ "PATCH /api/clients/c1": item({ name: "New" }) });
+    expect(await submitClientDialog(call, { mode: "edit", client: item() }, edit({ name: "New" }))).toEqual({ kind: "saved", put: item({ name: "New" }) });
+  });
+  it("stays on the same client, putting nothing, when the first step fails", async () => {
+    const down = new ApiError(undefined);
+    const { call } = fake({ "PATCH /api/clients/c1": down });
+    expect(await submitClientDialog(call, { mode: "edit", client: item() }, edit({ name: "New" }))).toEqual({ kind: "stay", dialog: { mode: "edit", client: item() }, put: null, failure: down });
+  });
+  it("stays on the client as it now stands when the key fails after the name saved", async () => {
+    const { call } = fake({ "PATCH /api/clients/c1": item({ name: "New" }), "PUT /api/clients/c1/anthropic-key": rejected });
+    expect(await submitClientDialog(call, { mode: "edit", client: item() }, edit({ name: "New", keyInput: "sk-ant-bad" }))).toEqual({ kind: "stay", dialog: { mode: "edit", client: item({ name: "New" }) }, put: item({ name: "New" }), failure: rejected });
+  });
+  it("goes to a created client's page", async () => {
+    const { call } = fake({ "POST /api/clients": { ...item(), id: "c9" } });
+    expect(await submitClientDialog(call, { mode: "create" }, edit({ name: "Acme" }))).toEqual({ kind: "created", id: "c9" });
+  });
+  it("turns a create whose key was rejected into an edit of the created client — never a second create", async () => {
+    const stands = { ...item({ id: "c9", name: "Acme" }), keys: [], owner_key_last4: null };
+    const { call } = fake({ "POST /api/clients": { ...item(), id: "c9" }, "PUT /api/clients/c9/anthropic-key": rejected, "GET /api/clients/c9": stands });
+    expect(await submitClientDialog(call, { mode: "create" }, edit({ name: "Acme", keyInput: "sk-ant-bad" }))).toEqual({ kind: "stay", dialog: { mode: "edit", client: item({ id: "c9", name: "Acme" }) }, put: item({ id: "c9", name: "Acme" }), failure: rejected });
+  });
+  it("closes, for the list to reload, when the created client cannot be read back after its key failed", async () => {
+    const { call } = fake({ "POST /api/clients": { ...item(), id: "c9" }, "PUT /api/clients/c9/anthropic-key": rejected, "GET /api/clients/c9": new ApiError(undefined) });
+    expect(await submitClientDialog(call, { mode: "create" }, edit({ name: "Acme", keyInput: "sk-ant-bad" }))).toEqual({ kind: "createdKeyFailed", id: "c9", failure: rejected });
+  });
+  it("stays on New client when the create itself fails", async () => {
+    const down = new ApiError(undefined);
+    const { call } = fake({ "POST /api/clients": down });
+    expect(await submitClientDialog(call, { mode: "create" }, edit({ name: "Acme" }))).toEqual({ kind: "stay", dialog: { mode: "create" }, put: null, failure: down });
   });
 });

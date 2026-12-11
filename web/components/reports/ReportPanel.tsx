@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -18,6 +18,18 @@ interface Report { own: ReportRow; clients: ReportRow[]; total: Totals }
  * drops out of a period without its documents, and so does its list. */
 export function shownScope(rows: ReportRow[] | null, selected: string | null): string | null {
   return selected !== null && rows?.some((r) => (r.clientId ?? OWN_KEY) === selected) ? selected : null;
+}
+
+export interface ReportFetch { data: Report | null; failed: boolean }
+export type ReportFetchEvent = { type: "period" } | { type: "loaded"; data: Report } | { type: "failed" };
+
+/** A report's fetch state: a new period starts clean (old figures under a new period are wrong figures); a load shows
+ * and clears an earlier failure; a failure shows only when there is nothing to show — a refetch of the same period
+ * that fails keeps the figures it has. */
+export function reportFetch(state: ReportFetch, event: ReportFetchEvent): ReportFetch {
+  if (event.type === "period") return { data: null, failed: false };
+  if (event.type === "loaded") return { data: event.data, failed: false };
+  return state.data ? state : { data: null, failed: true };
 }
 
 /** Where an owner's Documents goes: own documents to the documents page, a live client to its page's documents tab,
@@ -40,17 +52,16 @@ export function ReportPanel({ reportUrl, docsUrl, locale, perspective, linkClien
 }) {
   const t = useTranslations("reports");
   const [range, setRange] = useState<Range>(() => monthRange());
-  const [data, setData] = useState<Report | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [{ data, failed }, dispatch] = useReducer(reportFetch, { data: null, failed: false });
   const [selected, setSelected] = useState<string | null>(null);
   const query = periodQuery(range);
   // A new period clears the old figures at once: old numbers under a new period label are wrong numbers.
   const scope = `${reportUrl}?${query}`;
   const [seen, setSeen] = useState(scope);
-  if (seen !== scope) { setSeen(scope); setData(null); setFailed(false); }
+  if (seen !== scope) { setSeen(scope); dispatch({ type: "period" }); }
   useEffect(() => {
     let live = true;
-    api<Report>(`${reportUrl}?${query}`).then((d) => { if (live) setData(d); }).catch(() => { if (live) setFailed(true); });
+    api<Report>(`${reportUrl}?${query}`).then((d) => { if (live) dispatch({ type: "loaded", data: d }); }).catch(() => { if (live) dispatch({ type: "failed" }); });
     return () => { live = false; };
   }, [reportUrl, query, version]);
   const rows = data && [data.own, ...data.clients];

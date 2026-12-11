@@ -15,7 +15,7 @@ import { LineTab, LineTabs, LineTabsContent, LineTabsList } from "@/components/L
 import { ClientDeleteDialog, ClientEditDialog } from "@/components/clients/ClientHeader";
 import { PayerChip, type Payer } from "@/components/clients/PayerChip";
 import { CLIENTS_TABS, clientsTabUrl, resolveClientsTab, type ClientsTab } from "@/components/clients/client-tabs";
-import { applyClientEdit, createClientAction, type ClientEdit } from "@/components/clients/client-detail-state";
+import { submitClientDialog, type ClientDialog, type ClientEdit } from "@/components/clients/client-detail-state";
 import { Link, useRouter } from "@/i18n/routing";
 import { toast } from "sonner";
 import { ApiError, api } from "@/lib/client-api";
@@ -69,8 +69,6 @@ export function ClientsReport({ locale, version = 0 }: { locale: string; version
   return <ReportPanel reportUrl="/api/reports" docsUrl="/api/reports/documents" locale={locale} perspective="self" linkClients version={version} />;
 }
 
-/** Which client dialog is open: New client, or the edit of one listed client. */
-export type ClientDialog = { mode: "create" } | { mode: "edit"; client: ClientListItem };
 const NEW_CLIENT = { name: "", note: null, keyLast4: null };
 const BLANK: ClientEdit = { name: "", note: "", keyInput: "", removeKey: false };
 
@@ -146,21 +144,16 @@ export function ClientsPanel() {
     const c = next?.mode === "edit" ? next.client : null;
     setEdit(c ? { ...BLANK, name: c.name, note: c.note ?? "" } : BLANK); setDialogError(null); setDialog(next);
   };
+  /** One Save, by `submitClientDialog`; what was typed stays in the dialog on any failure (a retry re-sends only what
+   * still differs from the client as it now stands), and a success drops it, the typed key with it. */
   async function submit() {
+    if (!dialog) return;
     setDialogError(null); setBusy(true);
-    try {
-      if (dialog?.mode === "edit") {
-        const { item, failure } = await applyClientEdit(api, dialog.client, edit);
-        put(item);
-        // A failed key step leaves the dialog on the client as it now stands, with what was typed and the error.
-        if (failure) { setDialog({ mode: "edit", client: item }); setEdit((e) => ({ ...e, name: item.name, note: item.note ?? "", removeKey: false })); setDialogError(errorText(failure, t("saveFailed"))); }
-        else { setDialog(null); toast.success(t("saved")); }
-      } else {
-        const made = await createClientAction(api, edit);
-        if (made.failure && made.item) { put(made.item); setDialog({ mode: "edit", client: made.item }); setDialogError(errorText(made.failure, t("keyFailed"))); }
-        else { router.push(`/app/clients/${made.id}`); return; }
-      }
-    } catch (err) { setDialogError(errorText(err, t(dialog?.mode === "edit" ? "saveFailed" : "createFailed"))); }
+    const out = await submitClientDialog(api, dialog, edit);
+    if (out.kind === "created") { router.push(`/app/clients/${out.id}`); return; }
+    if (out.kind === "saved") { if (out.put) put(out.put); open(null); toast.success(t("saved")); }
+    if (out.kind === "stay") { if (out.put) put(out.put); setDialog(out.dialog); setDialogError(errorText(out.failure, t(dialog.mode === "edit" ? "saveFailed" : out.dialog.mode === "edit" ? "keyFailed" : "createFailed"))); }
+    if (out.kind === "createdKeyFailed") { open(null); void load(); toast.error(errorText(out.failure, t("keyFailed"))); }
     setBusy(false);
   }
   async function confirmDelete() {

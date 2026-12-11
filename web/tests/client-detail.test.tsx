@@ -104,6 +104,7 @@ describe("ClientEditForm", () => {
       expect(html).toMatch(/<input[^>]*maxLength="64"/);
       expect(html).toMatch(/<textarea[^>]*maxLength="500"/);
       expect(html).toMatch(/<input[^>]*type="password"[^>]*id="client-key"|<input[^>]*id="client-key"[^>]*type="password"/);
+      expect(html).toMatch(/<input[^>]*id="client-key"[^>]*autoComplete="new-password"/);
       expect(ltrWithoutLang(html)).toEqual([]);
     }
   });

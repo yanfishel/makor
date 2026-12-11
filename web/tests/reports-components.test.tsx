@@ -7,7 +7,7 @@ import en from "@/messages/en.json";
 import he from "@/messages/he.json";
 import { ReportDocumentsTable } from "@/components/reports/ReportDocuments";
 import { OwnersTable, PayerSplit, ReportTable } from "@/components/reports/ReportTable";
-import { ownerDocumentsHref, shownScope } from "@/components/reports/ReportPanel";
+import { ownerDocumentsHref, reportFetch, shownScope } from "@/components/reports/ReportPanel";
 import { clientTiles } from "@/components/reports/ClientReport";
 import { rangeFromSearch } from "@/components/reports/period";
 import { StatTiles } from "@/components/StatTiles";
@@ -253,5 +253,21 @@ describe("ReportTable's Documents", () => {
     const html = wrap(<ReportTable rows={[row({ totals: totals({ docs: 0, ok: 0, failed: 0 }) })]} locale="en" perspective="self" documentsHref={href} onSelect={() => {}} />);
     expect(html).not.toContain("tab=documents");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Documents<\/button>/);
+  });
+});
+
+describe("a report's fetch state", () => {
+  const data = { own: row({ clientId: null, name: null }), clients: [], total: totals() };
+  it("shows what loaded and clears an earlier failure", () => {
+    expect(reportFetch({ data: null, failed: true }, { type: "loaded", data })).toEqual({ data, failed: false });
+  });
+  it("keeps the figures it has when a refetch of the same period fails", () => {
+    expect(reportFetch({ data, failed: false }, { type: "failed" })).toEqual({ data, failed: false });
+  });
+  it("fails only when it has nothing to show", () => {
+    expect(reportFetch({ data: null, failed: false }, { type: "failed" })).toEqual({ data: null, failed: true });
+  });
+  it("starts clean on a new period: old figures under a new period are wrong figures", () => {
+    expect(reportFetch({ data, failed: true }, { type: "period" })).toEqual({ data: null, failed: false });
   });
 });
