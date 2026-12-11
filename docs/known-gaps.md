@@ -112,6 +112,15 @@ is not offered: it spills past Metal's share of a 32 GB machine.
 
 ## Product / ops
 
+- **API keys have no scopes.** A key handed out for the exchange rates — a client key in a COX
+  install included — can also call `/api/v1/extract`, paid like any of that account's or client's
+  documents. Which keys go to whom is the issuing manager's responsibility, by the owner's
+  decision.
+- **The exchange rates come from the currency service's files** (phase A): Makor reads its
+  `<id>.xml` files (`MAKOR_RATES_BASE_URL`) and calls no rate provider itself, so a source is never
+  fresher than currency's copy, and the Bank of Israel history stays in currency's own database.
+  Polling the providers directly, under per-source quotas, is a later step.
+
 - The compose stack runs in production through the deploy workflow (Let's Encrypt certificate,
   the smoke check's 401), in clerk mode on a Clerk production instance. Not yet done:
   monitoring/alerting, backups of the `web_data` volume beyond the provider's disk backup, and a

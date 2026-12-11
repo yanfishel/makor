@@ -1,8 +1,9 @@
-/* The daily refresh's clock, with no imports: lib/config.ts parses the setting with it, and the
- * scheduler (schedule.ts, which needs the database) computes its runs with it. */
+/* The daily refresh's clock: lib/config.ts parses the setting with it, and the scheduler
+ * (schedule.ts, which needs the database) computes its runs with it. Its one import has none. */
+import { ISRAEL_TIME_ZONE, zoneOffsetMs } from "@/lib/israel-time";
 
 /** The registries publish on Israeli business days, so the schedule keeps Israeli wall-clock time across the clock changes. */
-export const REFRESH_TIME_ZONE = "Asia/Jerusalem";
+export const REFRESH_TIME_ZONE = ISRAEL_TIME_ZONE;
 
 export interface RefreshAt { hour: number; minute: number }
 
@@ -10,16 +11,6 @@ export interface RefreshAt { hour: number; minute: number }
 export function parseRefreshAt(raw: string): RefreshAt | null {
   const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(raw);
   return m ? { hour: Number(m[1]), minute: Number(m[2]) } : null;
-}
-
-/** How far the zone's wall clock is ahead of UTC at that instant, in ms. */
-function zoneOffsetMs(instant: number, timeZone: string): number {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" })
-      .formatToParts(new Date(instant)).map((p) => [p.type, p.value]),
-  );
-  const wall = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
-  return wall - Math.floor(instant / 1000) * 1000;
 }
 
 /**

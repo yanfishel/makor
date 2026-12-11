@@ -15,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { StatusBadge } from "@/components/StatusBadge";
+import { RatesPanel } from "@/components/RatesPanel";
 import { RegistriesPanel } from "@/components/RegistriesPanel";
 import { settingsErrorKey } from "@/lib/ui-errors";
 import type { AuthMode } from "@/lib/config";
@@ -50,18 +51,18 @@ function Section({ icon: Icon, title, description, children }: { icon: typeof Ke
   );
 }
 
-export type SettingsTab = "key" | "engine" | "storage" | "registries";
+export type SettingsTab = "key" | "engine" | "storage" | "registries" | "rates";
 
 /**
- * Every user gets every tab (the admin-only part lives inside the registries tab itself); this
- * only decides which one a `?tab=` request lands on, falling back to `key` when the request
- * names a tab that doesn't exist. Exported (pure, no fetch) because `SettingsPanel`'s own render
+ * Every user gets the first four tabs (the admin-only part of the registries lives inside that
+ * tab); the rates tab is the admin's alone. This decides which tabs show and which one a `?tab=`
+ * request lands on, falling back to `key` when the request names a tab this user does not have. Exported (pure, no fetch) because `SettingsPanel`'s own render
  * is gated behind an async `/api/settings` load — under `renderToStaticMarkup` (no DOM, no
  * effects, no microtask flush) that gate never opens, so a test cannot reach the tab bar by
  * rendering the full panel; it renders this logic through the real `SettingsTabsList` instead.
  */
-export function resolveSettingsTabs(requestedTab: string | null): { tabs: readonly SettingsTab[]; initialTab: SettingsTab } {
-  const tabs: readonly SettingsTab[] = ["key", "engine", "storage", "registries"];
+export function resolveSettingsTabs(requestedTab: string | null, isAdmin: boolean): { tabs: readonly SettingsTab[]; initialTab: SettingsTab } {
+  const tabs: readonly SettingsTab[] = isAdmin ? ["key", "engine", "storage", "registries", "rates"] : ["key", "engine", "storage", "registries"];
   const initialTab = (tabs as readonly string[]).includes(requestedTab ?? "") ? (requestedTab as SettingsTab) : "key";
   return { tabs, initialTab };
 }
@@ -87,7 +88,7 @@ export function SettingsPanel({ authMode, isAdmin, locale }: { authMode: AuthMod
   const [pendingOff, setPendingOff] = useState(false);
   const local = authMode === "none";
   const requestedTab = useSearchParams().get("tab");
-  const { tabs: TABS, initialTab } = resolveSettingsTabs(requestedTab);
+  const { tabs: TABS, initialTab } = resolveSettingsTabs(requestedTab, isAdmin);
 
   /** Remembers the API error CODE, not a translated string, so no effect depends on `t`. */
   function fail(err: unknown) {
@@ -310,6 +311,11 @@ export function SettingsPanel({ authMode, isAdmin, locale }: { authMode: AuthMod
           </Section>
           <RegistriesPanel locale={locale} isAdmin={isAdmin} checkEnabled={settings.check_registries} />
         </LineTabsContent>
+        {isAdmin && (
+          <LineTabsContent value="rates" className="space-y-8">
+            <RatesPanel locale={locale} />
+          </LineTabsContent>
+        )}
       </LineTabs>
     </div>
   );

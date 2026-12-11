@@ -159,6 +159,9 @@ read it. Copy [`.env.example`](.env.example); its comments carry the generate co
 | `API_RATE_LIMIT_PER_MIN` | `30` | — | Requests a minute per API key on `/api/v1/*` (`0` = off) |
 | `API_SEARCH_RATE_LIMIT_PER_MIN` | `20` | — | The same for the registries search |
 | `MAKOR_REGISTRIES_REFRESH_AT` | `03:30` (compose and `.env.example`) · off when unset or empty | — | Israeli time (`HH:MM`) of the daily registries refresh; empty = only *Refresh all* |
+| `API_RATES_RATE_LIMIT_PER_MIN` | `60` | — | The same for the exchange rates (`/api/v1/rates*`) |
+| `MAKOR_RATES_BASE_URL` | — | — | The currency service's data directory; each source reads `<base><id>.xml`. Empty = set each source's URL in *Settings → Rates* |
+| `MAKOR_RATES_SCHEDULE` | off | — | `on` = each rate source refreshes on its own schedule (*Settings → Rates*); set it on the server only, or a development machine polls too |
 | `ENGINE_TIMEOUT_MS` | `600000` | — | How long the web app waits; the engine queues requests |
 | **Clerk** | | | |
 | `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | — | `clerk` | From the [Clerk dashboard](https://dashboard.clerk.com) |
@@ -211,6 +214,9 @@ curl -si https://$MAKOR_DOMAIN/api/v1/usage   # 401 (clerk) or 200 (none) = the 
   Israeli time by default) or until an admin presses *Settings → Registries → Refresh all* (the
   companies registry takes about a minute and a half). Then *check* sends every extraction
   through them.
+- **Exchange rates** are read from the office's currency service (`MAKOR_RATES_BASE_URL`) on each
+  source's schedule once the server's `.env` sets `MAKOR_RATES_SCHEDULE=on`; until the first run an admin can press
+  *Settings → Rates → Refresh all*.
 - **On a Mac**, run Ollama natively — the container has no Metal — and use `scripts/run.sh`.
 - **Deploy on release** ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)). Every
   pull request and push to `main` runs the engine and web tests; nothing deploys until a

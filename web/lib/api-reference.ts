@@ -1,7 +1,7 @@
 import { MODEL_CHOICES } from "@/lib/settings";
 
 /** The /docs page's endpoint tables, one per group, in this order. */
-export const ENDPOINT_GROUPS = ["extraction", "search", "settings"] as const;
+export const ENDPOINT_GROUPS = ["extraction", "search", "rates", "settings"] as const;
 export type EndpointGroup = (typeof ENDPOINT_GROUPS)[number];
 
 export const ENDPOINTS: readonly { method: string; path: string; key: string; group: EndpointGroup }[] = [
@@ -12,6 +12,8 @@ export const ENDPOINTS: readonly { method: string; path: string; key: string; gr
   { method: "DELETE", path: "/api/v1/documents", key: "documentsDeleteAll", group: "extraction" },
   { method: "GET", path: "/api/v1/usage", key: "usage", group: "extraction" },
   { method: "GET", path: "/api/v1/registries/search?id=&bank=&branch=&account=&name=", key: "registriesSearch", group: "search" },
+  { method: "GET", path: "/api/v1/rates", key: "ratesList", group: "rates" },
+  { method: "GET", path: "/api/v1/rates/:source", key: "ratesSource", group: "rates" },
   { method: "GET", path: "/api/v1/settings", key: "settingsGet", group: "settings" },
   { method: "PATCH", path: "/api/v1/settings", key: "settingsPatch", group: "settings" },
 ];
@@ -23,6 +25,7 @@ export const MODEL_IDS = MODEL_CHOICES.map((m) => m.id).join(", ");
 export const CLIENT_KEY_ROWS: readonly { key: string; paths: readonly string[] }[] = [
   { key: "extract", paths: ["POST /api/v1/extract"] },
   { key: "search", paths: ["GET /api/v1/registries/search"] },
+  { key: "rates", paths: ["GET /api/v1/rates", "GET /api/v1/rates/:source"] },
   { key: "documents", paths: ["GET /api/v1/documents", "GET|DELETE /api/v1/documents/:id", "DELETE /api/v1/documents"] },
   { key: "usage", paths: ["GET /api/v1/usage"] },
   { key: "settings", paths: ["GET|PATCH /api/v1/settings"] },
@@ -44,12 +47,14 @@ export const ERROR_CODES = [
   { status: 403, code: "INVITE_REQUIRED", key: "INVITE_REQUIRED" },
   { status: 404, code: "NOT_FOUND", key: "NOT_FOUND" },
   { status: 404, code: "NOT_STORED", key: "NOT_STORED" },
+  { status: 404, code: "UNKNOWN_SOURCE", key: "UNKNOWN_SOURCE" },
   { status: 413, code: "TOO_LARGE", key: "TOO_LARGE" },
   { status: 429, code: "RATE_LIMITED", key: "RATE_LIMITED" },
   { status: 500, code: "KEY_DECRYPT_FAILED", key: "KEY_DECRYPT_FAILED" },
   { status: 500, code: "INTERNAL", key: "INTERNAL" },
   { status: 502, code: "ENGINE_MISCONFIGURED", key: "ENGINE_MISCONFIGURED" },
   { status: 503, code: "ENGINE_UNAVAILABLE", key: "ENGINE_UNAVAILABLE" },
+  { status: 503, code: "RATES_NOT_LOADED", key: "RATES_NOT_LOADED" },
   { status: 504, code: "ENGINE_TIMEOUT", key: "ENGINE_TIMEOUT" },
   { status: 0, code: "ENGINE_ERROR", key: "ENGINE_ERROR" },
 ] as const;

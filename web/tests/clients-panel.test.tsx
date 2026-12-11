@@ -36,13 +36,13 @@ describe("the sidebar's order", () => {
   const label = (k: string) => k;
   const hrefs = (role: "admin" | "manager" | "user") => navItems(role, label).map((i) => i.href);
   it("puts clients and reports before the API keys", () => {
-    expect(hrefs("admin")).toEqual(["/app", "/app/extract", "/app/documents", "/app/registries", "/app/clients", "/app/reports", "/app/keys", "/app/settings", "/app/users"]);
+    expect(hrefs("admin")).toEqual(["/app", "/app/extract", "/app/documents", "/app/registries", "/app/rates", "/app/clients", "/app/reports", "/app/keys", "/app/settings", "/app/users"]);
   });
   it("gives a manager clients but not the admin's reports or users", () => {
-    expect(hrefs("manager")).toEqual(["/app", "/app/extract", "/app/documents", "/app/registries", "/app/clients", "/app/keys", "/app/settings"]);
+    expect(hrefs("manager")).toEqual(["/app", "/app/extract", "/app/documents", "/app/registries", "/app/rates", "/app/clients", "/app/keys", "/app/settings"]);
   });
   it("gives a user neither", () => {
-    expect(hrefs("user")).toEqual(["/app", "/app/extract", "/app/documents", "/app/registries", "/app/keys", "/app/settings"]);
+    expect(hrefs("user")).toEqual(["/app", "/app/extract", "/app/documents", "/app/registries", "/app/rates", "/app/keys", "/app/settings"]);
   });
 });
 
