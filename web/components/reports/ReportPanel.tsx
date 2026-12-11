@@ -33,6 +33,9 @@ export function reportFetch(state: ReportFetch, event: ReportFetchEvent): Report
   return state.data ? state : { data: null, failed: true };
 }
 
+/** The scope a closing sheet shows: its last one, so the content stays put while the sheet slides out. */
+export const stickyScope = (current: string | null, last: string | null): string | null => current ?? last;
+
 /** Where an owner's Documents goes: own documents to the documents page, a live client to its page's documents tab,
  * each with the period (`query`, from=&to=); a deleted client has no page. */
 export function ownerDocumentsHref(row: ReportRow, query: string): string | null {
@@ -74,9 +77,13 @@ export function ReportPanel({ reportUrl, docsUrl, locale, perspective, linkClien
   }, [reportUrl, query, version]);
   const rows = data && [data.own, ...data.clients];
   const shown = shownScope(rows, selected);
-  const shownRow = rows?.find((r) => (r.clientId ?? OWN_KEY) === shown);
+  // The sheet keeps showing its last scope while it closes, so its title and list do not blank mid-slide.
+  const [lastShown, setLastShown] = useState<string | null>(null);
+  if (shown !== null && shown !== lastShown) setLastShown(shown);
+  const inSheet = stickyScope(shown, lastShown);
+  const shownRow = rows?.find((r) => (r.clientId ?? OWN_KEY) === inSheet);
   return (
-    <div className="space-y-4">
+    <div className={header ? "space-y-6" : "space-y-4"}>
       {header ? <PageHeader title={header.title} description={header.description} actions={period} /> : !heldRange && period}
       {failed ? <Alert variant="destructive"><AlertTitle>{t("loadFailed")}</AlertTitle></Alert>
         : !data || !rows ? <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
@@ -91,7 +98,7 @@ export function ReportPanel({ reportUrl, docsUrl, locale, perspective, linkClien
             <SheetDescription>{t("documentsTitle")} · <bdi dir="ltr" lang="en">{range.from ?? "…"} – {range.to ?? "…"}</bdi></SheetDescription>
           </SheetHeader>
           <div className="px-4 pb-4">
-            {shown && <ReportDocuments url={docsUrl} client={shown === OWN_KEY ? OWN_KEY : shown} query={query} locale={locale} perspective={perspective} />}
+            {inSheet && <ReportDocuments url={docsUrl} client={inSheet} query={query} locale={locale} perspective={perspective} />}
           </div>
         </SheetContent>
       </Sheet>

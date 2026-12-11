@@ -16,9 +16,20 @@ export function periodQuery(range: Range, now: Date = new Date()): string {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The period an address names (`?from=&to=`, as a report's Documents link writes it), else this month: a malformed
- * or missing bound drops the pair, so a half-read link never opens on a period nobody asked for. */
+/** The period an address names (`?from=&to=`, as a report's Documents link or the client page writes it), else this
+ * month. An empty bound is an open side (`from=&to=` is all time); a malformed one, a missing pair or a backwards
+ * range drops the pair, so a half-read link never opens on a period nobody asked for. */
 export function rangeFromSearch(params: URLSearchParams, now: Date = new Date()): Range {
+  if (!params.has("from") || !params.has("to")) return monthRange(now);
   const from = params.get("from") ?? "", to = params.get("to") ?? "";
-  return DAY.test(from) && DAY.test(to) && from <= to ? { from, to } : monthRange(now);
+  // A start past today with an open end would become "from > today" in the query, which the report route refuses.
+  if ((from && !DAY.test(from)) || (to && !DAY.test(to)) || (from && to && from > to) || (from && !to && from > day(now))) return monthRange(now);
+  return { ...(from ? { from } : {}), ...(to ? { to } : {}) };
+}
+
+/** An address's search with the period written in, its other parameters kept: an open side as an empty bound. */
+export function periodSearch(search: string, range: Range): string {
+  const params = new URLSearchParams(search);
+  params.set("from", range.from ?? ""); params.set("to", range.to ?? "");
+  return `?${params.toString()}`;
 }

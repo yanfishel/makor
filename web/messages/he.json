@@ -45,7 +45,7 @@
       "KEY_DECRYPT_FAILED": "לא ניתן לפענח את המפתח השמור — הסירו אותו והזינו אותו מחדש בהגדרות.",
       "ENGINE_UNAVAILABLE": "מנוע החילוץ אינו זמין.",
       "ENGINE_TIMEOUT": "החילוץ ארך זמן רב מדי — נסו שוב.",
-      "ENGINE_MISCONFIGURED": "השירות אינו מוגדר כראוי (הסוד של המנוע או מפתח ה-Anthropic שלו נדחו) — פנו למפעיל השירות.",
+      "ENGINE_MISCONFIGURED": "השירות אינו מוגדר כראוי (הסוד של המנוע או מפתח ה-Anthropic שלו נדחה) — פנו למפעיל השירות.",
       "TOO_LARGE": "הקובץ גדול מדי (עד 30 MB)",
       "NOT_IMAGE": "הקובץ אינו תמונה או PDF",
       "NO_FILE": "לא נשלח קובץ.",
@@ -54,11 +54,12 @@
       "generic": "החילוץ נכשל: {detail}"
     }
   },
-  "documents": { "colClient": "לקוח", "ownClient": "מסמכים אישיים", "resultWithClient": "התוצאה נשארת אצל הלקוח: רק מפתח ה-API שלו קורא אותה.", 
+  "documents": {
+    "colClient": "לקוח", "ownClient": "מסמכים אישיים", "resultWithClient": "התוצאה נשארת אצל הלקוח: רק מפתח ה-API שלו קורא אותה.",
     "title": "מסמכים",
     "any": "הכול", "reset": "איפוס",
     "range": { "all": "כל התקופה", "from": "מ-{date}", "until": "עד {date}", "presets": { "today": "היום", "7d": "7 הימים האחרונים", "30d": "30 הימים האחרונים", "all": "כל התקופה" } },
-    "count": "{n} מסמכים",
+    "count": "{n, plural, one {מסמך אחד} other {# מסמכים}}",
     "noMatch": "אין מסמכים שמתאימים למסננים האלה."
   },
   "registries": {
@@ -135,9 +136,10 @@
     "confirmDelete": "למחוק את התוצאה המאוחסנת הזו?",
     "deleteFailed": "המחיקה נכשלה, נסו שוב."
   },
-  "keys": { "new": "מפתח חדש", "newTitle": "מפתח API חדש", "newText": "המפתח מוצג פעם אחת, מיד אחרי היצירה.", "nameLabel": "שם", "forLabel": "מי משתמש בו", "colStatus": "סטטוס", "statusActive": "פעילים", "statusRevoked": "מבוטלים", "statusAll": "הכל", "noMatch": "אין מפתחות שתואמים לסינון.", "forPlaceholder": "בחרו…", "forSelf": "אני", "selfWarning": "המפתח הזה קורא את המסמכים שלכם ומשנה את ההגדרות שלכם — לעולם אל תמסרו אותו ללקוח.", "clientHint": "הוא קורא ומחלץ רק את המסמכים של הלקוח הזה, ואינו יכול לשנות הגדרות.", "colClient": "לקוח", "ownKey": "אישי", "ownKeys": "מפתחות אישיים", "allKeys": "כל המפתחות", 
+  "keys": {
+    "new": "מפתח חדש", "newTitle": "מפתח API חדש", "newText": "המפתח מוצג פעם אחת, מיד אחרי היצירה.", "nameLabel": "שם", "forLabel": "מי משתמש בו", "colStatus": "סטטוס", "statusActive": "פעילים", "statusRevoked": "מבוטלים", "statusAll": "הכל", "noMatch": "אין מפתחות שתואמים לסינון.", "shownOnceFor": "העתיקו עכשיו את המפתח עבור {name} — הוא לא יוצג שוב:", "shownOnceOwn": "העתיקו עכשיו את המפתח האישי שלכם — הוא לא יוצג שוב:", "forPlaceholder": "בחרו…", "forSelf": "אני", "selfWarning": "המפתח הזה קורא את המסמכים שלכם ומשנה את ההגדרות שלכם — לעולם אל תמסרו אותו ללקוח.", "clientHint": "הוא קורא ומחלץ רק את המסמכים של הלקוח הזה, ואינו יכול לשנות הגדרות.", "colClient": "לקוח", "ownKey": "אישי", "ownKeys": "מפתחות אישיים", "allKeys": "כל המפתחות",
     "title": "מפתחות API",
-    "intro": "השתמשו במפתח בתור `Authorization: Bearer ak_…` בקריאות אל /api/v1/*. הוא מוצג פעם אחת בלבד, בעת היצירה.",
+    "intro": "השתמשו במפתח בתור <code>Authorization: Bearer ak_…</code> בקריאות אל <code>/api/v1/*</code>. הוא מוצג פעם אחת בלבד, בעת היצירה.",
     "empty": "אין עדיין מפתחות API.",
     "namePlaceholder": "שם המפתח (למשל CI)",
     "create": "יצירת מפתח",
@@ -224,7 +226,7 @@
     }
   },
   "clients": {
-    "title": "לקוחות", "loading": "טוען לקוחות…", "loadFailed": "לא ניתן היה לטעון את הלקוחות.",
+    "title": "לקוחות", "loadFailed": "לא ניתן היה לטעון את הלקוחות.",
     "empty": "אין לקוחות עדיין.", "emptyText": "הוסיפו לקוח כדי לתת לו מפתחות API ולהריץ את המסמכים שלו.",
     "new": "לקוח חדש", "newText": "ללקוח יש מפתחות API משלו, בעמוד שלו; מפתח Anthropic הוא רשות.",
     "namePlaceholder": "שם הלקוח", "notePlaceholder": "הערה (לא חובה)", "nameLabel": "שם", "noteLabel": "הערה", "create": "יצירת לקוח", "createFailed": "לא ניתן היה ליצור את הלקוח, נסו שוב.",
@@ -245,7 +247,7 @@
   "reports": {
     "title": "דוחות", "intro": "מסמכים, טוקנים ועלות של כל מנהל לקוחות ושל הלקוחות של מנהל המערכת, לתקופה. לחצו על בעלים כדי לקרוא את הדוח שלו.",
     "ownerTitle": "דוח", "ownerIntro": "הדוח של בעלים אחד, לקריאה בלבד: מסמכים אישיים, כל לקוח וסך הכול.",
-    "tileTokens": "טוקנים קלט / פלט", "tileCached": "{n} במטמון", "reportCrumb": "דוח",
+    "tileTokens": "טוקנים קלט / פלט", "tileCached": "{n, number} במטמון", "reportCrumb": "דוח",
     "loadFailed": "לא ניתן היה לטעון את הדוח.", "period": "תקופה",
     "own": "מסמכים אישיים", "total": "סך הכול", "deletedClient": "נמחק", "deletedManager": "מנהל לקוחות שנמחק", "noClients": "אין עדיין לקוחות.",
     "colOwner": "בעלים", "colRole": "תפקיד", "colClients": "לקוחות", "colName": "שם", "colDocs": "מסמכים", "colTokens": "טוקנים קלט / פלט / במטמון", "colCost": "עלות", "colPayers": "מי שילם", "colLast": "מסמך אחרון",
@@ -408,7 +410,7 @@
       "INVALID_MODEL": "`model` אינו אחד מהמודלים לבחירה (`model_choices` בהגדרות; הרשימה תחת `POST /api/v1/extract`), או שחילוץ ביקש מודל ב-backend שאינו anthropic.",
       "INVALID_QUERY": "חיפוש במאגרים דורש מספר, חשבון או שתי אותיות של שם.",
       "RATE_LIMITED": "חריגה ממכסת הבקשות של המפתח: כברירת מחדל 30 בקשות בדקה ל-/api/v1/*, ומכסה נפרדת של 20 לחיפוש במאגרים. יש לנסות שוב אחרי מספר השניות ב-`Retry-After` (גם `retry_after` בגוף התשובה).",
-      "ANTHROPIC_KEY_INVALID": "Anthropic דחתה את המפתח השמור בהגדרות, או את המפתח של הלקוח.",
+      "ANTHROPIC_KEY_INVALID": "Anthropic דחתה את המפתח השמור בהגדרות, או את המפתח של הלקוח. מפתח של השירות עצמו שנדחה הוא 502 ENGINE_MISCONFIGURED.",
       "SESSION_REQUIRED": "נתיב לסשן בלבד נקרא עם מפתח API.",
       "CLIENT_KEY_FORBIDDEN": "מפתח של לקוח קרא ל-`/api/v1/settings`: ההגדרות שייכות למנהל הלקוחות או למנהל המערכת שהנפיק אותו.",
       "NOT_FOUND": "אין מסמך כזה למפתח הזה: המסמכים של החשבון עצמו, או — במפתח של לקוח — של אותו לקוח.",

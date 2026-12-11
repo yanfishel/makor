@@ -6,16 +6,28 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ThemeToggle, type ThemeLabels } from "@/components/theme/ThemeToggle";
 import type { NavItem } from "@/components/app/AppSidebar";
+import { useCrumb } from "@/components/app/crumb";
 
 /**
  * The bar above every app page. It names the page only where the sidebar cannot (narrow
  * screens) or where there is a real trail to climb — a stored result under Documents, a client under Clients; the
  * sidebar's logo is the home link, so there is no "Makor" root crumb.
  */
+type LeafLabels = { documentTitle: string; clientTitle: string; reportTitle: string };
+
+/** The trail's last item for a nested page: a client page's client by name once the page knows it, else the generic
+ * title; null where the page is a section of its own. */
+export function leafLabel(pathname: string, labels: LeafLabels, crumb: string | null): string | null {
+  if (pathname.startsWith("/app/documents/")) return labels.documentTitle;
+  if (pathname.startsWith("/app/clients/")) return crumb ?? labels.clientTitle;
+  if (pathname.startsWith("/app/reports/")) return labels.reportTitle;
+  return null;
+}
+
 export function AppTopbar({ items, labels }: { items: NavItem[]; labels: { language: string; theme: ThemeLabels; documentTitle: string; clientTitle: string; reportTitle: string } }) {
   const pathname = usePathname();
   const section = items.find((it) => (it.href === "/app" ? pathname === "/app" : pathname.startsWith(it.href)));
-  const leaf = pathname.startsWith("/app/documents/") ? labels.documentTitle : pathname.startsWith("/app/clients/") ? labels.clientTitle : pathname.startsWith("/app/reports/") ? labels.reportTitle : null;
+  const leaf = leafLabel(pathname, labels, useCrumb());
   const nested = leaf && section ? { parent: section, title: leaf } : null;
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
@@ -29,7 +41,7 @@ export function AppTopbar({ items, labels }: { items: NavItem[]; labels: { langu
             <>
               <BreadcrumbItem><BreadcrumbLink asChild><Link href={nested.parent.href}>{nested.parent.label}</Link></BreadcrumbLink></BreadcrumbItem>
               <BreadcrumbSeparator />
-              <BreadcrumbItem><BreadcrumbPage>{nested.title}</BreadcrumbPage></BreadcrumbItem>
+              <BreadcrumbItem><BreadcrumbPage dir="auto" className="max-w-48 truncate">{nested.title}</BreadcrumbPage></BreadcrumbItem>
             </>
           ) : (
             <BreadcrumbItem className="md:hidden"><BreadcrumbPage>{section?.label ?? ""}</BreadcrumbPage></BreadcrumbItem>

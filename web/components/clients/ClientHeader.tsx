@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { PayerChip } from "@/components/clients/PayerChip";
 import type { ClientListItem } from "@/components/clients/ClientsPanel";
 import { canSaveEdit, type ClientEdit, type Detail } from "@/components/clients/client-detail-state";
+import { useOpenerFocus } from "@/components/focus-return";
 
 /** The same look as `Input`, for the note's few lines (the ui kit has no textarea). */
 const TEXTAREA = "w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 md:text-sm dark:bg-input/30";
@@ -32,7 +33,7 @@ export function ClientEditForm(p: ClientEditFormProps) {
   const { client, edit } = p;
   return (
     <form onSubmit={(e) => { e.preventDefault(); p.onSubmit(); }} className="space-y-4">
-      <div className="space-y-1.5"><Label htmlFor="client-name">{t("nameLabel")}</Label><Input id="client-name" dir="auto" value={edit.name} onChange={(e) => p.onEdit({ name: e.target.value })} placeholder={t("namePlaceholder")} maxLength={64} autoFocus /></div>
+      <div className="space-y-1.5"><Label htmlFor="client-name">{t("nameLabel")}</Label><Input id="client-name" dir="auto" value={edit.name} onChange={(e) => p.onEdit({ name: e.target.value })} placeholder={t("namePlaceholder")} maxLength={64} /></div>
       <div className="space-y-1.5"><Label htmlFor="client-note">{t("noteLabel")}</Label><textarea id="client-note" dir="auto" rows={3} value={edit.note} onChange={(e) => p.onEdit({ note: e.target.value })} placeholder={t("notePlaceholder")} maxLength={500} className={TEXTAREA} /></div>
       <div className="space-y-1.5">
         <Label htmlFor="client-key">{t("keyLabel")}</Label>
@@ -58,9 +59,10 @@ export function ClientEditForm(p: ClientEditFormProps) {
 /** The client dialog — New client and Edit alike. It cannot close while a save is in flight: a failure must land in
  * the open dialog, not in one the next open clears. */
 export function ClientEditDialog(p: ClientEditFormProps & { open: boolean; title: string; description: string; onOpenChange: (open: boolean) => void }) {
+  const focus = useOpenerFocus();
   return (
     <Dialog open={p.open} onOpenChange={(open) => { if (open || !p.busy) p.onOpenChange(open); }}>
-      <DialogContent>
+      <DialogContent {...focus}>
         <DialogHeader><DialogTitle>{p.title}</DialogTitle><DialogDescription>{p.description}</DialogDescription></DialogHeader>
         <ClientEditForm {...p} />
       </DialogContent>
@@ -72,9 +74,10 @@ export function ClientEditDialog(p: ClientEditFormProps & { open: boolean; title
 export function ClientDeleteDialog({ open, name, onOpenChange, onConfirm }: { open: boolean; name: string; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
   const t = useTranslations("clients");
   const ta = useTranslations("app");
+  const focus = useOpenerFocus();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent {...focus}>
         <AlertDialogHeader><AlertDialogTitle>{t("delete")}</AlertDialogTitle><AlertDialogDescription>{t("confirmDelete", { name })}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel>{ta("cancel")}</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={onConfirm}>{t("delete")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>

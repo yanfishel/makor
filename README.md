@@ -254,12 +254,12 @@ curl -si https://$MAKOR_DOMAIN/api/v1/usage   # 401 (clerk) or 200 (none) = the 
      print `0`:
 
      ```bash
-     makor_sql <<'SQL'
-     UPDATE api_keys SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE client_id IS NOT NULL AND revoked_at IS NULL;
-     UPDATE documents SET result_enc = NULL WHERE client_id IS NOT NULL;
-     SELECT count(*) FROM api_keys WHERE client_id IS NOT NULL AND revoked_at IS NULL;
-     SELECT count(*) FROM documents WHERE client_id IS NOT NULL AND result_enc IS NOT NULL;
-     SQL
+     printf '%s\n' \
+       "UPDATE api_keys SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE client_id IS NOT NULL AND revoked_at IS NULL;" \
+       "UPDATE documents SET result_enc = NULL WHERE client_id IS NOT NULL;" \
+       "SELECT count(*) FROM api_keys WHERE client_id IS NOT NULL AND revoked_at IS NULL;" \
+       "SELECT count(*) FROM documents WHERE client_id IS NOT NULL AND result_enc IS NOT NULL;" \
+       | makor_sql
      ```
 
   4. redeploy the old tag from your machine and approve it: `gh workflow run deploy.yml --ref

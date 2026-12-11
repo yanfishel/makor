@@ -54,11 +54,12 @@
       "generic": "Extraction failed: {detail}"
     }
   },
-  "documents": { "colClient": "Client", "ownClient": "Own documents", "resultWithClient": "The result stays with the client: only its own API key reads it.", 
+  "documents": {
+    "colClient": "Client", "ownClient": "Own documents", "resultWithClient": "The result stays with the client: only its own API key reads it.",
     "title": "Documents",
     "any": "Any", "reset": "Reset",
     "range": { "all": "All time", "from": "from {date}", "until": "until {date}", "presets": { "today": "Today", "7d": "Last 7 days", "30d": "Last 30 days", "all": "All time" } },
-    "count": "{n} documents",
+    "count": "{n, plural, one {# document} other {# documents}}",
     "noMatch": "No documents match these filters."
   },
   "registries": {
@@ -135,9 +136,10 @@
     "confirmDelete": "Delete this stored result?",
     "deleteFailed": "Delete failed, try again."
   },
-  "keys": { "new": "New key", "newTitle": "New API key", "newText": "The key is shown once, right after it is created.", "nameLabel": "Name", "forLabel": "Who uses it", "colStatus": "Status", "statusActive": "Active", "statusRevoked": "Revoked", "statusAll": "All", "noMatch": "No keys match these filters.", "forPlaceholder": "Choose…", "forSelf": "Myself", "selfWarning": "This key reads your own documents and changes your settings — never give it to a client.", "clientHint": "It reads and extracts only this client's documents, and cannot change settings.", "colClient": "Client", "ownKey": "Own", "ownKeys": "Own keys", "allKeys": "All keys", 
+  "keys": {
+    "new": "New key", "newTitle": "New API key", "newText": "The key is shown once, right after it is created.", "nameLabel": "Name", "forLabel": "Who uses it", "colStatus": "Status", "statusActive": "Active", "statusRevoked": "Revoked", "statusAll": "All", "noMatch": "No keys match these filters.", "shownOnceFor": "Copy the key for {name} now — it will not be shown again:", "shownOnceOwn": "Copy your own key now — it will not be shown again:", "forPlaceholder": "Choose…", "forSelf": "Myself", "selfWarning": "This key reads your own documents and changes your settings — never give it to a client.", "clientHint": "It reads and extracts only this client's documents, and cannot change settings.", "colClient": "Client", "ownKey": "Own", "ownKeys": "Own keys", "allKeys": "All keys",
     "title": "API keys",
-    "intro": "Use a key as `Authorization: Bearer ak_…` on /api/v1/*. It is shown once at creation.",
+    "intro": "Use a key as <code>Authorization: Bearer ak_…</code> on <code>/api/v1/*</code>. It is shown once at creation.",
     "empty": "No API keys yet.",
     "namePlaceholder": "Key name (e.g. CI)",
     "create": "Create key",
@@ -224,7 +226,7 @@
     }
   },
   "clients": {
-    "title": "Clients", "loading": "Loading clients…", "loadFailed": "Could not load clients.",
+    "title": "Clients", "loadFailed": "Could not load clients.",
     "empty": "No clients yet.", "emptyText": "Add a client to give it API keys and run its documents.",
     "new": "New client", "newText": "A client gets its own API keys on its page; its Anthropic key is optional.",
     "namePlaceholder": "Client name", "notePlaceholder": "Note (optional)", "nameLabel": "Name", "noteLabel": "Note", "create": "Create client", "createFailed": "Could not create the client, try again.",
@@ -245,7 +247,7 @@
   "reports": {
     "title": "Reports", "intro": "Documents, tokens and cost for every manager and the admin's own clients, for a period. Click an owner to read their report.",
     "ownerTitle": "Report", "ownerIntro": "One owner's report, read-only: own documents, each client and the total.",
-    "tileTokens": "Tokens in / out", "tileCached": "{n} cached", "reportCrumb": "Report",
+    "tileTokens": "Tokens in / out", "tileCached": "{n, number} cached", "reportCrumb": "Report",
     "loadFailed": "The report could not be loaded.", "period": "Period",
     "own": "Own documents", "total": "Total", "deletedClient": "Deleted", "deletedManager": "Deleted manager", "noClients": "No clients yet.",
     "colOwner": "Owner", "colRole": "Role", "colClients": "Clients", "colName": "Name", "colDocs": "Documents", "colTokens": "Tokens in / out / cached", "colCost": "Cost", "colPayers": "Paid by", "colLast": "Last document",
@@ -408,7 +410,7 @@
       "INVALID_MODEL": "`model` is not one of the model choices (`model_choices` in the settings; the list under `POST /api/v1/extract`), or an extraction named a model on a backend other than anthropic.",
       "INVALID_QUERY": "A registries search needs a number, an account or two letters of a name.",
       "RATE_LIMITED": "Over the key's request budget: 30 requests a minute on /api/v1/*, and a separate 20 for the registries search, by default. Retry after the `Retry-After` seconds (also `retry_after` in the body).",
-      "ANTHROPIC_KEY_INVALID": "Anthropic rejected the key saved in settings, or the client's key.",
+      "ANTHROPIC_KEY_INVALID": "Anthropic rejected the key saved in settings, or the client's key. A rejected key of the service itself is 502 ENGINE_MISCONFIGURED.",
       "SESSION_REQUIRED": "A session-only route was called with an API key.",
       "CLIENT_KEY_FORBIDDEN": "A client key called `/api/v1/settings`: the settings belong to the admin or manager who issued it.",
       "NOT_FOUND": "No such document for this key: the account's own documents, or with a client key that client's.",

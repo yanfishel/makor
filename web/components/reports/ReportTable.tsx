@@ -126,8 +126,8 @@ export function ReportTable({ rows, total, locale, perspective, linkClients = fa
                 <TableRow key={key} data-state={selected === key ? "selected" : undefined}>
                   <TableCell>
                     {r.clientId === null ? <span className="font-medium">{t("own")}</span>
-                      : linkClients && !r.deleted ? <Link href={`/app/clients/${r.clientId}`} className="font-medium underline-offset-4 hover:underline">{r.name}</Link>
-                      : <span className="font-medium">{r.name}</span>}
+                      : linkClients && !r.deleted ? <Link href={`/app/clients/${r.clientId}`} dir="auto" className="font-medium underline-offset-4 hover:underline">{r.name}</Link>
+                      : <span dir="auto" className="font-medium">{r.name}</span>}
                     {r.deleted && <Badge variant="outline" className="ms-2 rounded-sm text-muted-foreground">{t("deletedClient")}</Badge>}
                   </TableCell>
                   <TotalsCells totals={r.totals} locale={locale} perspective={perspective} />

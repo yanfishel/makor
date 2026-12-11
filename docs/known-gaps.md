@@ -117,6 +117,12 @@ is not offered: it spills past Metal's share of a 32 GB machine.
   monitoring/alerting, backups of the `web_data` volume beyond the provider's disk backup, and a
   CSRF `Origin` check on the mutating session-only routes
   (today Clerk's `SameSite=Lax` cookie is the defence).
+- Switching the language in development logs React 19's "Encountered a script tag while rendering
+  React component": `next-themes`' `ThemeProvider` renders its anti-flash `<script>`, and the
+  `[locale]` root layout it sits in re-renders on the client when the locale segment changes.
+  Development only (React does not print it in a production build) and harmless (the script ran on
+  the first load; the theme stays). Left for a `next-themes` release that fixes it, rather than a
+  `scriptProps` workaround.
 - Scanner noise in the web log: a path with a dot (`/wp-login.php`, `/.env`) skips the
   middleware by its matcher, and rendering its 404 calls Clerk's `auth()`, which logs "auth()
   was called but Clerk can't detect usage of clerkMiddleware()". The visitor still gets 404.

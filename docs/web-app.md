@@ -34,10 +34,14 @@ as `primary` (paper in dark), one teal `highlight` (links, scanner beam, key chi
   date is printed the way the documents print it (`formatFieldDate`: `2023-02-19` →
   `19.02.2023`, `2014-03` → `03.2014`); everything else passes through untouched, and the
   JSON tab keeps the ISO the API returns.
+- A dialog opened from state rather than a Radix trigger hands focus back to what opened it (`useOpenerFocus`,
+  `components/focus-return.ts`); its first field takes focus from Radix, never `autoFocus`, which would hide the
+  opener from it.
 - `DocumentsTable` is a client component: a row with a stored result is the click target
   (`data-href`, `cursor-pointer`, Enter), there is no link — except a client's row on an owner's list (`clients`),
   which never opens: the result stays with the client. The source is a small chip in the date cell and the latency
-  the tokens' tooltip; with `clients` a Client column follows the date. The date is `LocalTime` — the
+  a second line under the tokens (no tooltip: it must read on touch and to a keyboard); with `clients` a Client column
+  follows the date. The date is `LocalTime` — the
   viewer's zone, 24 h, no suffix, UTC on the server render and swapped after mount, ISO in
   the tooltip (`formatStamp`). Latencies are `formatMs` ("1.2s", "850ms") everywhere they
   appear. Its Registries column (`lib/registries/section.ts` `summaryTip`): a "match" pill
@@ -444,8 +448,10 @@ one replacing it — applied by one Save (`applyClientEdit`, `createClientAction
 Anthropic rejects keeps the client and leaves the dialog open on it with the error) and `/app/clients/:id`
 (`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the
 shown-once token. `ClientHeader` shows the name, the note and the payer chip, with the period field opposite them
-while a tab that reads it shows; no editing — that is the list's. Three `LineTabs`, named by `?tab=` beside the
-period's `from`/`to` (replaced, never pushed;
+while a tab that reads it shows; no editing — that is the list's. The period is written to the address too
+(`periodSearch`; `from=&to=` is all time), so a reload or a link keeps it, and the breadcrumb names the client once it
+loads (`components/app/crumb.tsx`). Three `LineTabs`, named by `?tab=` beside the period's `from`/`to` (replaced,
+never pushed;
 anything else lands on the report): **Report** (`ClientReport`: `StatTiles` and the payer split), **Documents**
 (`ReportDocuments`, paged) — both kept mounted while hidden — and **API keys** (the name form opens from New key;
 `KeyReveal`; revoked keys behind "Show revoked (N)"); Delete client is a button of its own at the bottom). In an owner's report a row's Documents goes to its

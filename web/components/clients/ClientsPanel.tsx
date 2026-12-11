@@ -29,7 +29,7 @@ export type ClientListItem = ClientMeta & { payer: Payer; activeKeys: number };
 
 /** The list itself, pure: the panel around it owns the fetch and the dialogs. Each row links to its client's page and,
  * given the handlers, carries Edit and a ⋯ menu holding Delete — the same dialogs as the client's own page. */
-export function ClientsTable({ clients, ownerLast4, onEdit, onDelete }: { clients: ClientListItem[]; ownerLast4: string | null; onEdit?: (c: ClientListItem) => void; onDelete?: (c: ClientListItem) => void }) {
+export function ClientsTable({ clients, ownerLast4, onEdit, onDelete, busy = false }: { clients: ClientListItem[]; ownerLast4: string | null; onEdit?: (c: ClientListItem) => void; onDelete?: (c: ClientListItem) => void; busy?: boolean }) {
   const t = useTranslations("clients");
   if (clients.length === 0) return <EmptyState title={t("empty")} text={t("emptyText")} silhouette="other" />;
   const actions = Boolean(onEdit || onDelete);
@@ -46,10 +46,10 @@ export function ClientsTable({ clients, ownerLast4, onEdit, onDelete }: { client
               <TableCell><span dir="ltr" lang="en">{c.createdAt.slice(0, 10)}</span></TableCell>
               {actions && (
                 <TableCell className="text-end whitespace-nowrap">
-                  {onEdit && <Button type="button" variant="ghost" size="sm" aria-label={t("editNamed", { name: c.name })} onClick={() => onEdit(c)}><Pencil />{t("edit")}</Button>}
+                  {onEdit && <Button type="button" variant="ghost" size="sm" disabled={busy} aria-label={t("editNamed", { name: c.name })} onClick={() => onEdit(c)}><Pencil />{t("edit")}</Button>}
                   {onDelete && (
                     <DropdownMenu>
-                      <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-sm" aria-label={t("moreActionsFor", { name: c.name })}><MoreHorizontal /></Button></DropdownMenuTrigger>
+                      <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label={t("moreActionsFor", { name: c.name })}><MoreHorizontal /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end"><DropdownMenuItem variant="destructive" onSelect={() => onDelete(c)}>{t("delete")}</DropdownMenuItem></DropdownMenuContent>
                     </DropdownMenu>
                   )}
@@ -102,7 +102,7 @@ export function ClientsPanelView(p: ClientsPanelViewProps) {
         <LineTabsContent value="clients">
           {p.failed ? <Alert variant="destructive"><AlertTitle>{t("loadFailed")}</AlertTitle></Alert>
             : p.data === null ? <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
-            : <ClientsTable clients={p.data.clients} ownerLast4={p.data.owner_key_last4} onEdit={p.onOpenEdit} onDelete={p.onDelete} />}
+            : <ClientsTable clients={p.data.clients} ownerLast4={p.data.owner_key_last4} onEdit={p.onOpenEdit} onDelete={p.onDelete} busy={p.busy} />}
         </LineTabsContent>
         <LineTabsContent value="report" forceMount className="data-[state=inactive]:hidden">{p.report}</LineTabsContent>
       </LineTabs>
