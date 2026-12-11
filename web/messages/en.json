@@ -438,7 +438,8 @@
       "Registries search: up to 50 rows per source with the true `total`; a query needs a number, an account or at least two letters of a name.",
       "Stored results: a result is kept only while `store_results` is on; an account's own key can turn it off, and only the signed-in UI turns it on."
     ] },
-    "snippetTitles": { "extract": "Extract a document and check it against the registries", "search": "Search the registries", "settings": "Read and change the settings" },
+    "snippetTitles": { "extract": "Extract a document and check it against the registries", "search": "Search the registries",
+      "rates": "Read the exchange rates: the list, one source, the XML file", "settings": "Read and change the settings" },
     "endpointsTitle": "Endpoints", "colMethod": "Method", "colPath": "Path", "colDescription": "Description",
     "endpoints": {
       "extract": "Multipart field `file` (image or PDF, ≤ 30 MB; a PDF's first page is read, further pages are reported in `warnings`; pages are downscaled to an A4-at-300-dpi long edge on ingest) → fields with per-field confidence, validation report, warnings, detected regions, plus `meta` (`document_id`, `mode`, `trial_remaining`, `backend`, `model`). Wait up to ENGINE_TIMEOUT_MS (10 min by default) — requests queue behind each other. Scan at 150 dpi or more (see *Image requirements*). Optional multipart field `check_registries` — lower-case `true` / `false` only (a Python `True` is not lower-case and gets `400 INVALID_BODY`) — runs or skips the registries check for this request, whatever the settings say. Optional multipart field `model` — one of {models} — reads this request with that cloud model instead of the settings' model; only on the anthropic backend, so a self-hosted instance on Ollama, or with no backend chosen, answers `400 INVALID_MODEL`, as does any other value. A client key cannot read the settings, so this is where it picks a model.",

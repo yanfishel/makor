@@ -193,6 +193,16 @@ curl -s -X PATCH https://<your host>/api/v1/settings \
   -d '{"check_registries": true, "store_results": false}'
 ```
 
+Read the exchange rates: the list, one source, the XML file:
+
+```bash
+curl -s https://<your host>/api/v1/rates -H "Authorization: Bearer ak_…"
+
+curl -s https://<your host>/api/v1/rates/boi -H "Authorization: Bearer ak_…"
+
+curl -s "https://<your host>/api/v1/rates/fixer?format=xml" -H "Authorization: Bearer ak_…" -o fixer.xml
+```
+
 ## Response shape
 
 An Israeli passport:

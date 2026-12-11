@@ -27,7 +27,7 @@ export function ApiDocs({ m, siteUrl }: { m: DocsMessages; siteUrl: string }) {
     ...ENDPOINT_GROUPS.map((g) => ({ id: `endpoints-${g}`, label: m.endpointGroups[g], sub: true })),
     { id: "client-keys", label: m.clientKeys.title }, { id: "limits", label: m.limits.title }, { id: "response", label: m.responseTitle }, { id: "cost", label: m.cost.title }, { id: "errors", label: m.errorsTitle }, { id: "snippets", label: m.snippetsTitle },
   ];
-  const examples = [["extract", s.extract], ["search", s.search], ["settings", s.settings]] as const;
+  const examples = [["extract", s.extract], ["search", s.search], ["rates", s.rates], ["settings", s.settings]] as const;
   return (
     <div className="grid gap-10 lg:grid-cols-[13rem_1fr]">
       <aside className="hidden lg:block"><DocsToc items={toc} title={m.toc} className="sticky top-20" /></aside>

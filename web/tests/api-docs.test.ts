@@ -17,12 +17,12 @@ describe("api reference", () => {
     expect(html).toContain("One document per");
     expect(html.match(/<li/g)!.length).toBeGreaterThanOrEqual(en.docs.image.items.length);
   });
-  it("offers each example — extraction, registries search, settings — as curl / Python / TypeScript tabs, curl first", () => {
+  it("offers each example — extraction, registries search, rates, settings — as curl / Python / TypeScript tabs, curl first", () => {
     const html = renderToStaticMarkup(createElement(ApiDocs, { m: en.docs, siteUrl: "https://makor.example" }));
     const examples = html.slice(html.indexOf('id="snippets"'));
     const tabs = [...examples.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((x) => x[1]);
-    expect(tabs).toEqual(["curl", "Python", "TypeScript", "curl", "Python", "TypeScript", "curl", "Python", "TypeScript"]);
-    expect(examples.match(/role="tab"[^>]*aria-selected="true"[^>]*>curl</g)).toHaveLength(3);
+    expect(tabs).toEqual(Array.from({ length: 4 }, () => ["curl", "Python", "TypeScript"]).flat());
+    expect(examples.match(/role="tab"[^>]*aria-selected="true"[^>]*>curl</g)).toHaveLength(4);
     for (const title of Object.values(en.docs.snippetTitles)) expect(examples).toContain(title);
   });
   it("groups the endpoints into extraction, registries search, rates and settings, each with its own table, in that order", () => {
@@ -56,7 +56,7 @@ describe("api reference", () => {
   });
   it("snippets point at the site, every language sends the bearer header, and each example calls its endpoint", () => {
     const s = snippets("https://makor.example");
-    const calls = { extract: ["https://makor.example/api/v1/extract", "check_registries"], search: ["https://makor.example/api/v1/registries/search?id=510000003"], settings: ["https://makor.example/api/v1/settings", "PATCH", "check_registries"] } as const;
+    const calls = { extract: ["https://makor.example/api/v1/extract", "check_registries"], search: ["https://makor.example/api/v1/registries/search?id=510000003"], rates: ["https://makor.example/api/v1/rates", "/boi", "format", "xml"], settings: ["https://makor.example/api/v1/settings", "PATCH", "check_registries"] } as const;
     for (const [example, needles] of Object.entries(calls)) {
       for (const code of Object.values(s[example as keyof typeof s])) {
         expect(code).toContain("Bearer ak_");
