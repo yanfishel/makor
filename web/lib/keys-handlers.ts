@@ -1,5 +1,7 @@
 import type { Principal } from "@/lib/auth";
-import { activeKeyCount, createApiKey, listApiKeys, revokeApiKey } from "@/lib/api-keys";
+import { activeKeyCount, createApiKey, listApiKeys, listOwnerKeys, revokeApiKey } from "@/lib/api-keys";
+import { listClients } from "@/lib/clients";
+import { getUser, isOwnerRole } from "@/lib/users";
 import { apiError, json, readJson } from "@/lib/http";
 import { withPrincipal, type ReadDeps } from "@/lib/usage-handlers";
 
@@ -10,7 +12,16 @@ export function requireSession(request: Request, deps: { principal: ReadDeps["pr
   return withPrincipal(request, deps, (p) => (p.via === "api" ? apiError(403, "SESSION_REQUIRED", "Sign in to use this endpoint") : fn(p)));
 }
 
-export const handleListKeys = (request: Request, deps: ReadDeps) => requireSession(request, deps, (p) => json(200, { keys: listApiKeys(deps.db, p.userId) }));
+/**
+ * The keys page's list. An admin or manager gets their own keys and every client's (`listOwnerKeys`), with the live
+ * clients a key can be issued for — a client's key is created and revoked through `/api/clients/:id/keys*`. Anyone
+ * else gets their own keys and `clients: null`.
+ */
+export const handleListKeys = (request: Request, deps: ReadDeps) => requireSession(request, deps, (p) => {
+  const user = getUser(deps.db, p.userId);
+  if (!user || !isOwnerRole(user.role)) return json(200, { keys: listApiKeys(deps.db, p.userId), clients: null });
+  return json(200, { keys: listOwnerKeys(deps.db, p.userId), clients: listClients(deps.db, p.userId).map((c) => ({ id: c.id, name: c.name })) });
+});
 
 export const handleCreateKey = (request: Request, deps: ReadDeps) => requireSession(request, deps, async (p) => {
   const body = await readJson<{ name?: unknown }>(request);

@@ -1,7 +1,5 @@
-import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { ClientsPanel } from "@/components/clients/ClientsPanel";
-import { PageHeader } from "@/components/PageHeader";
 import { currentUser } from "@/lib/current-user";
 import { NOINDEX } from "@/lib/seo";
 import { isOwnerRole } from "@/lib/users";
@@ -13,6 +11,5 @@ export const metadata = NOINDEX;
 export default async function ClientsPage() {
   const user = await currentUser();
   if (!isOwnerRole(user.role)) notFound();
-  const t = await getTranslations("clients");
-  return <div className="space-y-6"><PageHeader title={t("title")} description={t("intro")} /><ClientsPanel /></div>;
+  return <ClientsPanel />;
 }

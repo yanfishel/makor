@@ -1,6 +1,7 @@
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export interface StatTile { label: string; value: string; hint?: string; /** A word, not a number: set in sans, its hint on a line of its own. */ text?: boolean }
+export interface StatTile { label: string; value: ReactNode; hint?: ReactNode; /** A word, not a number: set in sans, its hint on a line of its own. */ text?: boolean }
 
 /** The dashboard's ledger row: an ink rule on top, vertical hairlines between entries, mono numbers. */
 /** Tailwind needs the literal class names; the dashboard shows five tiles, the stats modal four. */

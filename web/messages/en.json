@@ -11,8 +11,8 @@
   "dashboard": {
     "title": "Dashboard", "extractCta": "Extract a document", "total": "Documents", "last30": "Last 30 days", "mode": "Mode",
     "localMode": "Local", "localHint": "no account, no limits", "byokActive": "Your Anthropic key", "byokHint": "billed by Anthropic", "trialLeft": "Trial left", "ofN": "of {n}", "medianLatency": "Median latency", "cost30": "Cost, 30 days", "costTotal": "{total} total",
-    "byType": "By document type", "byVerdict": "By validation verdict", "recent": "Recent documents", "empty": "No documents yet.",
-    "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colRegistries": "Registries", "colStatus": "Status", "colBackend": "Engine", "colSource": "Source", "colLatency": "Latency", "colTokens": "Tokens in / out", "colCost": "Cost",
+    "byType": "By document type", "byClient": "By client", "otherClients": "Other clients", "byVerdict": "By validation verdict", "recent": "Recent documents", "empty": "No documents yet.",
+    "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colRegistries": "Registries", "colStatus": "Status", "colBackend": "Engine", "colSource": "Source", "colTokens": "Tokens in / out", "colCost": "Cost",
     "unlimited": "Unlimited", "unlimitedHint": "on the server's Anthropic key",
     "keyRequired": "Key required", "keyRequiredHint": "add your Anthropic key in settings",
     "prev": "Previous", "next": "Next", "pageOf": "page {page} of {pages}", "allDocuments": "All documents"
@@ -54,10 +54,9 @@
       "generic": "Extraction failed: {detail}"
     }
   },
-  "documents": {
+  "documents": { "colClient": "Client", "ownClient": "Own documents", "resultWithClient": "The result stays with the client: only its own API key reads it.", 
     "title": "Documents",
-    "intro": "Every document you ran, newest first.",
-    "dates": "Dates", "any": "Any", "reset": "Reset",
+    "any": "Any", "reset": "Reset",
     "range": { "all": "All time", "from": "from {date}", "until": "until {date}", "presets": { "today": "Today", "7d": "Last 7 days", "30d": "Last 30 days", "all": "All time" } },
     "count": "{n} documents",
     "noMatch": "No documents match these filters."
@@ -136,7 +135,7 @@
     "confirmDelete": "Delete this stored result?",
     "deleteFailed": "Delete failed, try again."
   },
-  "keys": {
+  "keys": { "new": "New key", "newTitle": "New API key", "newText": "The key is shown once, right after it is created.", "nameLabel": "Name", "forLabel": "Who uses it", "colStatus": "Status", "statusActive": "Active", "statusRevoked": "Revoked", "statusAll": "All", "noMatch": "No keys match these filters.", "forPlaceholder": "Choose…", "forSelf": "Myself", "selfWarning": "This key reads your own documents and changes your settings — never give it to a client.", "clientHint": "It reads and extracts only this client's documents, and cannot change settings.", "colClient": "Client", "ownKey": "Own", "ownKeys": "Own keys", "allKeys": "All keys", 
     "title": "API keys",
     "intro": "Use a key as `Authorization: Bearer ak_…` on /api/v1/*. It is shown once at creation.",
     "empty": "No API keys yet.",
@@ -225,22 +224,16 @@
     }
   },
   "clients": {
-    "title": "Clients", "intro": "The people and companies whose documents you run. Each client has its own API keys and, if you like, its own Anthropic key.",
-    "loading": "Loading clients…", "loadFailed": "Could not load clients.",
+    "title": "Clients", "loading": "Loading clients…", "loadFailed": "Could not load clients.",
     "empty": "No clients yet.", "emptyText": "Add a client to give it API keys and run its documents.",
-    "new": "New client", "newText": "A client gets its own API keys. You can add an Anthropic key for it afterwards.",
+    "new": "New client", "newText": "A client gets its own API keys on its page; its Anthropic key is optional.",
     "namePlaceholder": "Client name", "notePlaceholder": "Note (optional)", "nameLabel": "Name", "noteLabel": "Note", "create": "Create client", "createFailed": "Could not create the client, try again.",
     "colName": "Client", "colPayer": "Paid by", "colKeys": "Active keys", "colCreated": "Created",
-    "reportTitle": "Report", "reportIntro": "Own documents, every client — a deleted one too while it has documents in the period — and the total. A line's Documents button lists its documents.",
     "payer": { "client": "Client key", "owner": "Your key", "server": "Server key", "none": "No key", "local": "Local engine", "trial": "Trial", "unknown": "Unknown", "ownerOther": "Owner's key" },
-    "detailTitle": "Client", "detailIntro": "Name, Anthropic key and API keys of one client.",
-    "details": "Details", "save": "Save", "saved": "Saved", "saveFailed": "Could not save, try again.",
-    "anthropicKey": "Anthropic key",
-    "keyIntro": "Without a key of its own, this client's documents run on the key shown above. Add the client's Anthropic key to bill its documents to its own account.",
-    "keyIntroSet": "This client's documents run on its own Anthropic key. Replace or remove it below.",
-    "keySaved": "Saved key ending in {last4}", "keyPlaceholder": "sk-ant-…", "keySave": "Save key", "keyReplace": "Replace key", "keyRemove": "Remove key",
+    "tabClients": "Clients", "editNamed": "Edit {name}", "moreActionsFor": "More actions for {name}", "tabDocuments": "Documents", "keyLabel": "Client's Anthropic key (optional)", "keyHint": "With a key of its own, this client's documents are billed to its own Anthropic account. Anthropic checks the key when you save.", "keyHintSet": "Type a new key to replace it.", "keyWillRemove": "The key is removed when you save.", "keyUndo": "Undo", "tabReport": "Report", "tabKeys": "API keys ({n})", "edit": "Edit", "editTitle": "Edit client", "editText": "The client's name, a note for you and the client's own Anthropic key.", "newKey": "New key", "showRevoked": "Show revoked ({n})", "hideRevoked": "Hide revoked", "noActiveKeys": "No active keys — every key of this client is revoked.", "detailTitle": "Client", "save": "Save", "saved": "Saved", "saveFailed": "Could not save, try again.",
+    "keySaved": "Saved key ending in {last4}", "keyPlaceholder": "sk-ant-…", "keyRemove": "Remove key",
     "keyFailed": "Could not update the key, try again.",
-    "apiKeys": "API keys", "apiKeysIntro": "A client's key reads and extracts only that client's documents. It is shown once at creation.",
+    "apiKeysIntro": "A client's key reads and extracts only that client's documents. It is shown once at creation.",
     "delete": "Delete client", "deleted": "Client deleted.", "deleteFailed": "Could not delete the client, try again.",
     "confirmDelete": "Delete {name}? Its API keys stop working and its stored results are erased; its history stays in reports.",
     "errors": {
@@ -252,7 +245,7 @@
   "reports": {
     "title": "Reports", "intro": "Documents, tokens and cost for every manager and the admin's own clients, for a period. Click an owner to read their report.",
     "ownerTitle": "Report", "ownerIntro": "One owner's report, read-only: own documents, each client and the total.",
-    "clientReportTitle": "Report", "reportCrumb": "Report",
+    "tileTokens": "Tokens in / out", "tileCached": "{n} cached", "reportCrumb": "Report",
     "loadFailed": "The report could not be loaded.", "period": "Period",
     "own": "Own documents", "total": "Total", "deletedClient": "Deleted", "deletedManager": "Deleted manager", "noClients": "No clients yet.",
     "colOwner": "Owner", "colRole": "Role", "colClients": "Clients", "colName": "Name", "colDocs": "Documents", "colTokens": "Tokens in / out / cached", "colCost": "Cost", "colPayers": "Paid by", "colLast": "Last document",

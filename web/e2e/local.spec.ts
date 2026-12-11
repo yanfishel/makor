@@ -125,9 +125,14 @@ test("local mode: extract → dashboard → key → API → revoke", async ({ pa
   await expect(page.locator("[data-doc-family]").first()).toBeVisible();
 
   const keyName = `e2e-${Date.now()}`;
+  // New key opens a dialog; the local user is the admin, so it must say who uses the key — here, itself.
   await page.goto("/app/keys");
-  await page.getByPlaceholder(/name/i).fill(keyName);
-  await page.getByRole("button", { name: /create/i }).click();
+  await page.getByRole("button", { name: /new key/i }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByPlaceholder(/name/i).fill(keyName);
+  await expect(dialog.getByRole("button", { name: /create/i })).toBeDisabled();
+  await dialog.getByLabel(/who uses it/i).selectOption("self");
+  await dialog.getByRole("button", { name: /create/i }).click();
   const token = (await page.locator('[data-slot="key-reveal"] code').textContent())!.trim();
   expect(token.startsWith("ak_")).toBe(true);
 
@@ -140,15 +145,18 @@ test("local mode: extract → dashboard → key → API → revoke", async ({ pa
   await expect(row).toHaveCount(1);
   await row.getByRole("button", { name: /revoke/i }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /revoke/i }).click();
-  await expect(row).toHaveClass(/line-through/);
+  // The list shows active keys by default: a revoked one leaves it, and is under the Revoked status, struck through.
+  await expect(row).toHaveCount(0);
+  await page.getByLabel(/status/i).selectOption("revoked");
+  await expect(page.locator("tr", { hasText: keyName })).toHaveClass(/line-through/);
 
   const after = await request.get("/api/v1/usage", { headers: { Authorization: `Bearer ${token}` } });
   expect(after.status()).toBe(401);
 });
 
 // The clients surface in AUTH_MODE=none (the implicit local user is the admin): client -> its key ->
-// extract as that client -> settings refused -> the client's page counts the document, the owner's list
-// does not -> deleting the client kills the key. The client name is unique per run and every count is
+// extract as that client -> settings refused -> the client's page counts the document, the owner's own API
+// list (/api/v1/documents) does not -> deleting the client kills the key. The client name is unique per run and every count is
 // compared before/after, because the SQLite file survives between runs.
 test("local mode: client → client key → extract → report", async ({ page, request }) => {
   const clientName = `e2e-client-${Date.now()}`;
@@ -161,9 +169,12 @@ test("local mode: client → client key → extract → report", async ({ page, 
   await page.getByRole("dialog").getByRole("button", { name: /create client/i }).click();
   await expect(page).toHaveURL(/\/app\/clients\/[^/]+$/);
   const clientId = page.url().split("/").pop()!;
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(clientName);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(clientName);
 
-  // The shown-once token sits in KeyReveal's <code>; the button is the one in the key-name form.
+  // Keys live on their own tab, and the key-name form opens from New key. The shown-once token sits in
+  // KeyReveal's <code>; the button is the one in the key-name form.
+  await page.getByRole("tab", { name: /api keys/i }).click();
+  await page.getByRole("button", { name: /new key/i }).click();
   const keyName = page.getByPlaceholder(/key name/i);
   await keyName.fill("e2e client key");
   await page.locator("form", { has: keyName }).getByRole("button", { name: /create/i }).click();
@@ -197,10 +208,10 @@ test("local mode: client → client key → extract → report", async ({ page, 
   expect(settings.status()).toBe(403);
   expect((await settings.json()).error).toBe("CLIENT_KEY_FORBIDDEN");
 
-  // The client's page reports exactly one document (the client is new, so the count is its own)...
+  // The client's page (its report tab by default) counts exactly one document (the client is new, so the count is its own)...
   await page.goto(`/app/clients/${clientId}`);
-  const docsCell = page.locator("tbody tr").filter({ hasText: clientName }).locator("td").nth(1);
-  await expect(docsCell).toHaveText("1");
+  const docsTile = page.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Documents$/ }) }).locator("dd").first();
+  await expect(docsTile).toHaveText("1");
   // ...and the owner's own documents did not grow.
   expect(await ownTotal()).toBe(before);
 

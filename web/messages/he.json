@@ -11,8 +11,8 @@
   "dashboard": {
     "title": "לוח בקרה", "extractCta": "חילוץ נתונים ממסמך", "total": "מסמכים", "last30": "30 הימים האחרונים", "mode": "מצב",
     "localMode": "מקומי", "localHint": "ללא חשבון, ללא מגבלות", "byokActive": "מפתח Anthropic שלך", "byokHint": "החיוב דרך Anthropic", "trialLeft": "נותר בניסיון", "ofN": "מתוך {n}", "medianLatency": "חציון זמן תגובה", "cost30": "עלות, 30 יום", "costTotal": "סה\"כ {total}",
-    "byType": "לפי סוג מסמך", "byVerdict": "לפי תוצאת אימות", "recent": "מסמכים אחרונים", "empty": "אין עדיין מסמכים.",
-    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colRegistries": "מאגרים", "colStatus": "סטטוס", "colBackend": "מנוע", "colSource": "מקור", "colLatency": "זמן תגובה", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
+    "byType": "לפי סוג מסמך", "byClient": "לפי לקוח", "otherClients": "לקוחות אחרים", "byVerdict": "לפי תוצאת אימות", "recent": "מסמכים אחרונים", "empty": "אין עדיין מסמכים.",
+    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colRegistries": "מאגרים", "colStatus": "סטטוס", "colBackend": "מנוע", "colSource": "מקור", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
     "unlimited": "ללא הגבלה", "unlimitedHint": "על מפתח ה-Anthropic של השרת",
     "keyRequired": "נדרש מפתח", "keyRequiredHint": "הוסיפו מפתח Anthropic בהגדרות",
     "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}", "allDocuments": "כל המסמכים"
@@ -54,10 +54,9 @@
       "generic": "החילוץ נכשל: {detail}"
     }
   },
-  "documents": {
+  "documents": { "colClient": "לקוח", "ownClient": "מסמכים אישיים", "resultWithClient": "התוצאה נשארת אצל הלקוח: רק מפתח ה-API שלו קורא אותה.", 
     "title": "מסמכים",
-    "intro": "כל המסמכים שהרצת, מהחדש לישן.",
-    "dates": "תאריכים", "any": "הכול", "reset": "איפוס",
+    "any": "הכול", "reset": "איפוס",
     "range": { "all": "כל התקופה", "from": "מ-{date}", "until": "עד {date}", "presets": { "today": "היום", "7d": "7 הימים האחרונים", "30d": "30 הימים האחרונים", "all": "כל התקופה" } },
     "count": "{n} מסמכים",
     "noMatch": "אין מסמכים שמתאימים למסננים האלה."
@@ -136,7 +135,7 @@
     "confirmDelete": "למחוק את התוצאה המאוחסנת הזו?",
     "deleteFailed": "המחיקה נכשלה, נסו שוב."
   },
-  "keys": {
+  "keys": { "new": "מפתח חדש", "newTitle": "מפתח API חדש", "newText": "המפתח מוצג פעם אחת, מיד אחרי היצירה.", "nameLabel": "שם", "forLabel": "מי משתמש בו", "colStatus": "סטטוס", "statusActive": "פעילים", "statusRevoked": "מבוטלים", "statusAll": "הכל", "noMatch": "אין מפתחות שתואמים לסינון.", "forPlaceholder": "בחרו…", "forSelf": "אני", "selfWarning": "המפתח הזה קורא את המסמכים שלכם ומשנה את ההגדרות שלכם — לעולם אל תמסרו אותו ללקוח.", "clientHint": "הוא קורא ומחלץ רק את המסמכים של הלקוח הזה, ואינו יכול לשנות הגדרות.", "colClient": "לקוח", "ownKey": "אישי", "ownKeys": "מפתחות אישיים", "allKeys": "כל המפתחות", 
     "title": "מפתחות API",
     "intro": "השתמשו במפתח בתור `Authorization: Bearer ak_…` בקריאות אל /api/v1/*. הוא מוצג פעם אחת בלבד, בעת היצירה.",
     "empty": "אין עדיין מפתחות API.",
@@ -225,22 +224,16 @@
     }
   },
   "clients": {
-    "title": "לקוחות", "intro": "האנשים והחברות שאת המסמכים שלהם אתם מריצים. לכל לקוח מפתחות API משלו, ואם תרצו, גם מפתח Anthropic משלו.",
-    "loading": "טוען לקוחות…", "loadFailed": "לא ניתן היה לטעון את הלקוחות.",
+    "title": "לקוחות", "loading": "טוען לקוחות…", "loadFailed": "לא ניתן היה לטעון את הלקוחות.",
     "empty": "אין לקוחות עדיין.", "emptyText": "הוסיפו לקוח כדי לתת לו מפתחות API ולהריץ את המסמכים שלו.",
-    "new": "לקוח חדש", "newText": "ללקוח יש מפתחות API משלו. אפשר להוסיף לו מפתח Anthropic אחר כך.",
+    "new": "לקוח חדש", "newText": "ללקוח יש מפתחות API משלו, בעמוד שלו; מפתח Anthropic הוא רשות.",
     "namePlaceholder": "שם הלקוח", "notePlaceholder": "הערה (לא חובה)", "nameLabel": "שם", "noteLabel": "הערה", "create": "יצירת לקוח", "createFailed": "לא ניתן היה ליצור את הלקוח, נסו שוב.",
     "colName": "לקוח", "colPayer": "משלם", "colKeys": "מפתחות פעילים", "colCreated": "נוצר",
-    "reportTitle": "דוח", "reportIntro": "מסמכים אישיים, כל לקוח — גם לקוח שנמחק, כל עוד יש לו מסמכים בתקופה — וסך הכול. הכפתור \"מסמכים\" בכל שורה מציג את המסמכים שלה.",
     "payer": { "client": "מפתח הלקוח", "owner": "המפתח שלכם", "server": "מפתח השרת", "none": "אין מפתח", "local": "מנוע מקומי", "trial": "ניסיון", "unknown": "לא ידוע", "ownerOther": "מפתח הבעלים" },
-    "detailTitle": "לקוח", "detailIntro": "שם, מפתח Anthropic ומפתחות API של לקוח אחד.",
-    "details": "פרטים", "save": "שמירה", "saved": "נשמר", "saveFailed": "לא ניתן היה לשמור, נסו שוב.",
-    "anthropicKey": "מפתח Anthropic",
-    "keyIntro": "בלי מפתח משלו, המסמכים של הלקוח רצים על המפתח שמופיע למעלה. הוסיפו את מפתח ה-Anthropic של הלקוח כדי לחייב את חשבונו.",
-    "keyIntroSet": "המסמכים של הלקוח רצים על מפתח ה-Anthropic שלו. אפשר להחליף או להסיר אותו למטה.",
-    "keySaved": "מפתח שמור שמסתיים ב-{last4}", "keyPlaceholder": "sk-ant-…", "keySave": "שמירת מפתח", "keyReplace": "החלפת מפתח", "keyRemove": "הסרת מפתח",
+    "tabClients": "לקוחות", "editNamed": "עריכת {name}", "moreActionsFor": "פעולות נוספות עבור {name}", "tabDocuments": "מסמכים", "keyLabel": "מפתח Anthropic של הלקוח (רשות)", "keyHint": "עם מפתח משלו, המסמכים של הלקוח מחויבים בחשבון ה-Anthropic שלו. Anthropic בודקת את המפתח בעת השמירה.", "keyHintSet": "הקלידו מפתח חדש כדי להחליף אותו.", "keyWillRemove": "המפתח יוסר בעת השמירה.", "keyUndo": "ביטול", "tabReport": "דוח", "tabKeys": "מפתחות API ({n})", "edit": "עריכה", "editTitle": "עריכת לקוח", "editText": "שם הלקוח, הערה עבורך ומפתח ה-Anthropic של הלקוח.", "newKey": "מפתח חדש", "showRevoked": "הצגת מבוטלים ({n})", "hideRevoked": "הסתרת מבוטלים", "noActiveKeys": "אין מפתחות פעילים — כל המפתחות של הלקוח בוטלו.", "detailTitle": "לקוח", "save": "שמירה", "saved": "נשמר", "saveFailed": "לא ניתן היה לשמור, נסו שוב.",
+    "keySaved": "מפתח שמור שמסתיים ב-{last4}", "keyPlaceholder": "sk-ant-…", "keyRemove": "הסרת מפתח",
     "keyFailed": "לא ניתן היה לעדכן את המפתח, נסו שוב.",
-    "apiKeys": "מפתחות API", "apiKeysIntro": "מפתח של לקוח קורא ומחלץ רק את המסמכים של אותו לקוח. הוא מוצג פעם אחת, בעת היצירה.",
+    "apiKeysIntro": "מפתח של לקוח קורא ומחלץ רק את המסמכים של אותו לקוח. הוא מוצג פעם אחת, בעת היצירה.",
     "delete": "מחיקת לקוח", "deleted": "הלקוח נמחק.", "deleteFailed": "לא ניתן היה למחוק את הלקוח, נסו שוב.",
     "confirmDelete": "למחוק את {name}? מפתחות ה-API שלו מפסיקים לעבוד והתוצאות השמורות שלו נמחקות; ההיסטוריה שלו נשארת בדוחות.",
     "errors": {
@@ -252,7 +245,7 @@
   "reports": {
     "title": "דוחות", "intro": "מסמכים, טוקנים ועלות של כל מנהל לקוחות ושל הלקוחות של מנהל המערכת, לתקופה. לחצו על בעלים כדי לקרוא את הדוח שלו.",
     "ownerTitle": "דוח", "ownerIntro": "הדוח של בעלים אחד, לקריאה בלבד: מסמכים אישיים, כל לקוח וסך הכול.",
-    "clientReportTitle": "דוח", "reportCrumb": "דוח",
+    "tileTokens": "טוקנים קלט / פלט", "tileCached": "{n} במטמון", "reportCrumb": "דוח",
     "loadFailed": "לא ניתן היה לטעון את הדוח.", "period": "תקופה",
     "own": "מסמכים אישיים", "total": "סך הכול", "deletedClient": "נמחק", "deletedManager": "מנהל לקוחות שנמחק", "noClients": "אין עדיין לקוחות.",
     "colOwner": "בעלים", "colRole": "תפקיד", "colClients": "לקוחות", "colName": "שם", "colDocs": "מסמכים", "colTokens": "טוקנים קלט / פלט / במטמון", "colCost": "עלות", "colPayers": "מי שילם", "colLast": "מסמך אחרון",

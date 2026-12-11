@@ -22,10 +22,13 @@ const Ltr = ({ className, children }: { className?: string; children: ReactNode 
 
 /** In / out / cached, in the page's direction: each number is its own LTR run (`<bdi lang="en">`) and the separators
  * stay in the flow, so in Hebrew the first number sits under the first header word, as the header reads right to left. */
-export function TokensTriple({ tokensIn, tokensOut, tokensCached, locale }: { tokensIn: number; tokensOut: number; tokensCached: number; locale: string }) {
+export function TokenRun({ parts, locale }: { parts: number[]; locale: string }) {
   const n = new Intl.NumberFormat(locale);
-  const parts = [tokensIn, tokensOut, tokensCached];
   return <>{parts.map((v, i) => <Fragment key={i}>{i > 0 && " / "}<bdi lang="en">{n.format(v)}</bdi></Fragment>)}</>;
+}
+
+export function TokensTriple({ tokensIn, tokensOut, tokensCached, locale }: { tokensIn: number; tokensOut: number; tokensCached: number; locale: string }) {
+  return <TokenRun parts={[tokensIn, tokensOut, tokensCached]} locale={locale} />;
 }
 
 /** The money cell: the formatted sum (never the raw float), and how many successes carry no price, so a sum never
@@ -55,24 +58,25 @@ function DocsCell({ totals }: { totals: Totals }) {
   return <TableCell className="tabular-nums"><Tip text={t("docsDetail", { ok: totals.ok, failed: totals.failed, pending: totals.pending })} dir="auto"><span>{totals.docs}</span></Tip></TableCell>;
 }
 
-function PayersCell({ totals, perspective }: { totals: Totals; perspective: Perspective }) {
+/** Each payer present in `totals`: its chip, its document count and its cost; a dash when there is none. */
+export function PayerSplit({ totals, perspective }: { totals: Totals; perspective: Perspective }) {
   const present = [...PAYERS, "unknown" as const].filter((p) => (totals.byPayer[p]?.docs ?? 0) > 0);
   return (
-    <TableCell>
-      <div className="flex flex-wrap gap-1.5">
-        {present.map((p) => (
-          <span key={p} className="inline-flex items-center gap-1">
-            <PayerChip payer={p} clientLast4={null} ownerLast4={null} perspective={perspective} />
-            <span className="inline-flex items-baseline gap-1 text-xs tabular-nums text-muted-foreground">
-              {totals.byPayer[p]!.docs}<span aria-hidden>·</span><Ltr className="font-mono">{formatCost(totals.byPayer[p]!.costUsd)}</Ltr>
-            </span>
+    <div className="flex flex-wrap gap-1.5">
+      {present.map((p) => (
+        <span key={p} className="inline-flex items-center gap-1">
+          <PayerChip payer={p} clientLast4={null} ownerLast4={null} perspective={perspective} />
+          <span className="inline-flex items-baseline gap-1 text-xs tabular-nums text-muted-foreground">
+            {totals.byPayer[p]!.docs}<span aria-hidden>·</span><Ltr className="font-mono">{formatCost(totals.byPayer[p]!.costUsd)}</Ltr>
           </span>
-        ))}
-        {present.length === 0 && <span className="text-muted-foreground">—</span>}
-      </div>
-    </TableCell>
+        </span>
+      ))}
+      {present.length === 0 && <span className="text-muted-foreground">—</span>}
+    </div>
   );
 }
+
+const PayersCell = ({ totals, perspective }: { totals: Totals; perspective: Perspective }) => <TableCell><PayerSplit totals={totals} perspective={perspective} /></TableCell>;
 
 /** The figures shared by every report line: documents (ok / failed / pending on hover), tokens, cost, payer split (each payer's count and cost). */
 function TotalsCells({ totals, locale, perspective }: { totals: Totals; locale: string; perspective: Perspective }) {
@@ -86,16 +90,27 @@ function TotalsCells({ totals, locale, perspective }: { totals: Totals; locale: 
   );
 }
 
+/** A row's Documents: a link to the row's page when it has one, else a button for the caller's list; a row without
+ * documents gets a disabled button, never a link to an empty page. */
+function DocumentsAction({ row, href, active, onSelect }: { row: ReportRow; href: string | null; active: boolean; onSelect?: () => void }) {
+  const t = useTranslations("reports");
+  if (href) return <Button asChild variant="ghost" size="sm"><Link href={href}>{t("documents")}</Link></Button>;
+  if (!onSelect) return null;
+  return <Button type="button" variant={active ? "secondary" : "ghost"} size="sm" disabled={row.totals.docs === 0} onClick={onSelect}>{t("documents")}</Button>;
+}
+
 const Head = ({ labels }: { labels: ReactNode[] }) => <TableHeader><TableRow>{labels.map((h, i) => <TableHead key={i}>{h}</TableHead>)}</TableRow></TableHeader>;
 
 /**
  * Own documents and each client, then the total. `linkClients` links a client's name to its page (the owner's
- * view); `onSelect` adds a Documents button per row (the key is "own" or the client id) for the inline list.
+ * view). Each row's Documents opens its documents: a link where `documentsHref` gives the row a page (the owner's own
+ * documents page, a live client's documents tab), else a button calling `onSelect` with "own" or the client id.
  * "No clients yet" belongs to the whole table (with its total), never to a client's own line; the clients page
  * (`linkClients`) already says it in its own empty state, so the note is off there.
  */
-export function ReportTable({ rows, total, locale, perspective, linkClients = false, noClientsNote = !linkClients, selected = null, onSelect }: {
-  rows: ReportRow[]; total?: Totals; locale: string; perspective: Perspective; linkClients?: boolean; noClientsNote?: boolean; selected?: string | null; onSelect?: (key: string) => void;
+export function ReportTable({ rows, total, locale, perspective, linkClients = false, noClientsNote = !linkClients, selected = null, onSelect, documentsHref }: {
+  rows: ReportRow[]; total?: Totals; locale: string; perspective: Perspective; linkClients?: boolean; noClientsNote?: boolean; selected?: string | null;
+  onSelect?: (key: string) => void; documentsHref?: (row: ReportRow) => string | null;
 }) {
   const t = useTranslations("reports");
   const clientRows = rows.filter((r) => r.clientId !== null);
@@ -118,7 +133,7 @@ export function ReportTable({ rows, total, locale, perspective, linkClients = fa
                   <TotalsCells totals={r.totals} locale={locale} perspective={perspective} />
                   <TableCell className="whitespace-nowrap">{r.lastDocumentAt ? <LocalTime iso={r.lastDocumentAt} locale={locale} /> : "—"}</TableCell>
                   <TableCell className="text-end">
-                    {onSelect && <Button type="button" variant={selected === key ? "secondary" : "ghost"} size="sm" disabled={r.totals.docs === 0} onClick={() => onSelect(key)}>{t("documents")}</Button>}
+                    <DocumentsAction row={r} href={r.totals.docs > 0 ? documentsHref?.(r) ?? null : null} active={selected === key} onSelect={onSelect && (() => onSelect(key))} />
                   </TableCell>
                 </TableRow>
               );

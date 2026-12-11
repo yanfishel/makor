@@ -1,6 +1,5 @@
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { PageHeader } from "@/components/PageHeader";
 import { ReportsOverview } from "@/components/reports/ReportsOverview";
 import { currentUser } from "@/lib/current-user";
 import { NOINDEX } from "@/lib/seo";
@@ -14,5 +13,5 @@ export default async function ReportsPage({ params }: { params: Promise<{ locale
   const user = await currentUser();
   if (user.role !== "admin") notFound();
   const t = await getTranslations("reports");
-  return <div className="space-y-6"><PageHeader title={t("title")} description={t("intro")} /><ReportsOverview locale={locale} /></div>;
+  return <ReportsOverview locale={locale} title={t("title")} description={t("intro")} />;
 }

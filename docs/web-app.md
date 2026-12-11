@@ -35,7 +35,9 @@ as `primary` (paper in dark), one teal `highlight` (links, scanner beam, key chi
   `19.02.2023`, `2014-03` → `03.2014`); everything else passes through untouched, and the
   JSON tab keeps the ISO the API returns.
 - `DocumentsTable` is a client component: a row with a stored result is the click target
-  (`data-href`, `cursor-pointer`, Enter), there is no link. The date is `LocalTime` — the
+  (`data-href`, `cursor-pointer`, Enter), there is no link — except a client's row on an owner's list (`clients`),
+  which never opens: the result stays with the client. The source is a small chip in the date cell and the latency
+  the tokens' tooltip; with `clients` a Client column follows the date. The date is `LocalTime` — the
   viewer's zone, 24 h, no suffix, UTC on the server render and swapped after mount, ISO in
   the tooltip (`formatStamp`). Latencies are `formatMs` ("1.2s", "850ms") everywhere they
   appear. Its Registries column (`lib/registries/section.ts` `summaryTip`): a "match" pill
@@ -101,7 +103,8 @@ the error table and the example response coming from `lib/api-reference.ts`) and
 (`SidebarProvider` + `AppSidebar` + `AppTopbar`; the footer is `components/app/UserCard.tsx`
 — avatar, name, admin badge, a mode line from `lib/mode-summary.ts`, our own account menu
 over Clerk's `openUserProfile()` / `signOut()`; no `<UserButton>`). The sidebar holds the app's
-pages, Settings among them; the menu adds only the two pages outside the app — API reference
+pages in the order `components/app/nav-items.ts` gives per role — the work pages, then Clients and Reports, then API
+keys, Settings and Users; the menu adds only the two pages outside the app — API reference
 and About — each with a trailing external-link mark. `/` sends the local build and a signed-in
 session to `/app`, so About points at `/about`: the same `LandingPage` without that redirect.
 The public header (`components/public/PublicHeader.tsx`) keeps language, theme and the account
@@ -432,8 +435,24 @@ it pending). Clerk is reached through `ClerkAdminPort` (`lib/clerk-admin.ts`), i
 `deps.clerkAdmin`; log lines carry Clerk's status and error code, never an address. The
 `Users` nav link and `/app/users` exist for admins only (a plain user gets 404).
 
-`/app/clients` (`ClientsPanel`: the list and a "New client" dialog, then `ClientsReport`, the owner's full report) and `/app/clients/:id`
-(`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the shown-once token or unsaved edits; name and note, the client's Anthropic key, its API keys with `KeyReveal`, delete)
+`/app/clients` (`ClientsPanel`: the page header carries New client, or the report's period in its place while the
+Report tab shows; neither tab has an intro — an empty list explains clients; two `LineTabs` named by `?tab=` — **Clients**, the
+default, the list with Edit and a `⋯` menu holding Delete on each row, and **Report**, `ClientsReport`, the owner's full
+report, kept mounted while hidden and refetched after a client changes. One dialog creates and edits
+(`ClientEditDialog`): name, note and the client's own Anthropic key — a saved key by its last four with Remove, a typed
+one replacing it — applied by one Save (`applyClientEdit`, `createClientAction` in `client-detail-state.ts`); a key
+Anthropic rejects keeps the client and leaves the dialog open on it with the error) and `/app/clients/:id`
+(`ClientDetail` applies each mutation's own response and never refetches, so a failed reload cannot lose the
+shown-once token. `ClientHeader` shows the name, the note and the payer chip, with the period field opposite them
+while a tab that reads it shows; no editing — that is the list's. Three `LineTabs`, named by `?tab=` beside the
+period's `from`/`to` (replaced, never pushed;
+anything else lands on the report): **Report** (`ClientReport`: `StatTiles` and the payer split), **Documents**
+(`ReportDocuments`, paged) — both kept mounted while hidden — and **API keys** (the name form opens from New key;
+`KeyReveal`; revoked keys behind "Show revoked (N)"); Delete client is a button of its own at the bottom). In an owner's report a row's Documents goes to its
+page (`ownerDocumentsHref`: own documents to `/app/documents?from=&to=`, a live client to its documents tab); a row
+without one — a deleted client, or any row the admin reads on `/app/reports/:ownerId` for another owner — opens its
+documents, paged, in a side sheet. A report's period field always sits in its page header, opposite the title
+(`PageHeader`'s actions, `ClientHeader`'s on a client's page). Both pages
 and their `Clients` nav link exist for the admin and managers (anyone else gets 404). The
 `PayerChip` names who pays for a client's extractions (`client` key, the owner's key, the server's
 key, or `none`, the destructive tone); its colours are `payerChipClass` in `lib/chip-tone.ts`.
@@ -460,10 +479,18 @@ owner's or a deleted client is `404 NOT_FOUND`:
 A client key (`api_keys.client_id`) authenticates as its owner with `Principal.clientId` set, and
 only while its client exists, is live and belongs to that owner, and the owner is still an admin
 or manager — a demoted manager's client keys sleep (`401 TOKEN_INVALID`) and wake on
-re-promotion, a revoked one never. Every document query takes a `Scope` (`lib/documents.ts`:
-`{ userId, clientId }`, `ownScope` = `clientId` null), so own pages and own keys see only
-`client_id IS NULL` and a client key only its client's documents and stored results;
-`/api/keys*` lists and revokes the account's own keys only. A client key extracts as the
+re-promotion, a revoked one never; while demoted, their documents, dashboard and keys pages show only their own (the
+role is read on every request), and their clients' history stays in the admin's reports. Every document query takes a `Scope` (`lib/documents.ts`:
+`{ userId, clientId }`, `ownScope` = `clientId` null), so own keys see only `client_id IS NULL` and a client key
+only its client's documents and stored results — the one wider read is an owner's documents page and dashboard
+(`listOwnerDocuments`, `dashboardStats` with `clientId: "*"`: own and every client's rows, metadata only, by user id);
+`/api/keys*` creates and revokes the account's own keys only; its list (`GET /api/keys`) gives an admin or manager
+their clients' keys too (`listOwnerKeys`, each with its client) and the live clients a key can be issued for
+(`clients`, null for anyone else). The keys page (`KeysPanel`) shows them with a Client column and filter and a status filter (active by default,
+revoked, all), paged by twenty in the browser, the filters and page in the address (`?client=&status=&page=`, pushed,
+so Back steps through them); its
+New key dialog makes an owner choose who uses the key — nothing chosen by default, a warning when it is their own —
+creating and revoking a client's key through `/api/clients/:id/keys*`. A client key extracts as the
 client (`documents.client_id`; `chooseKey` with `viaClient`, so the client's Anthropic key pays
 first), reads its client's counts from `/api/v1/usage` (trial fields null), and gets `403
 CLIENT_KEY_FORBIDDEN` from `/api/v1/settings`: it works under the owner's settings but never reads
@@ -550,13 +577,17 @@ freed pages are reused by later writes rather than returned to the filesystem.
 above; `documents.registries` holds its value-free summary text (or the unavailable error, or
 null when no check ran).
 
-The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager) and links to
-`/app/documents`, the full list: filters (type, verdict, status, engine, source, date range)
-live in the URL (`lib/document-filters.ts`: `parseFilters` / `filtersHref`, the query names
-`type` `verdict` `status` `engine` `source` `from` `to`), the selects offer only the values
-the user's own rows carry (`documentFacets`) and `DocumentsFilters` is a plain GET form —
-selects submit on change, dates on Apply, empty fields dropped — so a filtered view is a
-bookmarkable link. Paging (`lib/paging.ts`, `components/Pagination`): `?page=` in the URL,
+The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager). An owner's dashboard counts and lists
+their clients' documents too, and adds a By client card (own documents and each client: `BY_CLIENT_ROWS`
+rows, then the rest summed as Other clients by `capRows`). It links to
+`/app/documents`, the full list — for an admin or manager their own documents and every client's
+(`listOwnerDocuments`, `ownerDocumentFacets`), for a user their own: filters (type, verdict, status, engine, source,
+client for an owner — first —, date range) live in the URL (`lib/document-filters.ts`: `parseFilters` / `filtersHref`, the query
+names `type` `verdict` `status` `engine` `source` `client` (`own` or a client id) `from` `to`), the selects offer only
+the values the rows carry and `DocumentsFilters` is a plain GET form — selects submit on change, empty fields dropped
+— so a filtered view is a bookmarkable link. Its fields are uncontrolled, so the page keys the form by its filters
+(`filtersKey`): a navigation that changes them, Reset included, remounts it rather than leaving stale values. The date
+range sits in the bar without a label; engine and source, short values, get narrower columns. Paging (`lib/paging.ts`, `components/Pagination`): `?page=` in the URL,
 20 rows (`PAGE_SIZE`), a page past the end is clamped; the pager renders links (`hrefFor`)
 or buttons (`onPage`) where a navigation would close the view (the stats modal).
 

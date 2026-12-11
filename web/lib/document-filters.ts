@@ -5,7 +5,7 @@ export const DOCUMENTS_PATH = "/app/documents";
 export const STATUS_FILTERS = ["ok", "pending", "failed"] as const;
 export const FILTER_PARAMS: { param: string; key: keyof DocumentFilters }[] = [
   { param: "type", key: "family" }, { param: "verdict", key: "verdict" }, { param: "status", key: "status" },
-  { param: "engine", key: "backend" }, { param: "source", key: "source" }, { param: "from", key: "from" }, { param: "to", key: "to" },
+  { param: "engine", key: "backend" }, { param: "source", key: "source" }, { param: "client", key: "client" }, { param: "from", key: "from" }, { param: "to", key: "to" },
 ];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,3 +33,8 @@ export function filtersHref(filters: DocumentFilters, page: number = 1): string 
   const s = q.toString();
   return s ? `${DOCUMENTS_PATH}?${s}` : DOCUMENTS_PATH;
 }
+
+/** The filter form's React key. Its fields are uncontrolled (a select's `defaultValue`, the range's own state), and the
+ * page is a server component — so the key lives here, not in the client module: a navigation that changes the filters,
+ * Reset included, must remount the form, or it keeps showing the old values. */
+export const filtersKey = (filters: DocumentFilters): string => filtersHref(filters);

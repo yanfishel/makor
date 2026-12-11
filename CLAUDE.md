@@ -201,7 +201,8 @@ public surface; detail in `docs/web-app.md`.
 - Clients (`lib/clients.ts`): an admin or manager owns them, managed through the session-only,
   owner-only `/api/clients*`. A client key (`api_keys.client_id`) resolves to its owner with
   `Principal.clientId`, and only while the client is live and the owner still an admin or manager
-  (a demoted manager's keys sleep, they are not revoked). It extracts, searches, and reads only its
+  (a demoted manager's keys sleep, they are not revoked, and their documents, dashboard and keys
+  pages show only their own until re-promotion — the clients' history stays in the admin's reports). It extracts, searches, and reads only its
   client's documents and stored results (`Scope`); `/api/v1/settings` answers it `403
   CLIENT_KEY_FORBIDDEN` — it works under the owner's settings and picks a model with the extract
   form's `model` field (`MODEL_CHOICES`, anthropic backend only, else `400 INVALID_MODEL`). A
@@ -219,8 +220,10 @@ public surface; detail in `docs/web-app.md`.
   server-key manager always pay with the server's key, even with a saved key of their own
   (`PUT /api/settings/anthropic-key` → `409 KEY_POLICY_SERVER`); a manager on `own` without a
   key gets `402 ANTHROPIC_KEY_REQUIRED`. `documents.key_source` records who paid, and the trial
-  counts only rows without one or marked `trial`. Own pages and own API keys see only the
-  documents with `client_id IS NULL`.
+  counts only rows without one or marked `trial`. Own API keys see only the documents with
+  `client_id IS NULL`; an admin's or manager's `/app/documents` and dashboard (its figures, a by-client
+  card, its newest ten) cover their clients' documents too (`listOwnerDocuments`, `dashboardStats` with
+  `clientId: "*"`; metadata only — a client's row never opens its result).
 - Admins: in none mode the first user registered while no admin exists becomes admin
   (`ensureUser`, one transaction). Clerk mode is invite-only: a first-sight session user is
   admitted only with a verified address holding a pending invitation, or as

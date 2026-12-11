@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openDb } from "@/lib/db";
-import { documents } from "@/lib/db/schema";
+import { clients, documents } from "@/lib/db/schema";
 import {
   dashboardStats,
   documentFacets,
@@ -13,6 +13,8 @@ import {
   getDocumentResult,
   ownScope,
   listDocuments,
+  listOwnerDocuments,
+  ownerDocumentFacets,
   newDocumentId,
   pendingWindowMs,
   recordDocument,
@@ -259,5 +261,52 @@ describe("scope", () => {
     expect(deleteDocumentResult(d, ownScope("u1"), "c1b")).toBe(false);
     expect(deleteAllResults(d, ownScope("u1"))).toBe(0);
     expect(getDocumentResult(d, { userId: "u1", clientId: "c1" }, "c1b")).toEqual({ found: true, resultEnc: "v1:x:y:z" });
+  });
+});
+
+describe("an owner's documents list", () => {
+  function seeded() {
+    const d = db();
+    const client = (id: string, name: string, ownerId = "u1", deleted = false) => d.insert(clients).values({ id, ownerId, name, note: null, anthropicKeyEnc: null, anthropicKeyLast4: null, createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z", deletedAt: deleted ? "2026-09-05T00:00:00Z" : null }).run();
+    client("c1", "Acme Ltd"); client("c2", "Gone Ltd", "u1", true); client("c3", "Idle Ltd"); client("x1", "Other's", "u2");
+    recordDocument(d, { ...base, id: "own", status: 200, mode: "local", createdAt: "2026-09-06T03:00:00Z", resultEnc: "v1:x:y:z" });
+    recordDocument(d, { ...base, id: "acme", status: 200, mode: "local", createdAt: "2026-09-06T02:00:00Z", clientId: "c1", resultEnc: "v1:x:y:z" });
+    recordDocument(d, { ...base, id: "gone", status: 200, mode: "local", createdAt: "2026-09-06T01:00:00Z", clientId: "c2" });
+    recordDocument(d, { ...base, id: "theirs", status: 200, mode: "local", createdAt: "2026-09-06T04:00:00Z", userId: "u2", clientId: "x1" });
+    return d;
+  }
+  it("lists own and every client's documents, newest first, each with its client — never another owner's", () => {
+    const { items, total } = listOwnerDocuments(seeded(), "u1");
+    expect(total).toBe(3);
+    expect(items.map((i) => [i.id, i.clientId, i.clientName, i.clientDeleted])).toEqual([["own", null, null, false], ["acme", "c1", "Acme Ltd", false], ["gone", "c2", "Gone Ltd", true]]);
+  });
+  it("narrows to own documents or to one client, with the other filters", () => {
+    const d = seeded();
+    expect(listOwnerDocuments(d, "u1", { filters: { client: "own" } }).items.map((i) => i.id)).toEqual(["own"]);
+    expect(listOwnerDocuments(d, "u1", { filters: { client: "c1" } }).items.map((i) => i.id)).toEqual(["acme"]);
+    expect(listOwnerDocuments(d, "u1", { filters: { client: "x1" } }).items).toEqual([]);
+    expect(listOwnerDocuments(d, "u1", { filters: { client: "c1", status: "failed" } }).total).toBe(0);
+  });
+  it("leaves the public list as it was: own documents only, and no client fields", () => {
+    const { items } = listDocuments(seeded(), ownScope("u1"));
+    expect(items.map((i) => i.id)).toEqual(["own"]);
+    expect("clientName" in items[0]).toBe(false);
+  });
+  it("counts an owner's dashboard over their clients' documents too, with a breakdown by client", () => {
+    const d = seeded();
+    recordDocument(d, { ...base, id: "acme2", status: 200, mode: "local", createdAt: "2026-09-06T05:00:00Z", clientId: "c1", docType: "cheque" });
+    recordDocument(d, { ...base, id: "acmeFail", status: 502, mode: "local", createdAt: "2026-09-06T06:00:00Z", clientId: "c1" });
+    const now = new Date("2026-09-07T00:00:00Z");
+    const all = dashboardStats(d, { userId: "u1", clientId: "*" }, now);
+    expect(all.total).toBe(5);
+    expect(all.byType).toEqual([{ key: "cheque", n: 1 }]);
+    // Own documents lead, whatever their count, so capping the card can never fold them into "Other clients".
+    expect(all.byClient).toEqual([{ key: "own", n: 1, name: null, deleted: false }, { key: "c1", n: 2, name: "Acme Ltd", deleted: false }, { key: "c2", n: 1, name: "Gone Ltd", deleted: true }]);
+    const own = dashboardStats(d, ownScope("u1"), now);
+    expect(own.total).toBe(1);
+    expect(own.byClient).toEqual([]);
+  });
+  it("offers the owner's live clients and the deleted ones that left documents, by name", () => {
+    expect(ownerDocumentFacets(seeded(), "u1").clients).toEqual([{ id: "c1", name: "Acme Ltd", deleted: false }, { id: "c2", name: "Gone Ltd", deleted: true }, { id: "c3", name: "Idle Ltd", deleted: false }]);
   });
 });
