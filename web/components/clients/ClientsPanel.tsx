@@ -79,7 +79,7 @@ export interface ClientsPanelViewProps {
   data: { clients: ClientListItem[]; owner_key_last4: string | null } | null; failed: boolean;
   /** The report tab's content (it fetches on its own); kept mounted while the list shows, so its period survives. */
   report: ReactNode;
-  /** The report's period field: in the header, opposite the title, while the report tab shows. */
+  /** The report's period field: in the header, opposite the title, in New client's place while the report tab shows. */
   period: ReactNode;
   tab: ClientsTab; onTab: (tab: ClientsTab) => void;
   dialog: ClientDialog | null; edit: ClientEdit; onEdit: (patch: Partial<ClientEdit>) => void; dialogError: string | null; busy: boolean;
@@ -87,17 +87,20 @@ export interface ClientsPanelViewProps {
   deleting: ClientListItem | null; onDelete: (c: ClientListItem) => void; onDeleteClose: () => void; onConfirmDelete: () => void;
 }
 
-/** The clients page, pure over its props: its head with New client, the list tab (each row with its actions) and the report tab. */
+/** The clients page, pure over its props: its head (New client, or the period on the report tab), the list tab — its intro,
+ * then each client with its actions — and the report tab. */
 export function ClientsPanelView(p: ClientsPanelViewProps) {
   const t = useTranslations("clients");
   const label: Record<ClientsTab, string> = { clients: t("tabClients"), report: t("tabReport") };
   const editing = p.dialog?.mode === "edit" ? p.dialog.client : null;
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} description={t("intro")} actions={<>{p.tab === "report" && p.period}<Button type="button" onClick={p.onNew}><Plus />{t("new")}</Button></>} />
+      {/* The header carries what the shown tab acts with: New client over the list, the period over the report. */}
+      <PageHeader title={t("title")} actions={p.tab === "report" ? p.period : <Button type="button" onClick={p.onNew}><Plus />{t("new")}</Button>} />
       <LineTabs value={p.tab} onValueChange={(v) => p.onTab(v as ClientsTab)} className="gap-6">
         <LineTabsList>{CLIENTS_TABS.map((k) => <LineTab key={k} value={k}>{label[k]}</LineTab>)}</LineTabsList>
-        <LineTabsContent value="clients">
+        <LineTabsContent value="clients" className="space-y-4">
+          <p className="text-sm text-muted-foreground">{t("intro")}</p>
           {p.failed ? <Alert variant="destructive"><AlertTitle>{t("loadFailed")}</AlertTitle></Alert>
             : p.data === null ? <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
             : <ClientsTable clients={p.data.clients} ownerLast4={p.data.owner_key_last4} onEdit={p.onOpenEdit} onDelete={p.onDelete} />}

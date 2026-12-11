@@ -70,6 +70,16 @@ describe("ClientsPanelView", () => {
     expect(html).toMatch(/<h1[^>]*>Clients<\/h1>/);
     expect(html.indexOf(en.clients.new)).toBeLessThan(html.indexOf('role="tablist"'));
   });
+  it("carries the page's intro inside the clients tab, not under the title", () => {
+    const html = wrap(<ClientsPanelView {...view()} />);
+    const intro = en.clients.intro.split(".")[0];
+    expect(html.indexOf(intro)).toBeGreaterThan(html.indexOf('role="tabpanel"'));
+    expect(wrap(<ClientsPanelView {...view({ tab: "report" })} />)).not.toContain(intro);
+  });
+  it("offers New client on the clients tab and hides it on the report tab", () => {
+    expect(wrap(<ClientsPanelView {...view()} />)).toContain(en.clients.new);
+    expect(wrap(<ClientsPanelView {...view({ tab: "report" })} />)).not.toContain(en.clients.new);
+  });
   it("puts the period in the header, opposite the title, only on the report tab", () => {
     const report = wrap(<ClientsPanelView {...view({ tab: "report" })} />);
     expect(report.indexOf("PERIOD")).toBeGreaterThan(report.indexOf("<h1"));
