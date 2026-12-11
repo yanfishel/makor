@@ -11,7 +11,7 @@
   "dashboard": {
     "title": "Dashboard", "extractCta": "Extract a document", "total": "Documents", "last30": "Last 30 days", "mode": "Mode",
     "localMode": "Local", "localHint": "no account, no limits", "byokActive": "Your Anthropic key", "byokHint": "billed by Anthropic", "trialLeft": "Trial left", "ofN": "of {n}", "medianLatency": "Median latency", "cost30": "Cost, 30 days", "costTotal": "{total} total",
-    "byType": "By document type", "byVerdict": "By validation verdict", "recent": "Recent documents", "empty": "No documents yet.",
+    "byType": "By document type", "byClient": "By client", "otherClients": "Other clients", "byVerdict": "By validation verdict", "recent": "Recent documents", "empty": "No documents yet.",
     "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colRegistries": "Registries", "colStatus": "Status", "colBackend": "Engine", "colSource": "Source", "colLatency": "Latency", "colTokens": "Tokens in / out", "colCost": "Cost",
     "unlimited": "Unlimited", "unlimitedHint": "on the server's Anthropic key",
     "keyRequired": "Key required", "keyRequiredHint": "add your Anthropic key in settings",

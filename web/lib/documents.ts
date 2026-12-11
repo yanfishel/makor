@@ -116,7 +116,13 @@ export interface DashboardStats {
   costUsd: { last30Days: number | null; total: number | null };
   byType: { key: string; n: number }[];
   byVerdict: { key: string; n: number }[];
+  /** An owner's dashboard only (`clientId: "*"`): successful documents per client — "own", or a client's id with its
+   * name (a deleted client's too, its history stays) — largest first. Empty for one scope. */
+  byClient: { key: string; n: number; name: string | null; deleted: boolean }[];
 }
+
+/** What a dashboard counts: one scope, or an owner's own documents and every client's (`clientId: "*"`). */
+export type StatsScope = Scope | { userId: string; clientId: "*" };
 
 /** Whose documents a query sees: a user's own (clientId null) or one of their clients' (clientId set). */
 export interface Scope { userId: string; clientId: string | null }
@@ -250,8 +256,9 @@ export function usageSummary(db: Db, scope: Scope, windowMs: number, now: Date =
 }
 
 /** Dashboard aggregates: type/verdict breakdown and median latency use successful (status=200) rows only. */
-export function dashboardStats(db: Db, scope: Scope, now: Date = new Date()): DashboardStats {
-  const ok = and(scopeWhere(scope), eq(documents.status, 200));
+export function dashboardStats(db: Db, scope: StatsScope, now: Date = new Date()): DashboardStats {
+  const whose = scope.clientId === "*" ? eq(documents.userId, scope.userId) : scopeWhere(scope);
+  const ok = and(whose, eq(documents.status, 200));
   const since30 = new Date(now.getTime() - 30 * 86400000).toISOString();
   const group = (col: typeof documents.docType | typeof documents.verdict) => db.select({ key: col, n: count() }).from(documents).where(and(ok, isNotNull(col)))
     .groupBy(col).orderBy(desc(count()), col).all().map((r) => ({ key: String(r.key), n: r.n }));
@@ -267,8 +274,13 @@ export function dashboardStats(db: Db, scope: Scope, now: Date = new Date()): Da
   const cost = (where: ReturnType<typeof and>) => db.select({ s: sql<number | null>`sum(${documents.costUsd})` }).from(documents).where(where).get()?.s ?? null;
   return {
     costUsd: { last30Days: cost(and(priced, gte(documents.createdAt, since30))), total: cost(priced) },
-    total: db.select({ n: count() }).from(documents).where(scopeWhere(scope)).get()?.n ?? 0,
-    last30Days: db.select({ n: count() }).from(documents).where(and(scopeWhere(scope), gte(documents.createdAt, since30))).get()?.n ?? 0,
+    total: db.select({ n: count() }).from(documents).where(whose).get()?.n ?? 0,
+    last30Days: db.select({ n: count() }).from(documents).where(and(whose, gte(documents.createdAt, since30))).get()?.n ?? 0,
     medianLatencyMs: median, byType: byFamily(), byVerdict: group(documents.verdict),
+    byClient: scope.clientId !== "*" ? [] : db.select({ clientId: documents.clientId, name: clients.name, deletedAt: clients.deletedAt, n: count() })
+      .from(documents).leftJoin(clients, and(eq(clients.id, documents.clientId), eq(clients.ownerId, scope.userId))).where(ok)
+      .groupBy(documents.clientId).all()
+      .map((r) => ({ key: r.clientId ?? "own", n: r.n, name: r.clientId ? r.name : null, deleted: Boolean(r.clientId && r.deletedAt) }))
+      .sort((a, b) => b.n - a.n || a.key.localeCompare(b.key)),
   };
 }

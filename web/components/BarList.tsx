@@ -4,6 +4,15 @@ import { cn } from "@/lib/utils";
 
 export interface BarRow { key: string; n: number }
 
+export const OTHERS_KEY = "__others__";
+
+/** At most `limit` rows: the first `limit - 1` as they are, the rest summed into one `OTHERS_KEY` row — a long list
+ * (an owner's many clients) keeps the card's height. Rows arrive largest first. */
+export function capRows(rows: BarRow[], limit: number): BarRow[] {
+  if (rows.length <= limit) return rows;
+  return [...rows.slice(0, limit - 1), { key: OTHERS_KEY, n: rows.slice(limit - 1).reduce((s, r) => s + r.n, 0) }];
+}
+
 export function barWidths(rows: BarRow[]): number[] {
   const max = Math.max(0, ...rows.map((r) => r.n));
   return rows.map((r) => (max === 0 ? 0 : Math.round((r.n / max) * 100)));

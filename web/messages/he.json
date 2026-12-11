@@ -11,7 +11,7 @@
   "dashboard": {
     "title": "לוח בקרה", "extractCta": "חילוץ נתונים ממסמך", "total": "מסמכים", "last30": "30 הימים האחרונים", "mode": "מצב",
     "localMode": "מקומי", "localHint": "ללא חשבון, ללא מגבלות", "byokActive": "מפתח Anthropic שלך", "byokHint": "החיוב דרך Anthropic", "trialLeft": "נותר בניסיון", "ofN": "מתוך {n}", "medianLatency": "חציון זמן תגובה", "cost30": "עלות, 30 יום", "costTotal": "סה\"כ {total}",
-    "byType": "לפי סוג מסמך", "byVerdict": "לפי תוצאת אימות", "recent": "מסמכים אחרונים", "empty": "אין עדיין מסמכים.",
+    "byType": "לפי סוג מסמך", "byClient": "לפי לקוח", "otherClients": "לקוחות אחרים", "byVerdict": "לפי תוצאת אימות", "recent": "מסמכים אחרונים", "empty": "אין עדיין מסמכים.",
     "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colRegistries": "מאגרים", "colStatus": "סטטוס", "colBackend": "מנוע", "colSource": "מקור", "colLatency": "זמן תגובה", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
     "unlimited": "ללא הגבלה", "unlimitedHint": "על מפתח ה-Anthropic של השרת",
     "keyRequired": "נדרש מפתח", "keyRequiredHint": "הוסיפו מפתח Anthropic בהגדרות",
