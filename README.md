@@ -308,6 +308,7 @@ curl -s -X POST https://<your host>/api/v1/extract \
 | `DELETE /api/v1/documents` · `/:id` | Delete stored results |
 | `GET /api/v1/usage` | Mode, trial counters, totals |
 | `GET /api/v1/registries/search` | Search the registries by number, account or name |
+| `GET /api/v1/rates` · `/:source` | Exchange rates per source: JSON, or the source's own XML file (`?format=xml`) |
 | `GET` · `PATCH /api/v1/settings` | Read and change the key owner's settings |
 
 ```json
@@ -385,7 +386,7 @@ cd engine && ../.venv/bin/python scripts/eval.py ../samples --url http://127.0.0
 
 ```
 engine/   FastAPI extraction engine — app/ (pipeline, readers, validation), tests/, scripts/
-web/      Next.js app — app/ routes, components/, lib/ (handlers, registries, db), messages/ en + he
+web/      Next.js app — app/ routes, components/, lib/ (handlers, registries, rates, db), messages/ en + he
 deploy/   Caddyfile
 .github/  workflows: tests on every PR and push, images + deploy on a published release, Claude review on a label
 scripts/  run.sh, stop.sh

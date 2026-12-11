@@ -204,14 +204,16 @@ skipped. `GET /api/v1/registries/search` (`handleApiRegistriesSearch`) runs the 
 query, not metered, nothing logged.
 
 `/app/rates` (every signed-in user) shows the exchange-rate sources (`lib/rates/`), one `LineTabs`
-tab each: what a row's `rate` means (`direction`, `base`), the source's own `last_update`, when Makor
-fetched it, a current / stale / failed / not-loaded chip (`rateState`, `rateSourceTone`), the last
-error, and the rows in file order with the country's flag before each code (`lib/rates/flags.ts`
-→ flag-icons classes; the CSS is imported by the page; no flag for crypto, metals, multi-country
-units). Per source: JSON (a dialog with the API answer, `sourceJson`), JSON file and XML file
-(`/api/v1/rates/:source?format=…&download=1`, authenticated by the session). A never-loaded source
-shows an empty state with the admin's link to Settings → Rates, and its last error when it tried
-and failed. The providers are credited under the tabs.
+tab each. Per source: line 1 — what a row's `rate` means (`direction`, `base`) and a current /
+stale / failed / not-loaded chip (`rateState`, `rateSourceTone`); line 2 — the source's own
+`last_update`, when Makor fetched it, the row count; on the right — JSON (a dialog with the API
+answer, `sourceJson`) and Download (JSON / XML: `/api/v1/rates/:source?format=…&download=1`,
+authenticated by the session). Then the last error and the rows in file order, the country's flag
+before each code (`lib/rates/flags.ts` → flag-icons classes, the CSS imported by the page) for the
+fiat sources only (`RateSourceDef.flags`: crypto tickers reuse currency codes); a fiat code without
+a flag (XAF, metals, the SDR) keeps an empty slot. A never-loaded source shows an empty state with
+the admin's link to Settings → Rates, and its last error when it tried and failed. The providers
+and flag-icons are credited under the tabs.
 
 ## The extract page
 
@@ -298,9 +300,11 @@ REFRESH_RUNNING` if one is already going. `registriesDeps()` in `lib/read-deps.t
 their deps (the registries database plus the fetch client).
 
 `lib/rates-handlers.ts`: `GET /api/v1/rates` and `GET /api/v1/rates/:source` for any principal,
-client keys included, on their own budget; `GET /api/admin/rates`, `PATCH /api/admin/rates/:source`
-(`enabled` / `cron` / `url`, all validated before anything is saved: `400 INVALID_CRON`,
-`INVALID_URL`, `INVALID_BODY`) and `POST /api/admin/rates/refresh` (`{source?}`, `409
+client keys included, on their own budget — the latter `?format=xml` (the stored file written back by
+`ratesXml`), `download=1` (`Content-Disposition`), another format `400 INVALID_FORMAT`; `GET
+/api/admin/rates`, `PATCH /api/admin/rates/:source` (`enabled` / `cron` / `url`, `url: null` back to
+the default, all validated before anything is saved: `400 INVALID_CRON`, `INVALID_URL`,
+`INVALID_BODY`) and `POST /api/admin/rates/refresh` (`{source?}`, `409
 RATES_REFRESH_RUNNING` while that source runs) behind `requireAdmin`. A saved setting re-arms that
 source's timer (`deps.rearm`). `ratesDeps()` / `ratesAdminDeps()` build their deps.
 
@@ -618,11 +622,11 @@ not fetched and says so — so Makor itself calls no rate provider: the paid and
 are polled by currency alone. The address is deployment config, never in the code. `parseRatesXml` checks a file before
 anything is stored — well-formed, the source's row element, a `LAST_UPDATE` in the source's form
 (Israeli wall time, converted to UTC — in the autumn hour the clock reads twice, the reading
-nearest before the fetch wins; `boi` prints the rate date), every code / `UNIT` (a
-positive integer, `boi` prints 100 for JPY) / `RATE` (finite, positive) valid, at least the
-source's minimum of rows — and `refreshRateSource` also refuses a `LAST_UPDATE` older than the
+nearest before the fetch wins; `boi` prints the rate date), a real date and time, every code / `UNIT` (a
+positive integer, `boi` prints 100 for JPY) / `RATE` (a plain decimal with an optional exponent,
+positive) valid, at least the source's minimum of rows — and `refreshRateSource` also refuses a `LAST_UPDATE` older than the
 stored one (a URL change sets `baseline_reset`, which skips that check once). A failure records `error` and keeps the rows and
-`fetched_at`; the error never names the URL. A good file replaces the rows in one transaction.
+`fetched_at`; the error never names the URL and quotes at most 40 characters of the file. A good file replaces the rows in one transaction.
 **Schedule:** `MAKOR_RATES_SCHEDULE=on` makes `instrumentation.ts` arm `lib/rates/schedule.ts`
 once per process — one `setTimeout` per enabled source aimed at its mask's next run on the
 `Asia/Jerusalem` clock (croner computes the instant, never owns a timer), re-armed from the due
@@ -711,7 +715,8 @@ extracts through that key, checks that neither the owner's key nor the client ke
 result and that the client key gets `403` on the settings, finds the document in the client's report
 and deletes the client (its key then answers `401`); both skip when the folder is empty or absent; `registries.spec.ts` only renders the search page and the settings tab, and never
 presses "Refresh all" (that would download the live registries); `rates.spec.ts` likewise renders
-the rates page and tab and reads `GET /api/v1/rates` with a fresh key, never refreshing.
+the rates page and the tab (opening and cancelling one source's dialog) and, with a fresh key, reads
+`GET /api/v1/rates` and checks `404 UNKNOWN_SOURCE` and `400 INVALID_FORMAT`, never refreshing.
 
 `next build` type-checks only what the app imports, so `npm run typecheck` is the one that
 sees the tests. Several tests are guards rather than unit tests, and a change that trips one
