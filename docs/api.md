@@ -250,8 +250,12 @@ An Israeli passport:
 - **`not_a_document`** (HTTP 200, `fields: {}`) — no supported document on the page;
   `regions[]` lists what was seen as `skipped`. `other` appears in `regions[]` only.
 - **Fields per type** — a `foreign_passport` carries Latin names, passport number,
-  nationality, sex and dates, no Hebrew names or Israeli ID. A `disability_card` carries names
-  in both scripts, `id_number`, `file_number` and `date_of_expiry`.
+  nationality, sex and dates, no Hebrew names or Israeli ID. An `israeli_drivers_license`
+  carries names in both scripts, `id_number`, the birth, issue and expiry dates, and the
+  licence's own three: `license_number` (field 4d), `address` (field 8, one line as printed,
+  a plain string — unlike the sefach's structured address) and `categories` (field 9,
+  upper-case, comma-separated). A `disability_card` carries names in both scripts,
+  `id_number`, `file_number` and `date_of_expiry`.
 - **Dates** are ISO everywhere; a `disability_card`'s `date_of_expiry` is an ISO month
   (`2031-03`).
 - **`validation.overall`** — `verified` / `partial` / `unverified` / `mismatch`. Documents
