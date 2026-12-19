@@ -11,12 +11,14 @@ export function getSettings(db: Db, userId: string): UserSettingsRow {
 }
 
 export const MODEL_CHOICES = [
-  { id: "claude-opus-5", label: "Claude Opus 5", recommended: true },
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", recommended: true },
+  { id: "claude-fable-5-2", label: "Claude Fable 5.2", recommended: true },
+  { id: "claude-opus-5", label: "Claude Opus 5", recommended: false },
   { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", recommended: false },
   { id: "claude-sonnet-5", label: "Claude Sonnet 5", recommended: false },
   { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", recommended: false },
 ] as const;
-export const DEFAULT_CLOUD_MODEL = "claude-opus-5";
+export const DEFAULT_CLOUD_MODEL = "claude-opus-5-5";
 export const isAllowedCloudModel = (id: string) => MODEL_CHOICES.some((m) => m.id === id);
 
 function upsert(db: Db, userId: string, patch: Partial<Omit<UserSettingsRow, "userId">>, now: Date): UserSettingsRow {

@@ -31,7 +31,7 @@ gh release create v1.2.0 --generate-notes   # deploys: a published (non-pre-)rel
 
 # engine — from engine/
 ../.venv/bin/uvicorn app.main:app --reload --port 8000        # open when MAKOR_ENGINE_SECRET is empty
-curl -X POST localhost:8000/extract -F "file=@doc.jpg" [-H "X-Engine-Secret: …"] [-H "X-Backend: anthropic" -H "X-Model: claude-opus-5" -H "X-Anthropic-Key: sk-ant-…"]
+curl -X POST localhost:8000/extract -F "file=@doc.jpg" [-H "X-Engine-Secret: …"] [-H "X-Backend: anthropic" -H "X-Model: claude-opus-5-5" -H "X-Anthropic-Key: sk-ant-…"]
 curl -sN -X POST localhost:8000/extract -H "Accept: application/x-ndjson" -F "file=@doc.jpg"   # events: page, regions, classified, triage, reading, read, note, done|error
 ../.venv/bin/pytest tests/ -q && ../.venv/bin/ruff check .    # unit tests (no model calls) + lint; test_layering.py enforces the import tiers
 # maintainer only — the next three need the git-ignored samples/ corpus, which is not published
