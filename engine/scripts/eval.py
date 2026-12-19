@@ -23,12 +23,37 @@ import httpx
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".pdf"}
 
 
+def summarize_usage(data: dict) -> dict[str, dict[str, int]]:
+    """Calls and tokens per model, from a response's usage[]."""
+    models: dict[str, dict[str, int]] = {}
+    for entry in data.get("usage") or []:
+        row = models.setdefault(entry.get("model") or "?", {"calls": 0, "input": 0, "output": 0})
+        row["calls"] += 1
+        row["input"] += entry.get("input_tokens") or 0
+        row["output"] += entry.get("output_tokens") or 0
+    return models
+
+
+def format_models_line(models: dict[str, dict[str, int]]) -> str:
+    if not models:
+        return ""
+    parts = [
+        f"{name} {row['calls']} call{'s' if row['calls'] != 1 else ''} {row['input']}/{row['output']} tok"
+        for name, row in sorted(models.items())
+    ]
+    return "model calls (the classifier's thumbnail call included, not documents): " + "; ".join(parts)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="folder with document photos")
     parser.add_argument("--url", default="http://127.0.0.1:8000", help="engine base URL")
     parser.add_argument("--secret", default=os.environ.get("MAKOR_ENGINE_SECRET", ""),
                         help="X-Engine-Secret (defaults to $MAKOR_ENGINE_SECRET)")
+    parser.add_argument("--backend", choices=("ollama", "anthropic"), default=None,
+                        help="sent as X-Backend (default: the engine's)")
+    parser.add_argument("--model", default=None,
+                        help="sent as X-Model, a model id (default: the engine's)")
     parser.add_argument("--json-out", type=Path, default=None, help="dump raw responses to a JSON file")
     args = parser.parse_args()
 
@@ -38,7 +63,12 @@ def main() -> int:
         return 1
 
     headers = {"X-Engine-Secret": args.secret} if args.secret else {}
+    if args.backend:
+        headers["X-Backend"] = args.backend
+    if args.model:
+        headers["X-Model"] = args.model
     verdicts: dict[str, int] = {}
+    model_totals: dict[str, int] = {}
     low_confidence: dict[str, int] = {}
     raw_results = {}
     total_seconds = 0.0
@@ -94,6 +124,12 @@ def main() -> int:
                     parts.append(sefach["marital_status_code"])
                 sefach_note = f"  +sefach ({', '.join(parts)})"
             print(f"{marker} {path.name}: {data['document_type']} → {verdict} [{elapsed:.1f}s]{shaky_note}{sefach_note}")
+            models = summarize_usage(data)
+            line = format_models_line(models)
+            if line:
+                print(f"    {line}")
+            for name, row in models.items():
+                model_totals[name] = model_totals.get(name, 0) + row["calls"]
 
     print("\n=== Summary ===")
     total = len(images)
@@ -102,6 +138,8 @@ def main() -> int:
             print(f"  {verdict:11} {verdicts[verdict]:3}  ({100 * verdicts[verdict] / total:.0f}%)")
     if total:
         print(f"  avg latency  {total_seconds / max(total - verdicts.get('error', 0), 1):.1f}s/doc")
+    if model_totals:
+        print("  model calls: " + ", ".join(f"{m} {n}" for m, n in sorted(model_totals.items())))
     if micr_parsed:
         print(f"  MICR parsed  {micr_parsed:3}")
     if low_confidence:

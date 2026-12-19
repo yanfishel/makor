@@ -35,7 +35,7 @@ curl -X POST localhost:8000/extract -F "file=@doc.jpg" [-H "X-Engine-Secret: …
 curl -sN -X POST localhost:8000/extract -H "Accept: application/x-ndjson" -F "file=@doc.jpg"   # events: page, regions, classified, triage, reading, read, note, done|error
 ../.venv/bin/pytest tests/ -q && ../.venv/bin/ruff check .    # unit tests (no model calls) + lint; test_layering.py enforces the import tiers
 # maintainer only — the next three need the git-ignored samples/ corpus, which is not published
-../.venv/bin/python scripts/eval.py ../samples --url http://127.0.0.1:8000 --json-out /tmp/new.json   # corpus run, ≈20–25 min on Ollama: run it detached (nohup) and tail the log
+../.venv/bin/python scripts/eval.py ../samples --url http://127.0.0.1:8000 [--backend … --model …] --json-out /tmp/new.json   # corpus run, ≈20–25 min on Ollama: run it detached (nohup) and tail the log
 ../.venv/bin/python scripts/diff_eval.py /tmp/old.json /tmp/new.json [--only FILE …]             # field-by-field diff of two runs
 V="$(git rev-parse --show-toplevel)/.venv"; git worktree add --detach /tmp/makor-base main && (cd /tmp/makor-base/engine && MAKOR_ENGINE_SECRET= "$V/bin/uvicorn" app.main:app --port 8001)   # the OLD code for an A/B, open (eval.py --secret "")
 ../.venv/bin/python scripts/history_scan.py --repo ..         # real-looking IDs/values in history + tree; must be clean before every push
