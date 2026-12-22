@@ -7,6 +7,7 @@ import pytest
 
 from app import config, pipeline, reading
 from app.reading import RunOptions
+from app.schemas import IdReread
 
 
 def test_from_config_mirrors_the_env_defaults(monkeypatch):
@@ -137,7 +138,7 @@ def test_anthropic_parse_forwards_the_request_key_and_model(monkeypatch):
     async def parse(**kwargs):
         parse_calls.append(kwargs)
         # parsed_output must not be None: an unparsed answer is a truncation (ExtractionError).
-        return SimpleNamespace(stop_reason="end_turn", stop_details=None, usage=None, parsed_output=SimpleNamespace())
+        return SimpleNamespace(stop_reason="end_turn", stop_details=None, usage=None, parsed_output=IdReread(id_number=None))
 
     def fake_get_client(api_key=None):
         client_calls.append(api_key)
@@ -147,7 +148,7 @@ def test_anthropic_parse_forwards_the_request_key_and_model(monkeypatch):
     opts = RunOptions(backend="anthropic", model="claude-sonnet-5", api_key="sk-ant-user", effort="")
     opts_token = reading._options.set(opts)
     try:
-        asyncio.run(reading.backend_anthropic._anthropic_parse("img", "sys", "user", pipeline.DocumentExtraction))
+        asyncio.run(reading.backend_anthropic._anthropic_parse("img", "sys", "user", IdReread))
     finally:
         reading._options.reset(opts_token)
     assert client_calls == ["sk-ant-user"]

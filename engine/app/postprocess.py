@@ -49,6 +49,14 @@ def passport_type_from_mrz(mrz_lines: list[str] | None) -> str | None:
 
 # --------------------------------------------------------------------------- post-processing
 
+def normalize_categories(value: str | None) -> str | None:
+    """A licence's vehicle categories as the API publishes them: upper case, comma-separated.
+    Models separate them with commas, semicolons or spaces; no category code has a space."""
+    if value is None:
+        return None
+    return ", ".join(part.upper() for part in re.split(r"[,;\s]+", value) if part) or None
+
+
 def postprocess(doc: DocumentExtraction, anchors: dict, printed: frozenset[str] = frozenset()) -> DocumentExtraction:
     carried = CARRIED_FIELDS.get(doc.document_type, None)
     gated = GATED_BY_LABEL.get(doc.document_type, {})
@@ -57,8 +65,8 @@ def postprocess(doc: DocumentExtraction, anchors: dict, printed: frozenset[str] 
         f.value = strip_niqqud(f.value)
         if name in ("date_of_birth", "date_of_issue", "date_of_expiry"):
             f.value = normalize_date(f.value)
-        if name == "categories" and f.value is not None:
-            f.value = ", ".join(part.strip().upper() for part in f.value.replace(";", ",").split(",") if part.strip()) or None
+        if name == "categories":
+            f.value = normalize_categories(f.value)
         if name in _HEBREW_NAME_FIELDS and f.value and not _hebrew_core(f.value):
             # Israeli documents print Arabic beside every Hebrew label; a Hebrew name
             # field with no Hebrew letter in it is the wrong line (seen: the Arabic transliteration of the surname).

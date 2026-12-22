@@ -14,7 +14,14 @@ from ..cropping import CROP_MIN_DIM, Frame, encode_floor
 from ..doctypes import LABEL_TO_TYPE
 from ..errors import ConfigurationError, ExtractionError
 from ..imaging import encode_jpeg
-from ..postprocess import ID_DIGITS, PASSPORT_TYPES, passport_type_from_mrz, postprocess_cheque, postprocess_sefach
+from ..postprocess import (
+    ID_DIGITS,
+    PASSPORT_TYPES,
+    normalize_categories,
+    passport_type_from_mrz,
+    postprocess_cheque,
+    postprocess_sefach,
+)
 from ..schemas import (
     CHEQUE_TYPES,
     AnthropicPageExtraction,
@@ -27,7 +34,7 @@ from ..schemas import (
 from . import RegionOutcome, _log_usage, _options, current_options
 from .backend_ollama import sefach_to_document
 from .prompts import CHEQUE_SYSTEM_PROMPT, ID_REREAD_ASK, ID_REREAD_PROMPT, SEFACH_SYSTEM_PROMPT, SYSTEM_PROMPT
-from .schemas_flat import _CHEQUE_PHRASE, _TYPE_HINTS, T
+from .schemas_flat import _CHEQUE_PHRASE, _TYPE_HINTS, T, flat_schema_for, widen
 
 _client: anthropic.AsyncAnthropic | None = None
 
@@ -68,13 +75,20 @@ async def _anthropic_parse(
     classifier's own model); `effort` is the request's own by default, an explicit level
     for this call, or None to send no output_config at all. Whatever is asked, a model that
     rejects `effort` (config.supports_effort — Haiku answers 400) is sent none: the user
-    picks the model in settings, so this is the one place that sees every call's model."""
+    picks the model in settings, so this is the one place that sees every call's model.
+
+    A schema with `{value, confidence}` fields is sent flat (schemas_flat.flat_schema_for:
+    plain values plus one uncertain_fields list) and widened back, so callers still get
+    `schema`. The wrappers were about half of the JSON a read wrote — half its billed
+    output — for the same values; an uncertain field comes back "medium", as on Ollama."""
     opts = current_options()
     chosen = model or opts.model
     level = opts.effort if effort == "request" else effort
     if not config.supports_effort(chosen):
         level = None
     extra: dict = {"output_config": {"effort": level}} if level else {}
+    wrapped = any(info.annotation is ExtractedField for info in schema.model_fields.values())
+    sent = flat_schema_for(schema, None, None) if wrapped else schema
     response = await get_client(opts.api_key).messages.parse(
         model=chosen,
         max_tokens=max_tokens,
@@ -89,7 +103,7 @@ async def _anthropic_parse(
                 ],
             }
         ],
-        output_format=schema,
+        output_format=sent,
     )
     usage = getattr(response, "usage", None)
     _log_usage(
@@ -110,7 +124,7 @@ async def _anthropic_parse(
         # A max_tokens stop leaves nothing parsed; without this the caller trips over
         # None attributes and the request answers 500 instead of the upstream 502.
         raise ExtractionError(f"model output truncated ({response.stop_reason})")
-    return response.parsed_output
+    return widen(response.parsed_output, schema) if wrapped else response.parsed_output
 
 
 async def read_frame_anthropic(frame: Frame) -> RegionOutcome:
@@ -168,6 +182,7 @@ async def _extract_anthropic(
     mrz_type = passport_type_from_mrz(page.mrz_lines)
     if mrz_type and page.document_type in PASSPORT_TYPES and page.document_type != mrz_type:
         page = page.model_copy(update={"document_type": mrz_type})  # the issuing state decides, no extra call
+    page.categories.value = normalize_categories(page.categories.value)  # a rule, not the model's separator
     sefach = cheque = None
     if page.document_type == "teudat_zehut_sefach" or page.sefach_present:
         sefach = await _sefach_anthropic(

@@ -327,7 +327,7 @@ The full reference — every field, limit, error code and a cheque example — i
 
 | Backend | Model | Cost / document | When |
 |---|---|---|---|
-| `anthropic` | `claude-opus-5-6` (cloud default) | ≈ $0.025 (corpus mean) | about a quarter cheaper than Opus 5.5 and nearly twice as fast; recommended |
+| `anthropic` | `claude-opus-5-6` (cloud default) | ≈ $0.02 (corpus mean) | less than two thirds of Opus 5.5's cost and twice as fast; recommended |
 | `anthropic` | `claude-fable-5-2` | ≈ $0.053 (corpus mean) | the most accurate and most stable run to run, about twice Opus 5.6's cost; recommended |
 | `anthropic` | `claude-opus-5-5` | ≈ $0.035 (corpus mean) | the previous default |
 | `anthropic` | `claude-sonnet-5-6` | ≈ $0.017 (corpus mean) | the cheapest model that passes the MRZ and ID checks; can miss a passport's date of issue |
