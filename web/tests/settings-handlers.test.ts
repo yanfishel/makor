@@ -58,7 +58,7 @@ describe("settings handlers", () => {
   it("engine health passthrough and GET settings shape", async () => {
     const { deps } = setup("none");
     expect(await (await handleEngineHealth(new Request("http://x"), deps)).json()).toMatchObject({ backend: "ollama" });
-    expect(await (await handleGetSettings(new Request("http://x"), deps)).json()).toMatchObject({ has_anthropic_key: false, default_model: "claude-opus-5-5" });
+    expect(await (await handleGetSettings(new Request("http://x"), deps)).json()).toMatchObject({ has_anthropic_key: false, default_model: "claude-opus-5-6" });
   });
   it("none mode: local_model accepted, cleared with null, rejected when not a string", async () => {
     const { deps } = setup("none");

@@ -31,8 +31,9 @@ def test_default_model_per_backend(monkeypatch):
     monkeypatch.setattr(config, "BACKEND", "ollama")
     monkeypatch.setattr(config, "MODEL", "qwen3-vl:30b-instruct")
     assert config.default_model("ollama") == "qwen3-vl:30b-instruct"
-    assert config.default_model("anthropic") == "claude-opus-5-5"
-    assert config.supports_effort("claude-opus-5-5") and config.supports_effort("claude-fable-5-2")
+    assert config.default_model("anthropic") == "claude-opus-5-6"
+    for model in ("claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2"):
+        assert config.supports_effort(model)
 
 
 def test_classifier_model_defaults_to_the_backend_model(monkeypatch):

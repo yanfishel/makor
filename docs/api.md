@@ -55,7 +55,7 @@ its owner's settings through `/api/v1/settings`.
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/api/v1/extract` | Multipart `file` → the [response](#response-shape) plus `meta`: `document_id`, `mode`, `trial_remaining`, `backend`, `model`. Optional multipart `check_registries` — lower-case `true` / `false` only — runs or skips the [registries check](#registries-check) for this request, whatever the settings say. Optional multipart `model` — one of the cloud model choices (`claude-opus-5-5`, `claude-fable-5-2`, `claude-opus-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-haiku-4-5`, the settings' `model_choices`) — reads this request with that model instead of the settings' one; it applies only on the anthropic backend, so a self-hosted instance on Ollama or with no backend chosen answers `400 INVALID_MODEL`, as does any other value. A client key cannot read the settings, so this is where it picks a model; the signed-in UI's stream takes the same field. |
+| `POST` | `/api/v1/extract` | Multipart `file` → the [response](#response-shape) plus `meta`: `document_id`, `mode`, `trial_remaining`, `backend`, `model`. Optional multipart `check_registries` — lower-case `true` / `false` only — runs or skips the [registries check](#registries-check) for this request, whatever the settings say. Optional multipart `model` — one of the cloud model choices (`claude-opus-5-6`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-6`, `claude-opus-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-haiku-4-5`, the settings' `model_choices`) — reads this request with that model instead of the settings' one; it applies only on the anthropic backend, so a self-hosted instance on Ollama or with no backend chosen answers `400 INVALID_MODEL`, as does any other value. A client key cannot read the settings, so this is where it picks a model; the signed-in UI's stream takes the same field. |
 | `GET` | `/api/v1/documents?limit=&offset=` | `{ items, total }`, newest first: id, timestamp, status, document type, verdict, mode, source, latency. Never document content. |
 | `GET` | `/api/v1/documents/:id` | The stored result, decrypted — only if *store results* was on for that request (`404 NOT_STORED` otherwise). |
 | `DELETE` | `/api/v1/documents/:id` | Deletes that stored result → `204`. |
@@ -233,12 +233,12 @@ An Israeli passport:
   "sefach": null,
   "registries": null,
   "warnings": [],
-  "model": "anthropic/claude-opus-5-5",
+  "model": "anthropic/claude-opus-5-6",
   "usage": [
-    { "backend": "anthropic", "model": "claude-opus-5-5", "schema_name": "AnthropicPageExtraction",
+    { "backend": "anthropic", "model": "claude-opus-5-6", "schema_name": "AnthropicPageExtraction",
       "input_tokens": 1583, "output_tokens": 214, "cache_read_tokens": 1201, "cache_write_tokens": 0 }
   ],
-  "meta": { "document_id": "0b1c…", "mode": "byok", "trial_remaining": null, "backend": "anthropic", "model": "claude-opus-5-5" }
+  "meta": { "document_id": "0b1c…", "mode": "byok", "trial_remaining": null, "backend": "anthropic", "model": "claude-opus-5-6" }
 }
 ```
 

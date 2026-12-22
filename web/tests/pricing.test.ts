@@ -15,11 +15,15 @@ describe("costUsd", () => {
     expect(costUsd([call({ cache_read_tokens: 1_000_000 })])).toBeCloseTo(0.5, 9);
     expect(costUsd([call({ cache_write_tokens: 1_000_000 })])).toBeCloseTo(6.25, 9);
   });
-  it("prices Sonnet 5.5 cache reads at 5 % of input, not a tenth", () => {
-    expect(costUsd([call({ model: "claude-sonnet-5-5", cache_read_tokens: 1_000_000 })])).toBeCloseTo(2 * 0.05, 9);
+  it("prices Sonnet 5.5 / 5.6 cache reads at 5 % of input, not a tenth", () => {
+    for (const model of ["claude-sonnet-5-5", "claude-sonnet-5-6"]) {
+      expect(costUsd([call({ model, cache_read_tokens: 1_000_000 })])).toBeCloseTo(2 * 0.05, 9);
+    }
   });
-  it("prices Opus 5.5 ($4 / $20, cache read 5 %) and Fable 5.2 ($8 / $40, cache read 2.5 %)", () => {
-    expect(costUsd([call({ model: "claude-opus-5-5", input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_tokens: 1_000_000 })])).toBeCloseTo(4 + 20 + 0.2, 9);
+  it("prices Opus 5.5 / 5.6 ($4 / $20, cache read 5 %) and Fable 5.2 ($8 / $40, cache read 2.5 %)", () => {
+    for (const model of ["claude-opus-5-5", "claude-opus-5-6"]) {
+      expect(costUsd([call({ model, input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_tokens: 1_000_000 })])).toBeCloseTo(4 + 20 + 0.2, 9);
+    }
     expect(costUsd([call({ model: "claude-fable-5-2", input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_tokens: 1_000_000 })])).toBeCloseTo(8 + 40 + 0.2, 9);
   });
   it("sums calls per entry, so a document with two models is priced per model", () => {
