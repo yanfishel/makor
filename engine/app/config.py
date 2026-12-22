@@ -20,12 +20,12 @@ BACKEND = setting("MAKOR_BACKEND", "ollama").lower()
 # NB: the instruct variant, not plain qwen3-vl:8b — the latter defaults to
 # reasoning mode, which is ~10x slower here and can't be disabled ("think":
 # false returns empty content on Ollama 0.32).
-# The cloud default is Opus 5.5: on the corpus it costs about a fifth less than Opus 5 and
-# runs about a fifth faster, with no check-confirmed regression on pages at WARN_DPI or more;
-# below that it lost a card page's sefach (read as unreadable) that Opus 5 and Fable 5.2 read.
-# Fable 5.2 is the most accurate and the most stable run to run, and the fastest of the three,
-# at about a fifth more than Opus 5 — offered as a choice, not the default.
-_DEFAULT_MODELS = {"ollama": "qwen3-vl:8b-instruct", "anthropic": "claude-opus-5-5"}
+# The cloud default is Opus 5.6: on the corpus it costs about a quarter less than Opus 5.5 at
+# the same token prices (it writes fewer output tokens) and runs nearly twice as fast, with no
+# check-confirmed regression and fewer run-to-run differences; it keeps the low-dpi card page's
+# sefach that Opus 5.5 can lose. Fable 5.2 is the most accurate and the most stable run to
+# run, at about twice Opus 5.6's cost — offered as a choice, not the default.
+_DEFAULT_MODELS = {"ollama": "qwen3-vl:8b-instruct", "anthropic": "claude-opus-5-6"}
 MODEL = setting("MAKOR_MODEL", _DEFAULT_MODELS.get(BACKEND, "qwen3-vl:8b"))
 
 # The local models the app offers (settings → "Local model"; GET /models reports which

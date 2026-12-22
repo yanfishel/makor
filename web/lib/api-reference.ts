@@ -105,9 +105,9 @@ export const EXAMPLE_RESPONSE = JSON.stringify({
   regions: [{ label: "document", bbox_2d: [120, 80, 880, 560], document_type: "teudat_zehut", dpi: 300 }],
   sefach: null,
   registries: null,
-  model: "anthropic/claude-opus-5-5",
-  usage: [{ backend: "anthropic", model: "claude-opus-5-5", schema_name: "AnthropicPageExtraction", input_tokens: 1583, output_tokens: 214, cache_read_tokens: 1201, cache_write_tokens: 0 }],
-  meta: { mode: "byok", trial_remaining: null, backend: "anthropic", model: "claude-opus-5-5", document_id: "0b1c…" },
+  model: "anthropic/claude-opus-5-6",
+  usage: [{ backend: "anthropic", model: "claude-opus-5-6", schema_name: "AnthropicPageExtraction", input_tokens: 1583, output_tokens: 214, cache_read_tokens: 1201, cache_write_tokens: 0 }],
+  meta: { mode: "byok", trial_remaining: null, backend: "anthropic", model: "claude-opus-5-6", document_id: "0b1c…" },
 }, null, 2);
 
 /** The landing's response block: the shape in six lines, synthetic values. */

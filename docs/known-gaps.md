@@ -35,13 +35,15 @@ are mostly `verified` / `partial`, and two runs on fax-quality scans are not ide
   check-digit warning fires).
 - Claude Sonnet 5 garbles the spaced ID on a card's face ("1 2345678 2") — its groups
   reordered (an old laminated card's leading zero moved to the next-to-last place) or a digit
-  misread: on two biometric cards it failed the check digit on every run, where Opus 5, Opus 5.5, Sonnet 5.5 and Haiku 5.5 read
+  misread: on two biometric cards it failed the check digit on every run, where Opus 5, Opus 5.5, Opus 5.6, Sonnet 5.5, Sonnet 5.6 and Haiku 5.5 read
   both right on every run. A targeted re-read does not cure it — asked as one string it swaps
   the flanking digits, a misread the check digit cannot see (both ends weigh 1), and even
   asked as three positional groups two independent re-reads agreed on the swap. The answer
   keeps the check-digit warning; identity documents need another model.
-- Claude Opus 5.5 below 150 dpi can return a card page's sefach as unreadable where Opus 5
-  and Fable 5.2 read it; the 150 dpi input guidance already covers it.
+- Claude Opus 5.5 below 150 dpi can return a card page's sefach as unreadable where Opus 5,
+  Opus 5.6 and Fable 5.2 read it; the 150 dpi input guidance already covers it.
+- Claude Sonnet 5.6 leaves a foreign passport's printed date of issue empty where the Opus
+  models read it; the MRZ carries no issue date, so no check catches the gap.
 - The 8B model misreads the Nepali passport's MRZ passport number, so its check digits fail
   (`partial` — dates and sex still match); it reads the Philippine phone photo's printed
   expiry as a 1980 date (`mismatch` against a valid MRZ — the verdict working as meant). The

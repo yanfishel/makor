@@ -148,7 +148,7 @@ read it. Copy [`.env.example`](.env.example); its comments carry the generate co
 | `MAKOR_MASTER_KEY` | generated in `none` | `clerk` | Encrypts stored results and users' and clients' Anthropic keys (`openssl rand -base64 32`) |
 | **Extraction** | | | |
 | `MAKOR_BACKEND` | `anthropic` (compose) · `ollama` (run.sh) | — | Which reader the engine uses; a self-hosted user can switch it in settings |
-| `MAKOR_MODEL` | `claude-opus-5-5` · `qwen3-vl:8b-instruct` | — | The backend's default model; users override it in settings |
+| `MAKOR_MODEL` | `claude-opus-5-6` · `qwen3-vl:8b-instruct` | — | The backend's default model; users override it in settings |
 | `ANTHROPIC_API_KEY` | — | `anthropic` | The service's key. In `clerk` it pays for users' trial documents and for everything the admin and server-key managers run — their clients' documents included, unless a client has its own key; in `none`, whatever runs without a saved key |
 | `MAKOR_CLASSIFY` | `on` | — | `off` reads every detected region without the thumbnail classifier |
 | `MAKOR_CLASSIFIER_MODEL` | `MAKOR_MODEL` | — | Keep the default: a cheaper model classes a stamped cheque as nothing |
@@ -327,9 +327,11 @@ The full reference — every field, limit, error code and a cheque example — i
 
 | Backend | Model | Cost / document | When |
 |---|---|---|---|
-| `anthropic` | `claude-opus-5-5` (cloud default) | ≈ $0.035 (corpus mean) | about a fifth cheaper and faster than Opus 5; recommended |
-| `anthropic` | `claude-fable-5-2` | ≈ $0.053 (corpus mean) | the most accurate and most stable run to run, about a fifth dearer than Opus 5; recommended |
-| `anthropic` | `claude-opus-5` | ≈ $0.045 (corpus mean) | the previous default |
+| `anthropic` | `claude-opus-5-6` (cloud default) | ≈ $0.025 (corpus mean) | about a quarter cheaper than Opus 5.5 and nearly twice as fast; recommended |
+| `anthropic` | `claude-fable-5-2` | ≈ $0.053 (corpus mean) | the most accurate and most stable run to run, about twice Opus 5.6's cost; recommended |
+| `anthropic` | `claude-opus-5-5` | ≈ $0.035 (corpus mean) | the previous default |
+| `anthropic` | `claude-sonnet-5-6` | ≈ $0.017 (corpus mean) | the cheapest model that passes the MRZ and ID checks; can miss a passport's date of issue |
+| `anthropic` | `claude-opus-5` | ≈ $0.045 (corpus mean) | the default before Opus 5.5 |
 | `anthropic` | `claude-sonnet-5-5` | ≈ $0.01 | the fastest cloud model (≈ 2× Opus); its MRZ read can fail the check digits on a foreign passport |
 | `anthropic` | `claude-sonnet-5` | ≈ $0.01 | balanced |
 | `anthropic` | `claude-haiku-4-5` | ≈ $0.004 | high volume |
