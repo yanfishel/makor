@@ -52,6 +52,9 @@ def test_parse_micr_rejects_junk(line):
     ("שבע מאות ש\u05f4ח", "700"),
     ("אלף ש''ח בלבד", "1000"),
     ("אלף ומאה שח בלבד", "1100"),
+    # מאתים is the defective spelling of מאתיים, as common in handwriting as the full one.
+    ("מאתים וחמישים ש\"ח", "250"),
+    ("מאתים אלף ומאה", "200100"),
 ])
 def test_parse_hebrew_amount_reads_cheque_wording(words, expected):
     assert parse_hebrew_amount(words) == Decimal(expected)

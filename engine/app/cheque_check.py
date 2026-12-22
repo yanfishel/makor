@@ -51,7 +51,8 @@ _TENS = {"עשרים": 20, "שלושים": 30, "ארבעים": 40, "חמישים
 _SHEKEL = {"שח", "ש", "שקל", "שקלים", "₪"}
 _AGOROT = {"אגורות", "אגורה", "אג"}
 _FILLERS = {"חדשים", "חדש", "בלבד", "ו"}
-_SCALE = {"מאה", "מאתיים", "מאות", "אלף", "אלפיים", "אלפים"}
+# מאתים is the defective spelling of מאתיים; handwriting uses both.
+_SCALE = {"מאה", "מאתיים", "מאתים", "מאות", "אלף", "אלפיים", "אלפים"}
 
 
 def _tokens(words: str) -> list[str]:
@@ -81,7 +82,7 @@ def parse_hebrew_amount(words: str | None) -> Decimal | None:
             current += _TENS[token]
         elif token == "מאה":
             current += 100
-        elif token == "מאתיים":
+        elif token in ("מאתיים", "מאתים"):
             current += 200
         elif token == "מאות":
             current = (current or 1) * 100
