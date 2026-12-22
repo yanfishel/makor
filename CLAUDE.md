@@ -169,6 +169,8 @@ Invariants (reasoning and thresholds in `docs/engine-pipeline.md`):
   not run must never read as a passed one.**
 - **Both backends are constrained to the same Pydantic schemas** — Anthropic via
   `messages.parse(output_format=…)`, Ollama via `format`. Never parse free-form model text.
+  Both send them flat (`schemas_flat.flat_schema_for` + `widen`): a `{value, confidence}`
+  wrapper per field doubles the JSON a model writes, and output is most of a cloud read's price.
 - **`main.py` is HTTP only**: the secret as a `Depends`, `X-Backend`/`X-Model`/
   `X-Anthropic-Key` into `RunOptions`, one exception→HTTP mapping (`_http_error`) for both
   forms, typed `anthropic.*` exceptions mapped one by one — extend that chain, never catch

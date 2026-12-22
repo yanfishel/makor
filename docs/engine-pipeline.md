@@ -306,7 +306,8 @@ its label is printed, one re-read with the type's own schema — on the old lami
 generic schema left place of birth null every time and the typed schema read it every time
 on the same transcript. `to_document_extraction()` widens to the API shape (uncertain →
 `medium`); `flat_schema_for()` / `widen()` is the generalised pair behind identity and
-cheque schemas. `DocumentExtraction` remains the API/Anthropic schema.
+cheque schemas. The Anthropic path sends the same flat form (section 10); `DocumentExtraction`
+remains the API schema.
 
 ### 3a. A type's layout travels with its own read, never in `SYSTEM_PROMPT`
 
@@ -593,6 +594,16 @@ the API shape, which triggers the sefach follow-up on the same pixels when the f
 unlabelled page holding card + sefach), then the shared merge, sefach selection and
 validation.
 
+`_anthropic_parse` sends each of those schemas flat — `flat_schema_for(schema, None, None)`:
+plain values plus one `uncertain_fields` list, every field kept, no carried-fields narrowing —
+and `widen()`s the answer back, so callers and `usage[].schema_name` still see the API
+schema. The `{value, confidence}` wrappers were about half the JSON a read wrote, and output
+is most of a read's price: flat, a read writes ~40 % fewer output tokens and a document
+costs ~20 % less, with no check-confirmed field change. The price: an uncertain field is
+`medium`, never `low`, as on Ollama. Schemas without wrappers (`IdReread`, `FrameClass`)
+go as they are. What the model no longer formats, code does: the licence's categories are
+normalised to comma-separated (`postprocess.normalize_categories`) on this path too.
+
 The model detector fallback and `rescue_sefach` are Ollama-only; this backend's rescue is
 the ID re-read above. `config.ANTHROPIC_EFFORT` → `output_config.effort`, sent — like the
 classifier's level — only to a model `config.supports_effort` accepts: the check sits in
@@ -609,8 +620,9 @@ never parse free-form model text. The system prompts in `prompts.py` are the ext
 contract; on the Anthropic path they carry `cache_control` — keep them byte-stable (not even
 whitespace) or caching breaks.
 
-Cost at list price with a warm cache: ≈ $0.045 per A4 scan, ≈ $0.02 per single card, ≈ $0.04
-per cheque; output tokens dominate, the 1568 px image costs ~1 300 tokens.
+Cost on Claude Opus 5.6 at list price with a warm cache: ≈ $0.03 per A4 scan (card + sefach),
+≈ $0.015 per single card, ≈ $0.02 per cheque or passport; the image (~1 700 input tokens a read)
+and the output JSON cost about the same.
 
 ## Validation (pure math, zero API calls)
 

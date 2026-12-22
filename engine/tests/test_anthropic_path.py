@@ -12,6 +12,7 @@ from app import config, cropping, pipeline, reading
 from app.errors import ExtractionError
 from app.imaging import encode_jpeg
 from app.reading.backend_anthropic import _anthropic_parse, _extract_anthropic
+from app.reading.schemas_flat import flat_schema_for
 from app.regions import LocalRegion
 from app.schemas import AnthropicPageExtraction, ChequeExtraction, DocumentExtraction, ExtractedField, IdReread, SefachExtraction
 from tests.test_cheque import _image
@@ -128,7 +129,63 @@ def test_effort_is_passed_when_configured(monkeypatch):
     monkeypatch.setattr(config, "ANTHROPIC_EFFORT", "low")
     asyncio.run(_anthropic_parse("img", "sys", "user", DocumentExtraction, model="claude-opus-5"))
     assert sink[0]["output_config"] == {"effort": "low"}
-    assert sink[0]["output_format"] is DocumentExtraction
+    assert sink[0]["output_format"] is flat_schema_for(DocumentExtraction, None, None)
+
+
+def _fake_flat_client(monkeypatch, kwargs_sink: list, answer: dict):
+    """The API answers in the schema it was sent: build that from `answer`."""
+    async def parse(**kwargs):
+        kwargs_sink.append(kwargs)
+        return SimpleNamespace(stop_reason="end_turn", stop_details=None, parsed_output=kwargs["output_format"].model_validate(answer))
+
+    monkeypatch.setattr(
+        reading.backend_anthropic, "get_client", lambda api_key=None: SimpleNamespace(messages=SimpleNamespace(parse=parse))
+    )
+
+
+def _flat_answer(model: type[BaseModel], **given) -> dict:
+    flat = flat_schema_for(model, None, None)
+    answer = {name: [] if name == "uncertain_fields" else None for name in flat.model_fields}
+    answer.update(given)
+    return answer
+
+
+def test_the_model_answers_flat_and_the_caller_gets_the_api_shape(monkeypatch):
+    # The {value, confidence} wrapper per field doubled the JSON the model wrote — about
+    # half of a read's billed output — for the same values. The model now writes plain
+    # values plus one uncertain_fields list; widen() rebuilds the API shape.
+    sink = []
+    answer = _flat_answer(
+        AnthropicPageExtraction, document_type="teudat_zehut", sefach_present=False,
+        id_number="123456782", last_name_he="כהן", uncertain_fields=["last_name_he"],
+    )
+    _fake_flat_client(monkeypatch, sink, answer)
+    page = asyncio.run(_anthropic_parse("img", "sys", "user", AnthropicPageExtraction))
+    sent = sink[0]["output_format"]
+    assert "uncertain_fields" in sent.model_fields
+    assert all(info.annotation is not ExtractedField for info in sent.model_fields.values())
+    assert isinstance(page, AnthropicPageExtraction)
+    assert page.id_number == ExtractedField(value="123456782", confidence="high")
+    assert page.last_name_he == ExtractedField(value="כהן", confidence="medium")
+    assert page.passport_number == ExtractedField(value=None, confidence="high")
+
+
+def test_the_sefach_keeps_its_nested_blocks_through_the_flat_schema(monkeypatch):
+    sink = []
+    child = {"last_name_he": "כהן", "first_name_he": "דן", "id_number": "200000008",
+             "date_of_birth": "2010-01-02", "sex": "M", "confidence": "low"}
+    answer = _flat_answer(SefachExtraction, document_type="teudat_zehut_sefach", id_number="123456782", children=[child])
+    _fake_flat_client(monkeypatch, sink, answer)
+    sefach = asyncio.run(_anthropic_parse("img", "sys", "user", SefachExtraction))
+    assert sefach.id_number.value == "123456782"
+    assert sefach.children[0].id_number == "200000008" and sefach.children[0].confidence == "low"
+
+
+def test_a_schema_without_field_wrappers_is_sent_as_it_is(monkeypatch):
+    sink = []
+    _fake_flat_client(monkeypatch, sink, {"id_number": "123456782"})
+    assert asyncio.run(_anthropic_parse("img", "sys", "user", IdReread)).id_number == "123456782"
+    assert sink[0]["output_format"] is IdReread
 
 
 def test_an_explicit_effort_overrides_the_request_effort(monkeypatch):
@@ -475,3 +532,11 @@ def test_anthropic_retypes_a_passport_by_its_mrz_issuing_state_without_another_c
     assert [s for s, _, _ in calls] == [AnthropicPageExtraction]
     assert result.extraction.document_type == "israeli_passport"
     assert result.extraction.last_name_he.value == "כהן"
+
+
+def test_a_licence_read_on_anthropic_gets_comma_separated_categories(monkeypatch):
+    page = _empty(AnthropicPageExtraction, document_type="israeli_drivers_license", sefach_present=False,
+                  categories=ExtractedField(value="B C1", confidence="high"))
+    _fake_parse(monkeypatch, page)
+    doc, _, _ = asyncio.run(_extract_anthropic("img"))
+    assert doc.categories.value == "B, C1"

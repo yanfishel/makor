@@ -6,7 +6,7 @@ import pytest
 from app.anchors import GATED_BY_LABEL, anchor_id, anchor_labels, anchor_names, anchor_parents, anchor_sex, anchor_type, strip_niqqud
 from app.assemble import merge
 from app.doctypes import PRIORITY
-from app.postprocess import normalize_date, postprocess
+from app.postprocess import normalize_categories, normalize_date, postprocess
 from app.schemas import DocumentExtraction, ExtractedField
 
 
@@ -592,3 +592,12 @@ _TD1 = ["I<UTOD231458907<<<<<<<<<<<<<<<", "7408122F1204159UTO<<<<<<<<<<<6", "ERI
 ])
 def test_passport_type_from_mrz_is_decided_by_the_issuing_state(lines, expected):
     assert passport_type_from_mrz(lines) == expected
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("B, C, E", "B, C, E"), ("B C E", "B, C, E"), ("a1;b", "A1, B"), (" b ", "B"), (" , ", None), (None, None),
+])
+def test_categories_normalise_to_upper_case_comma_separated(raw, expected):
+    # The Anthropic flat schema writes the printed categories space-separated where the
+    # wrapped schema wrote commas; no category code contains a space.
+    assert normalize_categories(raw) == expected
