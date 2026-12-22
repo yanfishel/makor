@@ -7,7 +7,7 @@ const settings = (over: Partial<UserSettingsRow> = {}): UserSettingsRow => ({
   model: null, backend: null, localModel: null, checkRegistries: false, updatedAt: "", ...over,
 });
 const catalogue: EngineCatalogue = {
-  backend: "ollama", default_local: "qwen3-vl:8b-instruct", default_cloud: "claude-opus-5-5",
+  backend: "ollama", default_local: "qwen3-vl:8b-instruct", default_cloud: "claude-opus-5-6",
   models: [{ id: "qwen3-vl:8b-instruct", label: "Qwen3-VL 8B" }, { id: "qwen3-vl:30b-a3b-instruct", label: "Qwen3-VL 30B-A3B" }],
 };
 
@@ -43,12 +43,12 @@ describe("engineLabel", () => {
   it("names the tuned local default even when the engine itself defaults to anthropic", () => {
     const cloudFirst: EngineCatalogue = { ...catalogue, backend: "anthropic" };
     expect(engineLabel({ backend: "ollama", model: null }, cloudFirst)).toEqual({ backend: "ollama", model: "Qwen3-VL 8B" });
-    expect(engineLabel({ backend: null, model: null }, cloudFirst)).toEqual({ backend: "anthropic", model: "Claude Opus 5.5" });
+    expect(engineLabel({ backend: null, model: null }, cloudFirst)).toEqual({ backend: "anthropic", model: "Claude Opus 5.6" });
   });
   it("names the cloud default without asking the engine — the app ships that default itself", () => {
     // A cloud run with nothing chosen was written as "Anthropic" alone until GET /models came
     // back, and the model arrived a beat later under the heading.
-    expect(engineLabel({ backend: "anthropic", model: null }, null)).toEqual({ backend: "anthropic", model: "Claude Opus 5.5" });
+    expect(engineLabel({ backend: "anthropic", model: null }, null)).toEqual({ backend: "anthropic", model: "Claude Opus 5.6" });
   });
   it("lets the engine's own cloud default win over the shipped one", () => {
     const pinned: EngineCatalogue = { ...catalogue, backend: "anthropic", default_cloud: "claude-sonnet-5" };

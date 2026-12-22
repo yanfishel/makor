@@ -22,9 +22,9 @@ describe("settings", () => {
     const d = db();
     setAnthropicKey(d, "u1", "enc", "nt-x");
     const p = publicSettings(getSettings(d, "u1"), "clerk", true);
-    expect(p).toMatchObject({ has_anthropic_key: true, anthropic_key_last4: "nt-x", default_model: "claude-opus-5-5" });
+    expect(p).toMatchObject({ has_anthropic_key: true, anthropic_key_last4: "nt-x", default_model: "claude-opus-5-6" });
     expect(JSON.stringify(p)).not.toContain("enc");
-    expect(p.model_choices.find((m) => m.recommended)?.id).toBe("claude-opus-5-5");
+    expect(p.model_choices.find((m) => m.recommended)?.id).toBe("claude-opus-5-6");
   });
   it("keeps the local model beside the cloud model", () => {
     const d = db();
@@ -35,7 +35,7 @@ describe("settings", () => {
   });
   it("the default cloud model is a recommended choice, and both new models are priced", () => {
     expect(MODEL_CHOICES.find((m) => m.id === DEFAULT_CLOUD_MODEL)?.recommended).toBe(true);
-    for (const model of ["claude-opus-5-5", "claude-fable-5-2"]) {
+    for (const model of ["claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2"]) {
       expect(isAllowedCloudModel(model)).toBe(true);
       expect(costUsd([{ backend: "anthropic", model, schema_name: "X", input_tokens: 1000, output_tokens: 100, cache_read_tokens: 0, cache_write_tokens: 0 }])).not.toBeNull();
     }

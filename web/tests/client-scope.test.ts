@@ -169,7 +169,7 @@ describe("the model field", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toBe("INVALID_MODEL");
-    expect(body.detail).toBe("choose one of: claude-opus-5-5, claude-fable-5-2, claude-opus-5, claude-sonnet-5-5, claude-sonnet-5, claude-haiku-4-5");
+    expect(body.detail).toBe("choose one of: claude-opus-5-6, claude-fable-5-2, claude-opus-5-5, claude-sonnet-5-6, claude-opus-5, claude-sonnet-5-5, claude-sonnet-5, claude-haiku-4-5");
     expect(calls).toHaveLength(0);
     expect(rows(db)[0]).toMatchObject({ status: 400, errorCode: "INVALID_MODEL" });
   });
