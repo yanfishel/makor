@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openDb } from "@/lib/db";
@@ -7,6 +8,8 @@ import { eq } from "drizzle-orm";
 import { apiKeys, clients, users } from "@/lib/db/schema";
 import { hashApiKey } from "@/lib/api-keys";
 import { AuthError, getPrincipal } from "@/lib/auth";
+import { getConfig } from "@/lib/config";
+import { handleCreateKey } from "@/lib/keys-handlers";
 import { recordInvitation } from "@/lib/invitations";
 import { ensureUser, getUser, updateUser } from "@/lib/users";
 import { createApiKey, revokeApiKey } from "@/lib/api-keys";
@@ -23,7 +26,7 @@ function dbWithKey(revoked = false, withUser = true) {
   return db;
 }
 
-const req = (headers: Record<string, string> = {}) => new Request("http://x/api/v1/extract", { method: "POST", headers });
+const req = (headers: Record<string, string> = {}) => new Request("http://x/api/v1/extract", { method: "GET", headers });
 
 describe("getPrincipal", () => {
   it("none mode without a header is the local user", async () => {
@@ -159,5 +162,68 @@ describe("getPrincipal — client key integrity", () => {
     updateUser(db, "other", { role: "manager" });
     db.update(clients).set({ ownerId: "other" }).where(eq(clients.id, client.id)).run();
     await expect(call()).rejects.toMatchObject({ code: "TOKEN_INVALID" });
+  });
+});
+
+describe("getPrincipal — cross-site requests", () => {
+  const SITE = "https://makor.example";
+  const send = (method: string, headers: Record<string, string> = {}) => new Request("http://web:3000/api/keys", { method, headers });
+  const session = (db = dbWithKey()) => ({ db, authMode: "clerk" as const, siteUrl: SITE, adminEmail: "a@example.com", sessionUserId: async () => "user_2abc", userEmails: async () => [{ email: "a@example.com", verified: true }] });
+  const refused = { code: "ORIGIN_FORBIDDEN", status: 403 };
+
+  it.each(["POST", "PUT", "PATCH", "DELETE"])("clerk mode: %s passes from the site and is refused from anywhere else", async (method) => {
+    await expect(getPrincipal(send(method, { origin: SITE }), session())).resolves.toMatchObject({ userId: "user_2abc", via: "session" });
+    for (const origin of ["https://evil.example", "https://test.makor.example", "http://makor.example", "https://makor.example:8443", "https://makor.example.evil.example", "null", ""]) {
+      await expect(getPrincipal(send(method, { origin }), session()), origin).rejects.toMatchObject(refused);
+    }
+  });
+  it("clerk mode: a missing Origin is refused, and a Host that matches a foreign one does not help", async () => {
+    await expect(getPrincipal(send("DELETE"), session())).rejects.toMatchObject(refused);
+    await expect(getPrincipal(send("DELETE", { origin: "https://evil.example", host: "evil.example" }), session())).rejects.toMatchObject(refused);
+  });
+  it("clerk mode: reads are not checked", async () => {
+    for (const method of ["GET", "HEAD", "OPTIONS"]) await expect(getPrincipal(send(method, { origin: "https://evil.example" }), session())).resolves.toMatchObject({ via: "session" });
+  });
+  it("clerk mode: a refused request registers nobody, and a signed-out one is still UNAUTHENTICATED", async () => {
+    const db = dbWithKey();
+    await expect(getPrincipal(send("POST", { origin: "https://evil.example" }), session(db))).rejects.toMatchObject(refused);
+    expect(getUser(db, "user_2abc")).toBeUndefined();
+    await expect(getPrincipal(send("POST"), { ...session(), sessionUserId: async () => null })).rejects.toMatchObject({ code: "UNAUTHENTICATED", status: 401 });
+  });
+  it("an API key is never checked: no Origin, or any", async () => {
+    for (const headers of [{}, { origin: "https://evil.example" }] as Record<string, string>[]) {
+      for (const authMode of ["clerk", "none"] as const) {
+        await expect(getPrincipal(send("POST", { ...headers, authorization: `Bearer ${TOKEN}` }), { ...session(), authMode })).resolves.toMatchObject({ userId: "user_1", via: "api" });
+      }
+    }
+  });
+  it("none mode: keyless curl and the instance's own pages under any name pass, another site does not", async () => {
+    const local = () => ({ db: dbWithKey(), authMode: "none" as const, siteUrl: "http://localhost:3000" });
+    for (const headers of [{}, { origin: "http://localhost:3000", host: "web:3000" }, { origin: "http://127.0.0.1:3000", host: "127.0.0.1:3000" }, { origin: "http://192.168.1.5:3000", host: "192.168.1.5:3000" }] as Record<string, string>[]) {
+      await expect(getPrincipal(send("POST", headers), local())).resolves.toMatchObject({ userId: "local" });
+    }
+    for (const origin of ["https://evil.example", "http://localhost:4000", "null"]) {
+      await expect(getPrincipal(send("POST", { origin, host: "localhost:3000" }), local()), origin).rejects.toMatchObject(refused);
+    }
+  });
+  it("answers 403 through a handler, and nothing is written", async () => {
+    const db = dbWithKey();
+    const deps = { db, masterKey: randomBytes(32), config: getConfig({ AUTH_MODE: "none", DATA_DIR: "/x" }), principal: (r: Request) => getPrincipal(r, session(db)) };
+    const res = await handleCreateKey(send("POST", { origin: "https://evil.example" }), deps);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "ORIGIN_FORBIDDEN" });
+    expect(db.select().from(apiKeys).all()).toHaveLength(1);
+  });
+});
+
+describe("every API route resolves its caller through getPrincipal", () => {
+  const root = path.join(import.meta.dirname, "..", "app", "api");
+  const routes = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) => path.basename(f) === "route.ts");
+  it("finds the routes", () => expect(routes.length).toBeGreaterThan(30));
+  it.each(routes)("%s passes the shared deps to its handler", (file) => {
+    const source = readFileSync(path.join(root, file), "utf8");
+    const handlers = source.match(/export (const|async function|function) (GET|POST|PUT|PATCH|DELETE)\b/g) ?? [];
+    expect(handlers.length).toBeGreaterThan(0);
+    expect(source.match(/\b(readDeps|registriesDeps|ratesDeps|ratesAdminDeps)\(\)/g) ?? []).toHaveLength(handlers.length);
   });
 });

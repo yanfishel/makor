@@ -365,6 +365,16 @@ and read them back through `GET /api/v1/documents/:id`; the Anthropic key and AP
 session-only; `/api/settings/engine-models` proxies the engine's `GET
 /models`.
 
+**Cross-site requests** (`lib/same-origin.ts`): `getPrincipal` answers `403 ORIGIN_FORBIDDEN` to
+a request without a key whose method is not GET, HEAD or OPTIONS unless it comes from the site's own
+pages, so a GET handler must never change anything a caller could abuse. In clerk mode the
+`Origin` header must equal the origin of `NEXT_PUBLIC_SITE_URL`, and a missing one is refused: the
+session cookie's `SameSite=Lax` stops other sites but not a sibling subdomain. In none mode, where
+there is no cookie and any page open on the machine could reach the port, an `Origin` naming the
+request's own `Host` passes too, and so does a request with none (the keyless curl of the README). A
+request with an `ak_` key is never checked. The app has no Server Actions; Next compares `Origin` with
+`Host` for those itself, but not for route handlers.
+
 `user_settings.local_model` holds the Ollama tag while `model` stays the cloud one;
 `handleExtract` sends the cloud model to anthropic, the local model to ollama and none when
 no backend is chosen (`lib/engine-label.ts` is the same precedence as a value the UI can
