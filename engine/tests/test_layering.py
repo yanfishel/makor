@@ -11,7 +11,7 @@ TIERS = {
     "anchors": 2, "cheque_check": 2, "cropping": 2, "regions": 2,
     "postprocess": 3,
     "reading": 4, "assemble": 4,
-    "pipeline": 5, "main": 6,
+    "pipeline": 5, "keepalive": 5, "main": 6,
 }
 # orientation sits at tier 0, not 1: it imports nothing from this package at all (only
 # numpy, PIL and the OCR package), so it is a leaf like schemas/errors/doctypes/config/gate

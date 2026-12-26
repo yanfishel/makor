@@ -197,12 +197,52 @@ DPI_TOLERANCE = 0.10
 RESAMPLE_TOLERANCE = 0.05  # a factor this close to 1.0 is not worth a resample's blur
 
 
+# --- Anthropic prompt cache (reading/backend_anthropic.py, keepalive.py) ---------------
+# Every call's system prompt and schema are a cached prefix (1 275 tokens for the
+# classifier, 3 821 for the page read, 4 088 for the sefach on Opus 5.6). A cache entry
+# lives 5 minutes by default, and a write costs 25x a read: measured in production, nine
+# documents in ten arrived more than 5 minutes after the previous one and paid the write
+# again — $0.046 of a card + sefach document's $0.079, against $0.002 warm. So a prod
+# engine on its own key keeps the entries alive: the 1-hour TTL, refreshed by a tiny
+# request per prefix every ANTHROPIC_KEEPALIVE_MINUTES (keepalive.py). 0 = off. The 1-hour
+# write costs 2x the 5-minute one, so it is used only for what the keep-alive refreshes
+# (cache_control below): without the refresh it makes a cold document dearer, not cheaper.
+ANTHROPIC_KEEPALIVE_MINUTES = int(setting("MAKOR_ANTHROPIC_KEEPALIVE_MIN", "50"))
+ANTHROPIC_CACHE_TTL_MINUTES = 60  # the API's long TTL; the keep-alive must come round sooner
+
+
+def keepalive_enabled() -> bool:
+    """Whether this engine keeps its Anthropic prompt cache warm: a production engine whose
+    own backend is Anthropic and that holds a key. A development machine never pings — it
+    would pay for every `--reload` — and its corpus runs keep the 5-minute cache warm anyway."""
+    return ENV == "prod" and BACKEND == "anthropic" and ANTHROPIC_KEEPALIVE_MINUTES > 0 and has_anthropic_key()
+
+
+def keepalive_models() -> tuple[str, str]:
+    """(reader, classifier): the models whose prefixes the keep-alive refreshes — the
+    engine's own defaults. A model a user picked in settings is not kept warm."""
+    reader = default_model("anthropic")
+    return reader, default_classifier_model("anthropic", reader)
+
+
+def cache_control(model: str, engine_key: bool) -> dict[str, str]:
+    """The cache marker for one call's system prompt. The 1-hour TTL only where the
+    keep-alive refreshes it: the engine's own key (a caller's key is another organisation's
+    cache, which nothing here keeps alive) and a model it pings."""
+    if engine_key and keepalive_enabled() and model in keepalive_models():
+        return {"type": "ephemeral", "ttl": "1h"}
+    return {"type": "ephemeral"}
+
+
 def check_startup() -> None:
     """Fail fast on a configuration that must never reach production."""
     if ENV == "prod" and not ENGINE_SECRET:
         raise RuntimeError("MAKOR_ENV=prod requires MAKOR_ENGINE_SECRET — refusing to start an open engine")
     if MAX_CONCURRENCY < 1 or MAX_QUEUE < 0:
         raise RuntimeError("MAKOR_MAX_CONCURRENCY must be >= 1 and MAKOR_MAX_QUEUE >= 0")
+    if not 0 <= ANTHROPIC_KEEPALIVE_MINUTES < ANTHROPIC_CACHE_TTL_MINUTES:
+        # At 60 or more the entry expires before the refresh and every round pays the 2x write.
+        raise RuntimeError("MAKOR_ANTHROPIC_KEEPALIVE_MIN must be between 0 (off) and 59")
     if not 50 <= TARGET_DPI <= 600:
         raise RuntimeError("MAKOR_TARGET_DPI must be between 50 and 600")
     # LOCAL_MODELS feeds schemas.ModelInfo(**entry) on the GET /models path (main.py). A key

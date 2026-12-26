@@ -31,7 +31,7 @@ from ..schemas import (
     IdReread,
     SefachExtraction,
 )
-from . import RegionOutcome, _log_usage, _options, current_options
+from . import RegionOutcome, _log_usage, _options, current_options, usage_log
 from .backend_ollama import sefach_to_document
 from .prompts import CHEQUE_SYSTEM_PROMPT, ID_REREAD_ASK, ID_REREAD_PROMPT, SEFACH_SYSTEM_PROMPT, SYSTEM_PROMPT
 from .schemas_flat import _CHEQUE_PHRASE, _TYPE_HINTS, T, flat_schema_for, widen
@@ -67,6 +67,49 @@ def get_client(api_key: str | None = None) -> anthropic.AsyncAnthropic:
     return _client
 
 
+def _request(
+    system: str, content: list[dict], schema: type, model: str, effort: str | None, max_tokens: int, engine_key: bool,
+) -> tuple[dict, bool]:
+    """The arguments of one messages.parse call, and whether its schema was flattened. One
+    builder for a read and for the keep-alive of its prefix (keep_warm): the cache matches
+    on the bytes in front of the user message — the system prompt, its cache marker, the
+    schema, the effort — so both must come from the same code."""
+    level = effort if config.supports_effort(model) else None
+    extra: dict = {"output_config": {"effort": level}} if level else {}
+    wrapped = any(info.annotation is ExtractedField for info in schema.model_fields.values())
+    sent = flat_schema_for(schema, None, None) if wrapped else schema
+    return {
+        "model": model,
+        "max_tokens": max_tokens,
+        **extra,
+        "system": [{"type": "text", "text": system, "cache_control": config.cache_control(model, engine_key)}],
+        "messages": [{"role": "user", "content": content}],
+        "output_format": sent,
+    }, wrapped
+
+
+async def keep_warm(system: str, schema: type, model: str, effort: str | None) -> None:
+    """Refresh one cached prefix on the engine's own key: the request a read sends, with a
+    word in place of the image and a one-token answer. The API has a zero-token form for
+    this, but it rejects structured outputs, so the answer is cut at one token instead: the
+    prefix is read from the cache (or written, on the first round) before generation starts,
+    and a read restarts the entry's timer. Billed as a cache read plus a few input tokens."""
+    request, _ = _request(system, [{"type": "text", "text": "ping"}], schema, model, effort, 1, engine_key=True)
+    try:
+        response = await get_client().messages.parse(**request)
+    except ValueError:
+        # The one token was the start of the JSON and the SDK could not parse it. The
+        # request itself was served, so the entry is refreshed; only the counts are lost.
+        usage_log.info("backend=anthropic keepalive model=%s schema=%s usage=unparsed", model, schema.__name__)
+        return
+    usage = getattr(response, "usage", None)
+    usage_log.info(
+        "backend=anthropic keepalive model=%s schema=%s input_tokens=%s output_tokens=%s cache_read_tokens=%s cache_write_tokens=%s",
+        model, schema.__name__, getattr(usage, "input_tokens", None), getattr(usage, "output_tokens", None),
+        getattr(usage, "cache_read_input_tokens", None), getattr(usage, "cache_creation_input_tokens", None),
+    )
+
+
 async def _anthropic_parse(
     image_b64: str, system: str, user: str, schema: type[T],
     model: str | None = None, max_tokens: int = 4096, effort: str | None = "request",
@@ -84,27 +127,13 @@ async def _anthropic_parse(
     opts = current_options()
     chosen = model or opts.model
     level = opts.effort if effort == "request" else effort
-    if not config.supports_effort(chosen):
-        level = None
-    extra: dict = {"output_config": {"effort": level}} if level else {}
-    wrapped = any(info.annotation is ExtractedField for info in schema.model_fields.values())
-    sent = flat_schema_for(schema, None, None) if wrapped else schema
-    response = await get_client(opts.api_key).messages.parse(
-        model=chosen,
-        max_tokens=max_tokens,
-        **extra,
-        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-        messages=[
-            {
-                "role": "user",
-                "content": [
-                    {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": image_b64}},
-                    {"type": "text", "text": user},
-                ],
-            }
-        ],
-        output_format=sent,
+    image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": image_b64}}
+    request, wrapped = _request(
+        system, [image, {"type": "text", "text": user}], schema, chosen, level, max_tokens,
+        engine_key=opts.api_key is None,
     )
+    response = await get_client(opts.api_key).messages.parse(**request)
+    level = request.get("output_config", {}).get("effort")
     usage = getattr(response, "usage", None)
     _log_usage(
         "anthropic", schema, model=chosen,

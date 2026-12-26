@@ -8,7 +8,7 @@ import anthropic
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
-from . import assemble, cheque_check, config, doctypes, imaging, mrz_check, pipeline
+from . import assemble, cheque_check, config, doctypes, imaging, keepalive, mrz_check, pipeline
 from .errors import ConfigurationError, ExtractionError
 from .gate import AdmissionGate, Overloaded
 from .reading import Progress, RunOptions, backend_ollama
@@ -32,7 +32,14 @@ log = logging.getLogger("makor.main")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     config.check_startup()
-    yield
+    # One task per process (uvicorn runs one worker): the prompt cache's keep-alive.
+    warm = asyncio.create_task(keepalive.run_forever()) if config.keepalive_enabled() else None
+    try:
+        yield
+    finally:
+        if warm is not None:
+            warm.cancel()
+            await asyncio.gather(warm, return_exceptions=True)
 
 
 app = FastAPI(title="Makor engine", description="Stateless OCR engine for Israeli documents", lifespan=lifespan)

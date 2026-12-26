@@ -508,3 +508,70 @@ def test_one_upload_is_warned_about_its_resolution_once(monkeypatch):
     assert [w for w in result.warnings if "dpi" in w] == [
         f"The image is about 100 dpi — below the recommended {config.WARN_DPI} dpi"
     ]
+
+
+# ------------------------------------------------------------ parallel reads (Anthropic)
+from app import reading  # noqa: E402
+from app.schemas import SefachExtraction  # noqa: E402
+
+CARD_AND_SHEET = [("id_card_front", [50, 50, 950, 480]), ("sefach", [50, 520, 950, 950])]
+
+
+def _read_probe(monkeypatch, fail: dict | None = None):
+    """Replace the reader's API call with one that reports how many were in flight at once."""
+    state = {"in_flight": 0, "peak": 0, "cancelled": 0, "order": []}
+    card = _empty(AnthropicPageExtraction, document_type="teudat_zehut", sefach_present=False, id_number=_id())
+    sheet = _empty(SefachExtraction, document_type="teudat_zehut_sefach", id_number=_id())
+
+    async def parse(image_b64, system, user, schema):
+        state["in_flight"] += 1
+        state["peak"] = max(state["peak"], state["in_flight"])
+        try:
+            # The card answers last: its outcome must still be handled first.
+            await asyncio.sleep(0.4 if schema is AnthropicPageExtraction else 0.01)
+        except asyncio.CancelledError:
+            state["cancelled"] += 1
+            raise
+        finally:
+            state["in_flight"] -= 1
+        state["order"].append(schema)
+        if fail and schema in fail:
+            raise fail[schema]
+        return card if schema is AnthropicPageExtraction else sheet
+
+    monkeypatch.setattr(config, "BACKEND", "anthropic")
+    monkeypatch.setattr(reading.backend_anthropic, "_anthropic_parse", parse)
+    return state
+
+
+def test_anthropic_reads_the_frames_of_a_page_concurrently_and_keeps_their_order(monkeypatch):
+    _regions(monkeypatch, CARD_AND_SHEET)
+    state = _read_probe(monkeypatch)
+    result = asyncio.run(pipeline.run(_blank_page()))
+    assert state["peak"] == 2
+    assert state["order"] == [SefachExtraction, AnthropicPageExtraction]  # answered in this order...
+    assert [r.document_type for r in result.regions] == ["teudat_zehut", "teudat_zehut_sefach"]  # ...published in the detector's
+    assert result.extraction.document_type == "teudat_zehut" and result.sefach is not None
+
+
+def test_one_unreadable_frame_among_parallel_reads_does_not_fail_the_page(monkeypatch):
+    _regions(monkeypatch, CARD_AND_SHEET)
+    _read_probe(monkeypatch, fail={SefachExtraction: ExtractionError("model output truncated (max_tokens)")})
+    result = asyncio.run(pipeline.run(_blank_page()))
+    assert [r.document_type for r in result.regions] == ["teudat_zehut", "unreadable"]
+    assert any("could not be read" in w for w in result.warnings)
+
+
+def test_a_fatal_error_in_one_parallel_read_cancels_its_sibling_and_keeps_its_type(monkeypatch):
+    _regions(monkeypatch, CARD_AND_SHEET)
+    state = _read_probe(monkeypatch, fail={SefachExtraction: RuntimeError("Model declined to process this image")})
+    with pytest.raises(RuntimeError, match="declined"):  # the exception itself, not a group: main._http_error maps by type
+        asyncio.run(pipeline.run(_blank_page()))
+    assert state["in_flight"] == 0
+
+
+def test_a_single_frame_is_read_without_a_task(monkeypatch):
+    _regions(monkeypatch, [("id_card_front", [50, 50, 950, 950])])
+    state = _read_probe(monkeypatch)
+    asyncio.run(pipeline.run(_blank_page()))
+    assert state["peak"] == 1

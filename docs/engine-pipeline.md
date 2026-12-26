@@ -238,6 +238,15 @@ of a page run in parallel (`pipeline._classify_all`, an `asyncio.TaskGroup`; the
 call stays first and the cheque-back pass after, since it inherits from the first pass);
 Ollama stays sequential because it serves one vision request at a time.
 
+The reads of a page's frames run in parallel on Anthropic too (`pipeline._run`, one task per
+selected frame when there are several): a card and its sefach cut from one scan are two
+independent crops, read one after the other they cost the sum of both latencies. The
+outcomes are still handled one by one in detector order, a frame that cannot be read is
+still one unreadable region, and any other failure cancels the sibling reads and surfaces as
+itself (not as an exception group — `main._http_error` maps by type). A page that is one
+frame reads as before: there the sefach read follows the page read, because the page's
+`sefach_present` decides whether it happens at all.
+
 Cost shape: one classifier call costs ~4.2 s on Ollama whatever the prompt length or
 thumbnail size (3.8 s of it is the vision encoder on a fixed image grid — 1545 input tokens
 at 320 px as at 512), so only FEWER CALLS are cheaper; a re-sent thumbnail costs 0.5 s
@@ -620,6 +629,25 @@ never parse free-form model text. The system prompts in `prompts.py` are the ext
 contract; on the Anthropic path they carry `cache_control` — keep them byte-stable (not even
 whitespace) or caching breaks.
 
+**The prompt cache and its keep-alive** (`keepalive.py`, `config.cache_control`). Each call's
+system prompt and schema form a cached prefix: 1 275 tokens for the classifier, 3 821 for the
+page read, 4 088 for the sefach on Opus 5.6. An entry lives 5 minutes unless it is read, and
+writing it costs 25 times a read, so a document that arrives after a quiet spell pays for
+every prefix again: in production that was $0.046 of a card + sefach document's $0.079, and
+nine documents in ten arrived more than 5 minutes after the previous one. A production
+engine on the Anthropic backend with its own key therefore (`config.keepalive_enabled`)
+marks its prefixes with the 1-hour TTL and refreshes them every
+`MAKOR_ANTHROPIC_KEEPALIVE_MIN` minutes (50; a read restarts an entry's timer), starting at
+boot, so the writes are paid by a ping and not by a document. A ping is the read's own
+request (`backend_anthropic._request` builds both — the cache matches on model, effort,
+system block and schema) with the word "ping" in place of the image and `max_tokens` 1: the
+API's zero-token form rejects structured outputs. It sends no document and is logged as
+`makor.usage … keepalive …` with its cache counts, which is where a broken keep-alive shows:
+`cache_read_tokens` 0 on the second round. The 1-hour write costs twice the 5-minute one,
+so the long TTL goes only to what is refreshed — a caller's own key (another organisation's
+cache) and a model picked in settings keep the 5-minute entry. `ID_REREAD_PROMPT` is below
+the minimum cacheable length and is never cached. A development engine never pings.
+
 Cost on Claude Opus 5.6 at list price with a warm cache: ≈ $0.03 per A4 scan (card + sefach),
 ≈ $0.015 per single card, ≈ $0.02 per cheque or passport; the image (~1 700 input tokens a read)
 and the output JSON cost about the same.
@@ -677,6 +705,9 @@ progress)`, `main._stream`): `page` (size, plus a JPEG preview for a PDF), `regi
 `note`, then `done` with the one-shot body or `error` with its status; pre-stream errors
 (413/400/401/503) stay HTTP. The pipeline runs in its own task, so a client that disconnects
 does not stop it. `_http_error` is the one exception→HTTP mapping for both forms.
+
+`main.py`'s lifespan also starts the prompt cache's keep-alive (`keepalive.run_forever`, section 10)
+when `config.keepalive_enabled()`, and cancels it on shutdown: one task, since uvicorn runs one worker.
 
 `gate.py` — `AdmissionGate`: a semaphore of `MAX_CONCURRENCY` slots plus a bounded queue
 (`MAX_QUEUE`); `pipeline.run` is called inside `gate.slot()`. It exists because Ollama

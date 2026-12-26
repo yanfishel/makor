@@ -29,6 +29,7 @@ services:
       # `-` not `:-`: an empty value is meaningful here (send no effort, the API default).
       MAKOR_CLASSIFY_EFFORT: ${MAKOR_CLASSIFY_EFFORT-low}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MAKOR_ANTHROPIC_KEEPALIVE_MIN: ${MAKOR_ANTHROPIC_KEEPALIVE_MIN:-}
       MAKOR_OLLAMA_URL: ${MAKOR_OLLAMA_URL:-http://ollama:11434}
       # The per-request keep_alive the engine sends overrides Ollama's own setting: with a
       # GPU paid for around the clock, never unload the model.
