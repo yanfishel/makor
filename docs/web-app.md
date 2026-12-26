@@ -411,6 +411,8 @@ Schema in `lib/db/schema.ts` (`users` with `role` and a manager's `key_policy`, 
 `api_keys` with `client_id`, `documents` — metadata only, `result_enc` when *store results* is on,
 plus `client_id` and `key_source`; `clients`; `invitations`); migrations in `drizzle/`,
 applied at startup (`npm run db:generate` after a schema change).
+`package.json` overrides the `esbuild` under `@esbuild-kit/core-utils`: `drizzle-kit` still pulls that
+deprecated package, which pins an esbuild with a known advisory. Drop the override once it no longer does.
 
 Every session principal passes `registerSessionUser` (an `ak_` key never registers anyone). In
 none mode `ensureUser` registers the implicit `local` user and gives `role = admin` to a
