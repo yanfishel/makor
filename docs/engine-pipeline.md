@@ -499,7 +499,8 @@ check digit.
 - `accept_reread_ids()` + `reread_id_anthropic()` (Anthropic only, before the name guard):
   on a card/sefach ID disagreement both crops get one targeted re-read of the number alone
   (`IdReread`, `ID_REREAD_PROMPT`); the number both agree on, if it passes its check digit,
-  is the printed one. Two extra calls, only on disputed pages. A ~500 px crop of a 150 dpi
+  is the printed one. An 8-digit answer is padded under the same check-digit rule as a
+  first read (`pad_israeli_id`). Two extra calls, only on disputed pages. A ~500 px crop of a 150 dpi
   scan is a resolution floor no route fixes; the name guard is what keeps it.
 
 When the sefach is kept, the merge's "Ignored a teudat_zehut_sefach block" warning is
