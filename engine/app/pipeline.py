@@ -48,6 +48,7 @@ from .cropping import (
 from .doctypes import IDENTITY_TYPES, KIND_TO_LABEL, PRIORITY, UNSUPPORTED_KINDS
 from .errors import ConfigurationError, ExtractionError
 from .imaging import Page, encode_jpeg, prepare_page
+from .postprocess import pad_document_id
 from .reading import (
     CallUsage,
     Progress,
@@ -326,6 +327,9 @@ async def _run(raw: bytes) -> PipelineResult:
         if outcome.cheque is not None:
             cheques.append(outcome.cheque)
         if outcome.extraction is not None:
+            # Before the merge: it compares IDs as strings, and "8 digits" against the same
+            # number's 9 on the sefach would read as two people.
+            pad_document_id(outcome.extraction)
             results.append(outcome.extraction)
             frame_images[len(results) - 1] = sheet
             frame_of_result[len(results) - 1] = frame_index

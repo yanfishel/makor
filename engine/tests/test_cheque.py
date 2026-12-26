@@ -154,6 +154,12 @@ def test_postprocess_cheque_keeps_a_nine_digit_id_with_leading_zeros(field):
     assert getattr(postprocess_cheque(cheque(**{field: "0 6000 0007"})), field).value == "060000007"
 
 
+@pytest.mark.parametrize("field", ["drawer_id_number", "guarantor_id_number"])
+def test_postprocess_cheque_restores_a_leading_zero_the_check_digit_confirms(field):
+    assert getattr(postprocess_cheque(cheque(**{field: "6000000 7"})), field).value == "060000007"
+    assert getattr(postprocess_cheque(cheque(**{field: "60000008"})), field).value is None
+
+
 @pytest.mark.parametrize("field", ["payee", "drawer_name"])
 @pytest.mark.parametrize("raw", ["שלמו ל", "בלבד", "לכבוד", "PAY TO", "שלמו לפקודת", "למוטב בלבד"])
 def test_postprocess_cheque_drops_a_field_that_is_only_printed_form_words(field, raw):
@@ -743,6 +749,13 @@ def test_apply_drawer_block_keeps_the_front_when_the_block_id_is_not_a_valid_id(
     front = cheque(drawer_name="ישראל ישראלי", drawer_id_number="123456782", drawer_address="רחוב הדוגמה 2")
     block = _block(drawer_name="לוי", drawer_id_number=bad_id, drawer_address="אחר")
     assert apply_drawer_block(front, block) == front
+
+
+def test_apply_drawer_block_restores_the_leading_zero_of_its_id():
+    from app.postprocess import apply_drawer_block
+
+    c = apply_drawer_block(cheque(drawer_id_number="060000007"), _block(drawer_id_number="60000007"))
+    assert (c.drawer_id_number.value, c.drawer_id_number.confidence) == ("060000007", "high")  # same number, no dispute
 
 
 def test_apply_drawer_block_publishes_a_corrected_id_at_medium():

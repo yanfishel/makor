@@ -417,6 +417,14 @@ the carried-fields filter: on Ollama one re-read with the right passport's typed
 darkon classed `foreign_passport` and read `nationality: ISRAEL`, so its Hebrew names and ID
 were nulled as fields a foreign passport does not carry.
 
+An Israeli ID read with 8 digits is published with its leading zero, only when the padded
+number passes the check digit (`mrz_check.pad_israeli_id`); otherwise it stays as read. It
+covers the holder's ID on every type but `foreign_passport`, the sefach's holder, spouse and
+children, and the cheque's drawer and guarantor (there an 8-digit number that fails is null,
+as any non-9-digit one). `pad_document_id()` runs in `pipeline._collect`, for both backends
+and before the merge, which compares IDs as strings: 8 digits on the card against 9 on the
+sefach read as two people.
+
 `postprocess_sefach()`, `postprocess_cheque()`, `assemble_sefach()` and
 `assemble_sefach_old()` live here because both the reading layer and `assemble.py` need them
 and `postprocess` sits strictly below both.
