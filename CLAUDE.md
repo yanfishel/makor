@@ -310,7 +310,8 @@ public surface; detail in `docs/web-app.md`.
 - MRZ is the source of truth: the model transcribes it, trust comes from local check-digit
   math. A new field that exists in the MRZ joins the cross-checks in `mrz_check.validate`.
 - The Israeli ID (מספר זהות) is 9 digits including a Luhn-style check digit; leading zeros
-  matter for display, are stripped for comparison. Documents print it spaced ("1 2345678 2").
+  matter for display, are stripped for comparison. Documents print it spaced ("1 2345678 2"). An 8-digit read is
+  published with its leading zero only when that passes the check digit (`mrz_check.pad_israeli_id`).
 - **Old laminated teudat zehut cards** have no MRZ — `unverified` is expected. Under the names
   they print father's and mother's names, birth date, place of birth (מקום הלידה) and sex
   (המין); the biometric front prints none of these, hence the label gate. Two old layouts

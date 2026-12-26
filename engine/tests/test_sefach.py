@@ -115,6 +115,21 @@ def test_postprocess_sefach_drops_blank_blocks_and_holder_echo():
     assert [c.first_name_he for c in out.children] == ["יעל"]
 
 
+def test_postprocess_sefach_restores_the_leading_zero_of_every_id():
+    out = postprocess_sefach(_sefach(
+        id_number=_f("12345674"),
+        spouse=_person(first_name_he="יעל", id_number="6000000 7"),
+        children=[
+            _person(first_name_he="דוד", id_number="012345674"),  # the holder's ID, echoed with its zero
+            _person(first_name_he="דן", id_number="60000007"),
+            _person(first_name_he="גיל", id_number="60000008"),  # fails its check digit: stays as read
+        ],
+    ))
+    assert out.id_number.value == "012345674"
+    assert out.spouse.id_number == "060000007"
+    assert [c.id_number for c in out.children] == ["060000007", "60000008"]
+
+
 def test_postprocess_sefach_caps_confidence_of_names_ending_in_a_non_final_letter():
     s = _sefach(
         last_name_he=_f("כהנ"),  # impossible ending: non-final nun

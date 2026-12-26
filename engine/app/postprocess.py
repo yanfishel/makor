@@ -12,7 +12,7 @@ import re
 from .anchors import _HEBREW_NAME_FIELDS, GATED_BY_LABEL, _hebrew_core, strip_niqqud
 from .banks import BANK_NAMES_HE
 from .doctypes import CARRIED_FIELDS, CHEQUE_CARRIED, FIELDS
-from .mrz_check import _parse_mrz, israeli_id_checksum_valid
+from .mrz_check import ID_DIGITS, _parse_mrz, israeli_id_checksum_valid, pad_israeli_id
 from .schemas import (
     ChequeDrawerBlock,
     ChequeExtraction,
@@ -108,6 +108,14 @@ def postprocess(doc: DocumentExtraction, anchors: dict, printed: frozenset[str] 
     return doc
 
 
+def pad_document_id(doc: DocumentExtraction) -> None:
+    """The holder's ID as 9 digits (`mrz_check.pad_israeli_id`), in place. Separate from
+    `postprocess` because the Anthropic path does not run that one. A foreign passport
+    carries no Israeli ID, so whatever landed in the field there is not padded."""
+    if doc.document_type != "foreign_passport":
+        doc.id_number.value = pad_israeli_id(doc.id_number.value)
+
+
 _DATE_DMY = re.compile(r"^\s*(\d{1,2})[./-](\d{1,2})[./-](\d{4})\s*$")
 _DATE_MY = re.compile(r"^\s*(\d{1,2})[./-](\d{4})\s*$")  # MM.YYYY: the disability card's validity prints no day
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -174,7 +182,7 @@ def _cap_confidence(confidence: str) -> str:
 def _clean_person(person: SefachPerson) -> SefachPerson:
     person.last_name_he = strip_niqqud(person.last_name_he)
     person.first_name_he = strip_niqqud(person.first_name_he)
-    person.id_number = _digits_only(person.id_number)
+    person.id_number = pad_israeli_id(_digits_only(person.id_number))
     person.date_of_birth = normalize_date(person.date_of_birth)
     person.sex = _sex_code(person.sex)
     if suspicious_hebrew_name(person.last_name_he) or suspicious_hebrew_name(person.first_name_he):
@@ -295,7 +303,7 @@ def postprocess_sefach(sefach: SefachExtraction) -> SefachExtraction:
             if not sefach.marital_status.value:
                 sefach.marital_status = ExtractedField(value=f.value, confidence="medium")
             setattr(sefach, name, ExtractedField(value=None, confidence="high"))
-    sefach.id_number.value = _digits_only(sefach.id_number.value)
+    sefach.id_number.value = pad_israeli_id(_digits_only(sefach.id_number.value))
     for name in ("date_of_birth", "date_of_issue"):
         f = getattr(sefach, name)
         f.value = normalize_date(f.value)
@@ -330,11 +338,11 @@ def postprocess_sefach(sefach: SefachExtraction) -> SefachExtraction:
 
 _CHEQUE_DIGIT_FIELDS = ("bank_code", "branch_number", "account_number", "cheque_number",
                         "drawer_id_number", "guarantor_id_number")
-# ת.ז. and ח.פ. are both exactly 9 digits. Anything else in these fields is not an ID:
+# ת.ז. and ח.פ. are both exactly 9 digits (8 that pass the check digit lost a leading zero
+# and are padded first). Anything else in these fields is not an ID:
 # the 8B model has been seen putting the branch's phone number (10 digits, printed under
 # the bank logo) into drawer_id_number. Dropping it beats publishing a phone as an ID.
 _CHEQUE_ID_FIELDS = ("drawer_id_number", "guarantor_id_number")
-ID_DIGITS = 9
 _CHEQUE_TEXT_FIELDS = [name for name, info in ChequeExtraction.model_fields.items() if info.annotation is ExtractedField]
 _CHEQUE_BOOL_FIELDS = [name for name, info in ChequeExtraction.model_fields.items() if info.annotation == (bool | None)]
 
@@ -434,7 +442,7 @@ def apply_drawer_block(cheque: ChequeExtraction, block: ChequeDrawerBlock) -> Ch
     the front had filled is the branch's address or phone, the copy this crop exists to
     keep out). Without a valid ID the front stays as it was. An ID that corrects a
     different number on the front is published at medium, as the sefach guards do."""
-    block_id = _digits_only(block.drawer_id_number)
+    block_id = pad_israeli_id(_digits_only(block.drawer_id_number))
     if block_id is None or len(block_id) != ID_DIGITS or not israeli_id_checksum_valid(block_id):
         return cheque
     front_id = cheque.drawer_id_number.value
@@ -480,6 +488,7 @@ def postprocess_cheque(cheque: ChequeExtraction, anchors: dict[str, str] | None 
         cheque.branch_number.value = cheque.branch_number.value[:BRANCH_DIGITS]
     for name in _CHEQUE_ID_FIELDS:
         f = getattr(cheque, name)
+        f.value = pad_israeli_id(f.value)
         if f.value is not None and len(f.value) != ID_DIGITS:
             f.value = None
     if cheque.document_type != "cheque_back":

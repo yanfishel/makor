@@ -256,6 +256,12 @@ An Israeli passport:
   a plain string — unlike the sefach's structured address) and `categories` (field 9,
   upper-case, comma-separated). A `disability_card` carries names in both scripts,
   `id_number`, `file_number` and `date_of_expiry`.
+- **Israeli ID numbers** — `id_number` (also in `sefach`, its `spouse` and `children[]`),
+  `drawer_id_number` and `guarantor_id_number` are strings of 9 digits, leading zeros
+  included: keep them as strings. A number read with 8 digits gets its leading zero back only
+  when the result passes the check digit. An identity document's or sefach's ID that does not
+  comes back as it was read, possibly with another length, and fails
+  `validation.id_number_checksum_valid` or raises a warning; a cheque's is null.
 - **Dates** are ISO everywhere; a `disability_card`'s `date_of_expiry` is an ISO month
   (`2031-03`).
 - **`validation.overall`** — `verified` / `partial` / `unverified` / `mismatch`. Documents

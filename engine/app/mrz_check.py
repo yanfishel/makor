@@ -26,6 +26,20 @@ def israeli_id_checksum_valid(id_number: str) -> bool | None:
     return total % 10 == 0
 
 
+ID_DIGITS = 9
+
+
+def pad_israeli_id(value: str | None) -> str | None:
+    """An Israeli ID read with 8 digits, as the 9 it is printed with: the model drops the
+    leading zero. Only when the check digit confirms the padded number — otherwise the digit
+    may be missing anywhere, and the value stays as it was read. Shorter reads are left
+    alone: two or more digits lost are a misread, not a dropped zero."""
+    digits = "".join(ch for ch in (value or "") if ch not in " -")
+    if len(digits) != ID_DIGITS - 1 or not (digits.isascii() and digits.isdigit()):
+        return value
+    return digits.zfill(ID_DIGITS) if israeli_id_checksum_valid(digits) else value
+
+
 def _mrz_date_to_iso(yymmdd: str, expiry: bool = False) -> str | None:
     if not yymmdd or len(yymmdd) != 6 or not yymmdd.isdigit():
         return None
