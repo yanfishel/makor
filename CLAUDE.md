@@ -191,6 +191,9 @@ public surface; detail in `docs/web-app.md`.
 - **Every API route is a pure `handleX(request, deps)` (`handleX(request, id, deps)` with a path
   id, one argument per path id) wired by a thin `route.ts`** (`lib/*-handler(s).ts`; `lib/read-deps.ts` builds the deps). Pages are server components
   calling `lib/` directly.
+- **A session request that changes something must come from the site's own pages**: `getPrincipal`
+  checks `Origin` (`lib/same-origin.ts`) and throws `403 ORIGIN_FORBIDDEN`; an `ak_` key is never
+  checked. So every route resolves its caller through `getPrincipal`, and a GET never changes data.
 - `handleExtract` is one chain: principal (`lib/auth.ts` — `Bearer ak_…` first, then the Clerk
   session, then the implicit `local` user in none mode) → request budget → mode (`lib/mode.ts` — `chooseKey`, the one
   place that decides who pays: local, the server's key, the owner's, a client's, the trial, or a 402) → upload checks (≤ 30 MB, `image/*` or

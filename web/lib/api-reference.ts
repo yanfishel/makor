@@ -46,6 +46,7 @@ export const ERROR_CODES = [
   { status: 403, code: "SESSION_REQUIRED", key: "SESSION_REQUIRED" },
   { status: 403, code: "CLIENT_KEY_FORBIDDEN", key: "CLIENT_KEY_FORBIDDEN" },
   { status: 403, code: "INVITE_REQUIRED", key: "INVITE_REQUIRED" },
+  { status: 403, code: "ORIGIN_FORBIDDEN", key: "ORIGIN_FORBIDDEN" },
   { status: 404, code: "NOT_FOUND", key: "NOT_FOUND" },
   { status: 404, code: "NOT_STORED", key: "NOT_STORED" },
   { status: 404, code: "UNKNOWN_SOURCE", key: "UNKNOWN_SOURCE" },

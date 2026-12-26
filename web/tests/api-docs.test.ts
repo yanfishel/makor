@@ -95,6 +95,9 @@ describe("api reference", () => {
     expect(ERROR_CODES).toContainEqual({ status: 404, code: "UNKNOWN_SOURCE", key: "UNKNOWN_SOURCE" });
     expect(ERROR_CODES).toContainEqual({ status: 503, code: "RATES_NOT_LOADED", key: "RATES_NOT_LOADED" });
   });
+  it("lists the refusal of a cross-site session request, as docs/api.md does", () => {
+    expect(ERROR_CODES).toContainEqual({ status: 403, code: "ORIGIN_FORBIDDEN", key: "ORIGIN_FORBIDDEN" });
+  });
   it("lists the invite-only refusal a signed-in session without an invitation gets, as docs/api.md does", () => {
     expect(ERROR_CODES).toContainEqual({ status: 403, code: "INVITE_REQUIRED", key: "INVITE_REQUIRED" });
   });

@@ -478,6 +478,7 @@
       "SESSION_REQUIRED": "A session-only route was called with an API key.",
       "CLIENT_KEY_FORBIDDEN": "A client key called `/api/v1/settings`: the settings belong to the admin or manager who issued it.",
       "INVITE_REQUIRED": "A signed-in account with no invitation (cloud sign-up is invite-only).",
+      "ORIGIN_FORBIDDEN": "A browser-session request that changes something did not come from the site's own pages. Requests with an API key are never checked.",
       "NOT_FOUND": "No such document for this key: the account's own documents, or with a client key that client's.",
       "NOT_STORED": "The document exists but its result was not stored.",
       "TOO_LARGE": "Over 30 MB.",

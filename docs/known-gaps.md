@@ -133,9 +133,7 @@ is not offered: it spills past Metal's share of a 32 GB machine.
   Polling the providers directly, under per-source quotas, is a later step.
 - The compose stack runs in production through the deploy workflow (Let's Encrypt certificate,
   the smoke check's 401), in clerk mode on a Clerk production instance. Not yet done:
-  monitoring/alerting, backups of the `web_data` volume beyond the provider's disk backup, and a
-  CSRF `Origin` check on the mutating session-only routes
-  (today Clerk's `SameSite=Lax` cookie is the defence).
+  monitoring/alerting, and backups of the `web_data` volume beyond the provider's disk backup.
 - Switching the language in development logs React 19's "Encountered a script tag while rendering
   React component": `next-themes`' `ThemeProvider` renders its anti-flash `<script>`, and the
   `[locale]` root layout it sits in re-renders on the client when the locale segment changes.

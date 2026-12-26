@@ -142,7 +142,7 @@ read it. Copy [`.env.example`](.env.example); its comments carry the generate co
 | **Shape** | | | |
 | `AUTH_MODE` | `clerk` (compose) · set by the `run.sh` variant | always | `clerk` = invite-only multi-user cloud · `none` = one local user, no sign-in |
 | `MAKOR_DOMAIN` | — | compose | Public hostname; Caddy gets its certificate. `localhost` for a local smoke test |
-| `NEXT_PUBLIC_SITE_URL` | `https://$MAKOR_DOMAIN` · `http://localhost:3000` (run.sh) | — | The origin printed in the app's curl snippets |
+| `NEXT_PUBLIC_SITE_URL` | `https://$MAKOR_DOMAIN` · `http://localhost:3000` (run.sh) | — | The site's public origin: curl snippets, canonical links, invitations, and in `clerk` mode the only `Origin` whose signed-in requests may change anything |
 | **Secrets** | | | |
 | `MAKOR_ENGINE_SECRET` | — | compose, prod, `clerk` | Web ↔ engine shared secret (`openssl rand -hex 32`); a prod engine refuses to start without it |
 | `MAKOR_MASTER_KEY` | generated in `none` | `clerk` | Encrypts stored results and users' and clients' Anthropic keys (`openssl rand -base64 32`) |
