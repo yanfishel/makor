@@ -13,6 +13,7 @@ from app import config, keepalive, main, reading
 from app.reading import RunOptions
 from app.reading.backend_anthropic import _anthropic_parse, keep_warm
 from app.reading.prompts import SEFACH_SYSTEM_PROMPT
+from app.reading.schemas_flat import page_with_sefach_schema
 from app.schemas import AnthropicPageExtraction, ChequeExtraction, FrameClass, SefachExtraction
 from tests.test_anthropic_path import _empty
 
@@ -138,6 +139,7 @@ def test_a_round_refreshes_every_cached_prefix_with_the_settings_its_read_uses(p
     calls = _warmed(monkeypatch)
     asyncio.run(keepalive.warm_once())
     assert calls == [
+        (page_with_sefach_schema(), "claude-opus-5-6", "medium"),
         (AnthropicPageExtraction, "claude-opus-5-6", "medium"),
         (SefachExtraction, "claude-opus-5-6", "medium"),
         (ChequeExtraction, "claude-opus-5-6", "medium"),
@@ -157,7 +159,7 @@ def test_a_failing_prefix_does_not_stop_the_round(prod, monkeypatch, caplog):
     calls = _warmed(monkeypatch, fail=AnthropicPageExtraction, error=error)
     with caplog.at_level("WARNING", logger="makor.keepalive"):
         asyncio.run(keepalive.warm_once())
-    assert [schema for schema, _, _ in calls] == [AnthropicPageExtraction, SefachExtraction, ChequeExtraction]
+    assert [schema for schema, _, _ in calls] == [page_with_sefach_schema(), AnthropicPageExtraction, SefachExtraction, ChequeExtraction]
     assert "RateLimitError (429)" in caplog.text
 
 

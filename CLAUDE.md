@@ -172,6 +172,10 @@ Invariants (reasoning and thresholds in `docs/engine-pipeline.md`):
   `messages.parse(output_format=…)`, Ollama via `format`. Never parse free-form model text.
   Both send them flat (`schemas_flat.flat_schema_for` + `widen`): a `{value, confidence}`
   wrapper per field doubles the JSON a model writes, and output is most of a cloud read's price.
+- **A card and the sefach beside it are one Anthropic call** (`SEFACH_COMPANIONS`,
+  `schemas_flat.page_with_sefach_schema`): the sheet is a nested object, never merged into the
+  card's fields, and `PAGE_SEFACH_SYSTEM_PROMPT` is composed from the two prompts it replaces.
+  The sefach follow-up read stays as the net for a sheet the one call saw but did not return.
 - **A cold prompt cache costs more than the read itself**, so a prod engine keeps it warm
   (`keepalive.py`): the 1-hour TTL plus a ping per cached prefix every
   `MAKOR_ANTHROPIC_KEEPALIVE_MIN`. The 1-hour write costs twice the 5-minute one, so

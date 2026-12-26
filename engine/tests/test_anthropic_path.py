@@ -12,7 +12,7 @@ from app import config, cropping, pipeline, reading
 from app.errors import ExtractionError
 from app.imaging import encode_jpeg
 from app.reading.backend_anthropic import _anthropic_parse, _extract_anthropic
-from app.reading.schemas_flat import flat_schema_for
+from app.reading.schemas_flat import flat_schema_for, page_with_sefach_schema
 from app.regions import LocalRegion
 from app.schemas import AnthropicPageExtraction, ChequeExtraction, DocumentExtraction, ExtractedField, IdReread, SefachExtraction
 from tests.test_cheque import _image
@@ -41,6 +41,29 @@ def _empty(model: type[BaseModel], **given):
     return model(**values)
 
 
+ONE_CALL = page_with_sefach_schema()  # the page and its sefach in one answer
+
+
+def _narrow(result: BaseModel) -> dict:
+    """An API-shape answer as the flat schema carries it: plain values plus uncertain_fields."""
+    data, uncertain = {}, []
+    for name in type(result).model_fields:
+        value = getattr(result, name)
+        if isinstance(value, ExtractedField):
+            data[name] = value.value
+            if value.confidence != "high":
+                uncertain.append(name)
+        else:
+            data[name] = value
+    return {**data, "uncertain_fields": uncertain}
+
+
+def _one_call(page: AnthropicPageExtraction, sheet: SefachExtraction | None = None):
+    """What the model answers to the one-call read: the sheet only where the page shows one."""
+    seen = sheet is not None and (page.sefach_present or page.document_type == "teudat_zehut_sefach")
+    return ONE_CALL.model_validate({**_narrow(page), "sefach": _narrow(sheet) if seen else None})
+
+
 def _page(document_type="teudat_zehut", sefach_present=False) -> AnthropicPageExtraction:
     return _empty(AnthropicPageExtraction, document_type=document_type, sefach_present=sefach_present)
 
@@ -50,6 +73,8 @@ def _fake_parse(monkeypatch, page: AnthropicPageExtraction, sefach: SefachExtrac
 
     async def parse(image_b64, system, user, schema):
         calls.append((schema, user))
+        if schema is ONE_CALL:
+            return _one_call(page, sefach)
         if schema is AnthropicPageExtraction:
             return page
         if schema is SefachExtraction:
@@ -60,22 +85,73 @@ def _fake_parse(monkeypatch, page: AnthropicPageExtraction, sefach: SefachExtrac
     return calls
 
 
-def test_sefach_next_to_the_card_triggers_the_sefach_parse(monkeypatch):
+def test_a_sefach_next_to_the_card_is_read_in_the_same_call(monkeypatch):
+    from app.reading.backend_anthropic import SEFACH_ASK
+
     sheet = _empty(SefachExtraction, document_type="teudat_zehut_sefach")
     calls = _fake_parse(monkeypatch, _page(sefach_present=True), sheet)
     doc, sefach, _ = asyncio.run(_extract_anthropic("img"))
-    assert [s for s, _ in calls] == [AnthropicPageExtraction, SefachExtraction]
-    assert "sefach" in calls[1][1].lower()
+    assert [s for s, _ in calls] == [ONE_CALL]  # one read of the image, not two
+    assert SEFACH_ASK in calls[0][1]
     assert sefach is not None and sefach.document_type == "teudat_zehut_sefach"
     assert type(doc) is DocumentExtraction  # the API shape, no sefach_present leaking into fields
     assert doc.document_type == "teudat_zehut"
 
 
-def test_a_page_that_is_only_a_sefach_still_triggers_the_sefach_parse(monkeypatch):
+def test_a_page_that_is_only_a_sefach_is_read_in_one_call_too(monkeypatch):
     sheet = _empty(SefachExtraction, document_type="teudat_zehut_sefach")
     calls = _fake_parse(monkeypatch, _page("teudat_zehut_sefach", sefach_present=False), sheet)
     _, sefach, _ = asyncio.run(_extract_anthropic("img"))
-    assert len(calls) == 2 and sefach is not None
+    assert len(calls) == 1 and sefach is not None
+
+
+@pytest.mark.parametrize("page", [_page(sefach_present=True), _page("teudat_zehut_sefach")])
+def test_a_sefach_the_one_call_saw_but_did_not_return_gets_its_own_read(monkeypatch, page):
+    """The wider schema may leave the sheet out. The flag (or the page's own type) still says
+    it is there, so the sefach read runs on its own, as it did before the one call."""
+    sheet = _empty(SefachExtraction, document_type="teudat_zehut_sefach", id_number=_id())
+    calls = []
+
+    async def parse(image_b64, system, user, schema):
+        calls.append(schema)
+        return ONE_CALL.model_validate({**_narrow(page), "sefach": None}) if schema is ONE_CALL else sheet
+
+    monkeypatch.setattr(reading.backend_anthropic, "_anthropic_parse", parse)
+    _, sefach, _ = asyncio.run(_extract_anthropic("img"))
+    assert calls == [ONE_CALL, SefachExtraction] and sefach.id_number.value == "123456782"
+
+
+def test_the_one_call_keeps_the_card_and_the_sheet_apart(monkeypatch):
+    """Both carry id_number and the names: nested, each answer keeps its own, its own
+    uncertain fields included, and the sheet goes through the sefach postprocessing."""
+    page = _empty(AnthropicPageExtraction, document_type="teudat_zehut", sefach_present=True, id_number=_id(),
+                  last_name_he=ExtractedField(value="כהן", confidence="medium"))
+    sheet = _empty(SefachExtraction, document_type="teudat_zehut_sefach", id_number=_id("2 0000000 8"),
+                   last_name_he=ExtractedField(value="לוי", confidence="high"),
+                   first_name_he=ExtractedField(value="דנה", confidence="low"))
+    _fake_parse(monkeypatch, page, sheet)
+    doc, sefach, _ = asyncio.run(_extract_anthropic("img"))
+    assert (doc.id_number.value, doc.last_name_he.value, doc.last_name_he.confidence) == ("123456782", "כהן", "medium")
+    assert (sefach.id_number.value, sefach.last_name_he.value) == ("200000008", "לוי")  # digits only: postprocessed
+    assert sefach.last_name_he.confidence == "high" and sefach.first_name_he.confidence == "medium"
+
+
+@pytest.mark.parametrize("label, one_call", [
+    (None, True), ("id_card_front", True),
+    ("id_card_back", False), ("passport", False), ("foreign_passport", False), ("drivers_license", False), ("disability_card", False),
+])
+def test_only_a_frame_that_can_hold_a_card_and_its_sefach_is_read_in_one_call(monkeypatch, label, one_call):
+    calls = _fake_parse(monkeypatch, _page(sefach_present=False))
+    asyncio.run(_extract_anthropic("img", label))
+    assert [s for s, _ in calls] == [ONE_CALL if one_call else AnthropicPageExtraction]
+
+
+def test_a_type_read_alone_that_reports_a_sefach_still_gets_the_follow_up(monkeypatch):
+    sheet = _empty(SefachExtraction, document_type="teudat_zehut_sefach")
+    calls = _fake_parse(monkeypatch, _page("israeli_drivers_license", sefach_present=True), sheet)
+    _, sefach, _ = asyncio.run(_extract_anthropic("img", "drivers_license"))
+    assert [s for s, _ in calls] == [AnthropicPageExtraction, SefachExtraction] and sefach is not None
+    assert "sefach" in calls[1][1].lower()
 
 
 def test_card_without_sefach_is_a_single_call(monkeypatch):
@@ -93,7 +169,7 @@ def test_sefach_parse_answering_other_is_dropped(monkeypatch):
 def test_a_cheque_page_triggers_the_cheque_parse(monkeypatch):
     calls = _fake_parse(monkeypatch, _page(document_type="cheque"), cheque=make_cheque(amount="4,500.—", date="6.4.25"))
     doc, sefach, cheque = asyncio.run(_extract_anthropic("img"))
-    assert [s for s, _ in calls] == [AnthropicPageExtraction, ChequeExtraction]
+    assert [s for s, _ in calls] == [ONE_CALL, ChequeExtraction]
     assert "cheque" in calls[1][1].lower()
     assert doc.document_type == "cheque" and sefach is None
     assert cheque.amount.value == "4500.00" and cheque.date.value == "2025-04-06"  # postprocessed
@@ -110,7 +186,7 @@ def test_a_cheque_parse_answering_other_is_dropped(monkeypatch):
 def test_identity_pages_do_not_call_the_cheque_parse(monkeypatch):
     calls = _fake_parse(monkeypatch, _page())
     asyncio.run(_extract_anthropic("img"))
-    assert [s for s, _ in calls] == [AnthropicPageExtraction]
+    assert [s for s, _ in calls] == [ONE_CALL]
 
 
 def _fake_client(monkeypatch, kwargs_sink: list):
@@ -244,7 +320,7 @@ def test_run_collects_call_usage_on_the_anthropic_path(monkeypatch):
     async def parse(**kwargs):
         usage = SimpleNamespace(input_tokens=1300, output_tokens=500, cache_read_input_tokens=2700, cache_creation_input_tokens=0)
         page = _empty(AnthropicPageExtraction, document_type="teudat_zehut", sefach_present=False)
-        return SimpleNamespace(stop_reason="end_turn", stop_details=None, usage=usage, parsed_output=page)
+        return SimpleNamespace(stop_reason="end_turn", stop_details=None, usage=usage, parsed_output=_one_call(page))
 
     monkeypatch.setattr(
         reading.backend_anthropic, "get_client", lambda api_key=None: SimpleNamespace(messages=SimpleNamespace(parse=parse))
@@ -256,7 +332,7 @@ def test_run_collects_call_usage_on_the_anthropic_path(monkeypatch):
         return result
 
     result = asyncio.run(scenario())
-    assert [u.schema for u in result.usage] == ["AnthropicPageExtraction"]
+    assert [u.schema for u in result.usage] == ["PageWithSefachFields"]
     assert result.usage[0].input_tokens == 1300 and result.usage[0].cache_read_tokens == 2700
 
 
@@ -280,9 +356,12 @@ def _anthropic_run(monkeypatch, regions, answers: dict):
         calls.append((schema, user, image_b64))
         if schema is IdReread and schema not in answers:
             return IdReread(id_number=None)  # a re-read that cannot read: the names decide, as before
-        answer = answers[schema]
+        answer = answers[AnthropicPageExtraction if schema is ONE_CALL else schema]
         if isinstance(answer, list):
             answer = answer.pop(0)
+        if schema is ONE_CALL:  # the sheet rides along only when this page shows one
+            sheet = answers.get(SefachExtraction)
+            return _one_call(answer, sheet[0] if isinstance(sheet, list) else sheet)
         return answer
 
     monkeypatch.setattr(reading.backend_anthropic, "_anthropic_parse", parse)
@@ -295,7 +374,7 @@ def test_run_on_anthropic_reads_each_detected_region_as_its_own_frame(monkeypatc
     calls = _anthropic_run(monkeypatch, [LocalRegion("id_card_front", [0, 0, 1000, 480]), LocalRegion("sefach", [0, 500, 1000, 1000])],
                            {AnthropicPageExtraction: card, SefachExtraction: sheet})
     result = asyncio.run(pipeline.run(_image()))
-    assert [s for s, _, _ in calls] == [AnthropicPageExtraction, SefachExtraction]
+    assert [s for s, _, _ in calls] == [ONE_CALL, SefachExtraction]  # the card crop shows no sheet: the sheet's own crop is read
     assert calls[0][2] != calls[1][2]  # two different crops, not the page twice
     assert result.extraction.document_type == "teudat_zehut" and result.sefach is not None
     assert [r.label for r in result.regions] == ["id_card_front", "sefach"]
@@ -314,18 +393,18 @@ def test_run_on_anthropic_reads_a_cheque_region_with_the_cheque_schema(monkeypat
 
 def test_run_on_anthropic_without_regions_reads_the_page_as_one_frame_without_geometry(monkeypatch):
     # No region to crop: the page itself is the frame — filters yes, deskew/orientation
-    # no (page-level orientation was measured and reverted). The sefach flag still
-    # triggers the follow-up on the same pixels, as the whole-page path always did.
+    # no (page-level orientation was measured and reverted). The card and the sefach
+    # beside it come back from ONE read of those pixels.
     card = _empty(AnthropicPageExtraction, document_type="teudat_zehut", sefach_present=True, id_number=_id())
     sheet = _empty(SefachExtraction, document_type="teudat_zehut_sefach", id_number=_id())
     calls = _anthropic_run(monkeypatch, [], {AnthropicPageExtraction: card, SefachExtraction: sheet})
     monkeypatch.setattr(cropping, "detect_rotation", lambda image: 180)  # must not be consulted
     monkeypatch.setattr(pipeline, "cut", lambda *a, **k: (_ for _ in ()).throw(AssertionError("cut() must not run on the whole page")))
     result = asyncio.run(pipeline.run(_image()))
-    assert [s for s, _, _ in calls] == [AnthropicPageExtraction, SefachExtraction]
+    assert [s for s, _, _ in calls] == [ONE_CALL]
     page = pipeline.prepare_page(_image())
     expected = encode_jpeg(page.image, config.MAX_IMAGE_DIMENSION, min_dim=cropping.CROP_MIN_DIM)
-    assert calls[0][2] == expected and calls[1][2] == expected
+    assert calls[0][2] == expected
     assert result.sefach is not None and result.regions == []
 
 
@@ -508,7 +587,7 @@ def test_a_disability_card_frame_carries_its_layout_hint_on_the_anthropic_path(m
 
     async def parse(image_b64, system, user, schema):
         calls.append((system, user, schema))
-        return page
+        return _one_call(page) if schema is ONE_CALL else page
 
     monkeypatch.setattr(reading.backend_anthropic, "_anthropic_parse", parse)
     frame = Frame(image=Image.new("RGB", (400, 250), "white"), bbox_2d=[0, 0, 1000, 1000], label="disability_card")
@@ -529,7 +608,7 @@ def test_anthropic_retypes_a_passport_by_its_mrz_issuing_state_without_another_c
                   last_name_he=ExtractedField(value="כהן", confidence="high"))
     calls = _anthropic_run(monkeypatch, [], {AnthropicPageExtraction: page})
     result = asyncio.run(pipeline.run(_image()))
-    assert [s for s, _, _ in calls] == [AnthropicPageExtraction]
+    assert [s for s, _, _ in calls] == [ONE_CALL]
     assert result.extraction.document_type == "israeli_passport"
     assert result.extraction.last_name_he.value == "כהן"
 
@@ -540,3 +619,13 @@ def test_a_licence_read_on_anthropic_gets_comma_separated_categories(monkeypatch
     _fake_parse(monkeypatch, page)
     doc, _, _ = asyncio.run(_extract_anthropic("img"))
     assert doc.categories.value == "B, C1"
+
+
+def test_the_one_call_prompt_is_the_two_prompts_it_replaces(monkeypatch):
+    """Composed, not copied: the card's prompt whole, then the sefach's layout and rules word
+    for word. The sefach prompt itself must not move — it is a cached prefix of its own."""
+    from app.reading.prompts import _SEFACH_LAYOUT, PAGE_SEFACH_SYSTEM_PROMPT, SEFACH_SYSTEM_PROMPT, SYSTEM_PROMPT
+
+    assert PAGE_SEFACH_SYSTEM_PROMPT.startswith(SYSTEM_PROMPT) and PAGE_SEFACH_SYSTEM_PROMPT.endswith(_SEFACH_LAYOUT)
+    assert SEFACH_SYSTEM_PROMPT.endswith(_SEFACH_LAYOUT) and _SEFACH_LAYOUT.startswith("Current layout")
+    assert SEFACH_SYSTEM_PROMPT.startswith("You are a document data-extraction engine for the Israeli ספח")

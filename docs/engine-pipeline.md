@@ -246,8 +246,7 @@ independent crops, read one after the other they cost the sum of both latencies.
 outcomes are still handled one by one in detector order, a frame that cannot be read is
 still one unreadable region, and any other failure cancels the sibling reads and surfaces as
 itself (not as an exception group — `main._http_error` maps by type). A page that is one
-frame reads as before: there the sefach read follows the page read, because the page's
-`sefach_present` decides whether it happens at all.
+frame needs none of this: its card and sefach come back from one call (section 10).
 
 Cost shape: one classifier call costs ~4.2 s on Ollama whatever the prompt length or
 thumbnail size (3.8 s of it is the vision encoder on a fixed image grid — 1545 input tokens
@@ -601,9 +600,22 @@ Same road up to reading — detection, `cropping.cut` per region — then
 `read_frame_anthropic`: one `messages.parse` per Frame with the schema the label calls for
 (cheque side → `ChequeExtraction`, sefach → `SefachExtraction`, anything else →
 `AnthropicPageExtraction` = `DocumentExtraction` + a `sefach_present` flag, stripped before
-the API shape, which triggers the sefach follow-up on the same pixels when the frame is an
-unlabelled page holding card + sefach), then the shared merge, sefach selection and
-validation.
+the API shape), then the shared merge, sefach selection and validation.
+
+**A frame that can hold a card and its sefach is read in one call**
+(`SEFACH_COMPANIONS`: an unlabelled frame — the page the detector left whole — and the ID
+card front, whose crop can take the sheet with it). `schemas_flat.page_with_sefach_schema`
+is the flat page schema plus the flat sefach schema as one nullable `sefach` object: nested,
+not merged, because both documents carry an ID number and names and each keeps its own
+`uncertain_fields`. `PAGE_SEFACH_SYSTEM_PROMPT` is `SYSTEM_PROMPT` followed by the sefach
+prompt's own layout and rules word for word (`_SEFACH_LAYOUT`, one source for both), so the
+two older prompts stay byte-stable and this one is a cached prefix of its own. The page used
+to be read twice — the card, then the sheet from the same pixels — which sent the image
+twice and made the second read wait for the first. The sheet goes through
+`postprocess_sefach` exactly as a separate read's does. The follow-up read remains as the
+safety net: a type read alone (a passport, a licence) that sets `sefach_present`, and the
+one call when it saw a sefach — the flag, or the page's own type — but returned no sheet,
+so a sefach is never lost to the wider schema.
 
 `_anthropic_parse` sends each of those schemas flat — `flat_schema_for(schema, None, None)`:
 plain values plus one `uncertain_fields` list, every field kept, no carried-fields narrowing —
@@ -633,7 +645,7 @@ whitespace) or caching breaks.
 
 **The prompt cache and its keep-alive** (`keepalive.py`, `config.cache_control`). Each call's
 system prompt and schema form a cached prefix: 1 275 tokens for the classifier, 3 821 for the
-page read, 4 088 for the sefach on Opus 5.6. An entry lives 5 minutes unless it is read, and
+page read, 4 088 for the sefach on Opus 5.6, and the two together for the one-call read. An entry lives 5 minutes unless it is read, and
 writing it costs 25 times a read, so a document that arrives after a quiet spell pays for
 every prefix again: in production that was $0.046 of a card + sefach document's $0.079, and
 nine documents in ten arrived more than 5 minutes after the previous one. A production
