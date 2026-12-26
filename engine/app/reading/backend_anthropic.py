@@ -14,6 +14,7 @@ from ..cropping import CROP_MIN_DIM, Frame, encode_floor
 from ..doctypes import LABEL_TO_TYPE
 from ..errors import ConfigurationError, ExtractionError
 from ..imaging import encode_jpeg
+from ..mrz_check import pad_israeli_id
 from ..postprocess import (
     ID_DIGITS,
     PASSPORT_TYPES,
@@ -108,15 +109,18 @@ async def keep_warm(system: str, schema: type, model: str, effort: str | None) -
     word in place of the image and a one-token answer. The API has a zero-token form for
     this, but it rejects structured outputs, so the answer is cut at one token instead: the
     prefix is read from the cache (or written, on the first round) before generation starts,
-    and a read restarts the entry's timer. Billed as a cache read plus a few input tokens."""
+    and a read restarts the entry's timer. Billed as a cache read plus a few input tokens;
+    the log line carries the counts, which is how a deployment sees that the cache holds."""
     request, _ = _request(system, [{"type": "text", "text": "ping"}], schema, model, effort, 1, engine_key=True)
-    try:
-        response = await get_client().messages.parse(**request)
-    except ValueError:
-        # The one token was the start of the JSON and the SDK could not parse it. The
-        # request itself was served, so the entry is refreshed; only the counts are lost.
-        usage_log.info("backend=anthropic keepalive model=%s schema=%s usage=unparsed", model, schema.__name__)
-        return
+    # `parse` would raise on the one-token answer and lose the counts with it, so the ping
+    # goes through `create` with the schema `parse` itself would send (the SDK's own
+    # transform; tests/test_keepalive.py compares the two requests on the wire).
+    sent = request.pop("output_format")
+    request["output_config"] = {
+        **request.get("output_config", {}),
+        "format": {"type": "json_schema", "schema": anthropic.transform_schema(sent)},
+    }
+    response = await get_client().messages.create(**request)
     usage = getattr(response, "usage", None)
     usage_log.info(
         "backend=anthropic keepalive model=%s schema=%s input_tokens=%s output_tokens=%s cache_read_tokens=%s cache_write_tokens=%s",
@@ -182,11 +186,13 @@ async def read_frame_anthropic(frame: Frame) -> RegionOutcome:
 
 async def reread_id_anthropic(image: Image.Image, floor: int = CROP_MIN_DIM) -> str | None:
     """One document's ID number, read again on its own with the printed layout spelled
-    out (ID_REREAD_PROMPT). Nine digits or None."""
+    out (ID_REREAD_PROMPT). Nine digits or None. An 8-digit answer is the 9-digit number
+    without its leading zero when the check digit says so (mrz_check.pad_israeli_id), the
+    same rule the first read gets — dropping it left the pair to be matched by name."""
     image_b64 = encode_jpeg(image, config.MAX_IMAGE_DIMENSION, min_dim=floor)
     answer = await _anthropic_parse(image_b64, ID_REREAD_PROMPT, ID_REREAD_ASK, IdReread)
-    digits = "".join(ch for ch in (answer.id_number or "") if ch.isdigit())
-    return digits if len(digits) == ID_DIGITS else None
+    digits = pad_israeli_id("".join(ch for ch in (answer.id_number or "") if ch.isdigit()))
+    return digits if digits and len(digits) == ID_DIGITS else None
 
 
 async def _cheque_anthropic(image_b64: str, side: str) -> ChequeExtraction:

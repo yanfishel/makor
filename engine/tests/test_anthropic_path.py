@@ -6,6 +6,7 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 from pydantic import BaseModel
 
 from app import config, cropping, pipeline, reading
@@ -510,6 +511,36 @@ def test_run_on_anthropic_rereads_both_ids_when_the_card_and_the_sefach_disagree
     assert result.sefach is not None and result.sefach.id_number.value == "123456782"
     assert any("re-read" in w for w in result.warnings)
     assert not any("different person" in w for w in result.warnings)
+
+
+def test_run_on_anthropic_accepts_a_reread_id_that_lost_its_leading_zero(monkeypatch):
+    # The re-read answers 8 digits for a number printed with a leading zero. Dropped, the
+    # pair fell back to the names; padded under the check digit, the re-read decides.
+    names = {"last_name_he": ExtractedField(value="כהן", confidence="high"),
+             "first_name_he": ExtractedField(value="דוד", confidence="high")}
+    card = _empty(AnthropicPageExtraction, document_type="teudat_zehut", sefach_present=False, id_number=_id("123456287"), **names)
+    sheet = _empty(SefachExtraction, document_type="teudat_zehut_sefach", id_number=_id("123456783"), **names)
+    _anthropic_run(monkeypatch, [LocalRegion("id_card_front", [0, 0, 1000, 480]), LocalRegion("sefach", [0, 500, 1000, 1000])],
+                   {AnthropicPageExtraction: card, SefachExtraction: sheet, IdReread: IdReread(id_number="6000000 7")})
+    result = asyncio.run(pipeline.run(_image()))
+    assert (result.extraction.id_number.value, result.extraction.id_number.confidence) == ("060000007", "medium")
+    assert result.sefach is not None and result.sefach.id_number.value == "060000007"
+    assert any("re-read" in w for w in result.warnings)
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ("1 2345678 2", "123456782"),
+    ("60000007", "060000007"),   # the leading zero dropped; the check digit confirms the padded number
+    ("12345678", None),          # 8 digits that do not pad into a valid ID: a misread, not a dropped zero
+    ("1234567", None),
+    (None, None),
+])
+def test_the_id_reread_returns_nine_digits_or_nothing(monkeypatch, answer, expected):
+    async def parse(image_b64, system, user, schema, **kwargs):
+        return IdReread(id_number=answer)
+
+    monkeypatch.setattr(reading.backend_anthropic, "_anthropic_parse", parse)
+    assert asyncio.run(reading.backend_anthropic.reread_id_anthropic(Image.new("RGB", (400, 250), "white"))) == expected
 
 
 def test_run_on_anthropic_falls_back_to_the_names_when_the_re_read_still_disagrees(monkeypatch):
