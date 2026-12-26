@@ -30,7 +30,7 @@ Authorization: Bearer ak_…
 ```
 
 On a self-hosted instance (`AUTH_MODE=none`) a request without a key is the instance's one
-local user.
+local user, unless another site's page sent it (`403 ORIGIN_FORBIDDEN`).
 
 Key management (`/api/keys*`), client management (`/api/clients*`), reports (`/api/reports*`), the settings page's own routes (`/api/settings*`, including the
 Anthropic key) and the registries status (`/api/registries`) are UI-only: they accept the
@@ -358,6 +358,7 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 403 | `SESSION_REQUIRED` | A session-only route was called with an API key. |
 | 403 | `CLIENT_KEY_FORBIDDEN` | A client key called `/api/v1/settings`: the settings belong to the admin or manager who issued it. |
 | 403 | `INVITE_REQUIRED` | A signed-in account with no invitation (cloud sign-up is invite-only). |
+| 403 | `ORIGIN_FORBIDDEN` | A browser-session request that changes something did not come from the site's own pages. Requests with an API key are never checked. |
 | 404 | `NOT_FOUND` | No such document for this key: the account's own documents, or with a client key that client's. |
 | 404 | `NOT_STORED` | The document exists but its result was not stored. |
 | 404 | `UNKNOWN_SOURCE` | No rate source by that id; `GET /api/v1/rates` lists them. |
