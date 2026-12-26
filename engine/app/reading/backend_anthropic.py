@@ -14,6 +14,7 @@ from ..cropping import CROP_MIN_DIM, Frame, encode_floor
 from ..doctypes import LABEL_TO_TYPE
 from ..errors import ConfigurationError, ExtractionError
 from ..imaging import encode_jpeg
+from ..mrz_check import pad_israeli_id
 from ..postprocess import (
     ID_DIGITS,
     PASSPORT_TYPES,
@@ -185,11 +186,13 @@ async def read_frame_anthropic(frame: Frame) -> RegionOutcome:
 
 async def reread_id_anthropic(image: Image.Image, floor: int = CROP_MIN_DIM) -> str | None:
     """One document's ID number, read again on its own with the printed layout spelled
-    out (ID_REREAD_PROMPT). Nine digits or None."""
+    out (ID_REREAD_PROMPT). Nine digits or None. An 8-digit answer is the 9-digit number
+    without its leading zero when the check digit says so (mrz_check.pad_israeli_id), the
+    same rule the first read gets — dropping it left the pair to be matched by name."""
     image_b64 = encode_jpeg(image, config.MAX_IMAGE_DIMENSION, min_dim=floor)
     answer = await _anthropic_parse(image_b64, ID_REREAD_PROMPT, ID_REREAD_ASK, IdReread)
-    digits = "".join(ch for ch in (answer.id_number or "") if ch.isdigit())
-    return digits if len(digits) == ID_DIGITS else None
+    digits = pad_israeli_id("".join(ch for ch in (answer.id_number or "") if ch.isdigit()))
+    return digits if digits and len(digits) == ID_DIGITS else None
 
 
 async def _cheque_anthropic(image_b64: str, side: str) -> ChequeExtraction:
