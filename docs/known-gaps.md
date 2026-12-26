@@ -83,9 +83,6 @@ is not offered: it spills past Metal's share of a 32 GB machine.
 - A sefach with several children, a spouse block or previous names; a sefach variant
   printing parents / birth date / place of birth (those fields stay null on the old-layout
   path).
-- Publishing an 8-digit ID as its 9-digit form. `israeli_id_checksum_valid` already pads
-  (`digits.zfill(9)`), so such a number validates, but nothing writes the padded form back:
-  an 8-digit read reaches the client with 8 digits.
 - The detector=`cheque_back` / model=`cheque` re-read direction — the mirror of
   `test_run_rereads_a_back_the_detector_labelled_a_front_with_the_back_schema`, which is the
   only side of that redirect a test covers.

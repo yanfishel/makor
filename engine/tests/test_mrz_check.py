@@ -2,7 +2,8 @@
 
 import pytest
 
-from app.mrz_check import israeli_id_checksum_valid, validate
+from app.mrz_check import israeli_id_checksum_valid, pad_israeli_id, validate
+from app.postprocess import pad_document_id
 from app.schemas import DocumentExtraction, ExtractedField
 
 VALID_ISRAELI_ID = "012345674"  # independently computed Luhn-style check digit
@@ -264,3 +265,32 @@ def test_validate_td1_repads_short_optional_data_and_name_lines():
     )
     assert report.mrz_checksums_valid is True
     assert report.overall == "verified"
+
+
+@pytest.mark.parametrize(("raw", "expected"), [
+    ("12345674", VALID_ISRAELI_ID),  # the dropped leading zero comes back
+    ("1234567 4", VALID_ISRAELI_ID),  # printed spacing
+    ("12345675", "12345675"),  # fails padded: the lost digit may be anywhere, nothing is invented
+    ("0000018", "0000018"),  # 7 digits, though the check digit passes: a misread, not one dropped zero
+    ("123456782", "123456782"), ("1 2345678 2", "1 2345678 2"),  # already 9 digits
+    ("A12345674", "A12345674"), ("", ""), (None, None),
+])
+def test_pad_israeli_id_restores_only_a_confirmed_leading_zero(raw, expected):
+    assert pad_israeli_id(raw) == expected
+
+
+@pytest.mark.parametrize("document_type", [
+    "teudat_zehut", "teudat_zehut_back", "teudat_zehut_sefach", "israeli_passport", "israeli_drivers_license", "disability_card",
+])
+def test_pad_document_id_covers_every_type_that_carries_an_israeli_id(document_type):
+    doc = _extraction(document_type=document_type, id_number=ExtractedField(value="12345674", confidence="medium"),
+                      passport_number=ExtractedField(value="12345674", confidence="high"))
+    pad_document_id(doc)
+    assert (doc.id_number.value, doc.id_number.confidence) == (VALID_ISRAELI_ID, "medium")
+    assert doc.passport_number.value == "12345674"  # a document number is never padded
+
+
+def test_pad_document_id_leaves_a_foreign_passport_alone():
+    doc = _extraction(document_type="foreign_passport", id_number=ExtractedField(value="12345674", confidence="high"))
+    pad_document_id(doc)
+    assert doc.id_number.value == "12345674"

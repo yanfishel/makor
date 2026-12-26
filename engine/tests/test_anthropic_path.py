@@ -445,6 +445,18 @@ def test_run_on_anthropic_keeps_a_sefach_whose_misread_id_carries_the_cards_name
     assert not any("different person" in w for w in result.warnings)  # re-merged: the stale warning is gone
 
 
+def test_run_on_anthropic_pads_an_8_digit_card_id_before_the_merge(monkeypatch):
+    # The card lost its leading zero, the sefach kept it: one person, no re-read, 9 digits out.
+    card = _empty(AnthropicPageExtraction, document_type="teudat_zehut", sefach_present=False, id_number=_id("60000007"))
+    sheet = _empty(SefachExtraction, document_type="teudat_zehut_sefach", id_number=_id("060000007"))
+    calls = _anthropic_run(monkeypatch, [LocalRegion("id_card_front", [0, 0, 1000, 480]), LocalRegion("sefach", [0, 500, 1000, 1000])],
+                           {AnthropicPageExtraction: card, SefachExtraction: sheet})
+    result = asyncio.run(pipeline.run(_image()))
+    assert [s for s, _, _ in calls] == [AnthropicPageExtraction, SefachExtraction]
+    assert result.extraction.id_number.value == "060000007" and result.sefach.id_number.value == "060000007"
+    assert result.sefach.id_number.confidence == "high" and result.warnings == []
+
+
 def test_run_on_anthropic_corrects_a_card_id_that_fails_its_check_digit_from_the_matching_sefach(monkeypatch):
     names = {"last_name_he": ExtractedField(value="כהן", confidence="high"),
              "first_name_he": ExtractedField(value="דוד", confidence="high")}
