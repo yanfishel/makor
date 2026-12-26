@@ -66,6 +66,7 @@ the value). **All engine config goes through `config.py` — never hardcode it a
 Engine: `MAKOR_BACKEND` (`ollama` | `anthropic`), `MAKOR_MODEL`, `MAKOR_ENV` (`prod` refuses
 to start without a secret), `MAKOR_ENGINE_SECRET` (empty = open), `ANTHROPIC_API_KEY` (used
 when a request carries no `X-Anthropic-Key`), `MAKOR_ANTHROPIC_EFFORT` (`medium`; empty = the API default; like the classifier's, sent only where `config.supports_effort`),
+`MAKOR_ANTHROPIC_KEEPALIVE_MIN` (`50`; `0` = off — the prompt cache's keep-alive, a prod engine on its own Anthropic key only),
 `MAKOR_MAX_CONCURRENCY` / `MAKOR_MAX_QUEUE` (admission gate: 1/4 on ollama, 8/4 on
 anthropic), `MAKOR_OLLAMA_URL`, `MAKOR_OLLAMA_KEEP_ALIVE` (`30m`; Ollama's own 5m reloads
 after every idle gap), `MAKOR_CLASSIFY` (`on`), `MAKOR_CLASSIFIER_MODEL` (default = the
@@ -171,6 +172,12 @@ Invariants (reasoning and thresholds in `docs/engine-pipeline.md`):
   `messages.parse(output_format=…)`, Ollama via `format`. Never parse free-form model text.
   Both send them flat (`schemas_flat.flat_schema_for` + `widen`): a `{value, confidence}`
   wrapper per field doubles the JSON a model writes, and output is most of a cloud read's price.
+- **A cold prompt cache costs more than the read itself**, so a prod engine keeps it warm
+  (`keepalive.py`): the 1-hour TTL plus a ping per cached prefix every
+  `MAKOR_ANTHROPIC_KEEPALIVE_MIN`. The 1-hour write costs twice the 5-minute one, so
+  `config.cache_control` gives it only to what the keep-alive refreshes (the engine's key, its
+  default models). A ping and a read build their request in one place
+  (`backend_anthropic._request`); a new cached system prompt joins `keepalive.READS`.
 - **`main.py` is HTTP only**: the secret as a `Depends`, `X-Backend`/`X-Model`/
   `X-Anthropic-Key` into `RunOptions`, one exception→HTTP mapping (`_http_error`) for both
   forms, typed `anthropic.*` exceptions mapped one by one — extend that chain, never catch
@@ -179,7 +186,7 @@ Invariants (reasoning and thresholds in `docs/engine-pipeline.md`):
 - **Import layering**, enforced by `tests/test_layering.py`: a module imports only from
   STRICTLY lower tiers — 0 `schemas` `errors` `doctypes` `config` `gate` `orientation`
   `banks`; 1 `mrz_check` `imaging` `triage` `resolution`; 2 `anchors` `cheque_check`
-  `cropping` `regions`; 3 `postprocess`; 4 `reading/*` `assemble`; 5 `pipeline`; 6 `main`.
+  `cropping` `regions`; 3 `postprocess`; 4 `reading/*` `assemble`; 5 `pipeline` `keepalive`; 6 `main`.
   A new module's tier is derived from its imports, not chosen. When two modules need one
   helper, MOVE it down to a tier both may import; never copy it.
 

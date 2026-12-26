@@ -150,6 +150,7 @@ read it. Copy [`.env.example`](.env.example); its comments carry the generate co
 | `MAKOR_BACKEND` | `anthropic` (compose) · `ollama` (run.sh) | — | Which reader the engine uses; a self-hosted user can switch it in settings |
 | `MAKOR_MODEL` | `claude-opus-5-6` · `qwen3-vl:8b-instruct` | — | The backend's default model; users override it in settings |
 | `ANTHROPIC_API_KEY` | — | `anthropic` | The service's key. In `clerk` it pays for users' trial documents and for everything the admin and server-key managers run — their clients' documents included, unless a client has its own key; in `none`, whatever runs without a saved key |
+| `MAKOR_ANTHROPIC_KEEPALIVE_MIN` | `50` | — | Minutes between the pings that keep the Anthropic prompt cache warm on the service's key, so a document after a quiet hour does not pay to write the prompts again (about a cache read per prompt a round, no document is sent); `0` = off. A production engine on the `anthropic` backend only |
 | `MAKOR_CLASSIFY` | `on` | — | `off` reads every detected region without the thumbnail classifier |
 | `MAKOR_CLASSIFIER_MODEL` | `MAKOR_MODEL` | — | Keep the default: a cheaper model classes a stamped cheque as nothing |
 | `MAKOR_CLASSIFY_EFFORT` | `low` | — | The classifier's effort on Anthropic; empty = the API default |

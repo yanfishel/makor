@@ -63,7 +63,7 @@ from .reading import (
     read_frame,
     usage_log,
 )
-from .reading.backend_anthropic import _request_client, reread_id_anthropic
+from .reading.backend_anthropic import _request_client, get_client, reread_id_anthropic
 from .reading.backend_ollama import (
     DETECT_MAX_DIM,
     DETECT_MAX_TOKENS,
@@ -206,16 +206,23 @@ async def _classify_all(backend: str, indices: list[int], frames: list[Cut], pen
     parallel, and a page with several candidates paid one classifier latency per frame in
     sequence before any read started. The calls are independent (a thumbnail each), so
     the answers cannot differ; a TaskGroup cancels the siblings of a failed call so the
-    request fails as it always did, with no orphaned call left running."""
+    request fails as it always did — with that call's own exception — and no orphaned call
+    is left running."""
     async def one(i: int) -> None:
         answer = await classify_frame(frames[i].frame)
         pending[i], sure[i] = answer.kind, answer.sure
         emit_progress("classified", i=region_of[i], kind=answer.kind, sure=answer.sure)
 
     if backend == "anthropic":
-        async with asyncio.TaskGroup() as group:
-            for i in indices:
-                group.create_task(one(i))
+        try:
+            async with asyncio.TaskGroup() as group:
+                for i in indices:
+                    group.create_task(one(i))
+        except BaseExceptionGroup as failed:
+            # The group wraps whatever a call raised, and main._http_error maps by type: left
+            # wrapped, a rejected key or a rate limit answered 500 instead of its own error.
+            # The first failure cancelled the others, so it is the one that speaks.
+            raise failed.exceptions[0] from None
     else:
         for i in indices:
             await one(i)
@@ -228,6 +235,11 @@ async def _run(raw: bytes) -> PipelineResult:
 
     if backend not in ("ollama", "anthropic"):
         raise ConfigurationError(f"Unknown backend: {backend!r} (use 'ollama' or 'anthropic')")
+    if backend == "anthropic" and current_options().api_key:
+        # The caller's key gets one client per request, remembered in a ContextVar that
+        # run() closes. Calls made in tasks (the parallel classifier and reads) see a copy
+        # of the context: built there, the client would be one per task and never closed.
+        get_client(current_options().api_key)
 
     # 2. regions.detect: classical CV first (no model call, no run-to-run jitter — see
     # app/regions.py), the model's detector only when it finds nothing. Sees raw Page
@@ -420,43 +432,62 @@ async def _run(raw: bytes) -> PipelineResult:
         c = frames[i]
         slots[frame_region[i]] = RegionResult(label=c.label or "document", bbox_2d=c.bbox, document_type="skipped", dpi=dpis[i])
     failures: list[ExtractionError] = []
-    for i in selection.read:
-        c = frames[i]
-        # A sure classifier kind chooses the reading schema: it replaces the detector's
-        # label on the frame the reader sees (doctypes.KIND_TO_LABEL). An unsure kind
-        # leaves the detector's label — and its safety nets (cheque/identity redirects,
-        # the generic retry) — exactly as before. Corpus: 25/25 sure kinds correct 2/2.
-        read_label = KIND_TO_LABEL.get(kinds[i]) if kinds is not None and sure[i] else c.label
-        usage_log.info("backend=%s read_as=%s kind=%s sure=%s detector=%s", backend, read_label or "document",
-                       kinds[i] if kinds is not None else "-", sure[i], c.label or "document")
-        emit_progress("reading", i=region_of[i])
-        try:
-            outcome = await read_frame(replace(c.frame, label=read_label))
-        except ExtractionError as exc:
-            if not regions:
-                raise  # the uncropped page was the only frame; nothing left to try
-            # One region the model cannot read (a blank cheque back looped until the
-            # token cap) must not fail a page whose other regions read fine.
-            failures.append(exc)
-            _note(f"Region {frame_region[i] + 1} ({c.label or 'document'}) could not be read: {exc}")
-            slots[frame_region[i]] = RegionResult(label=c.label or "document", bbox_2d=c.bbox, document_type="unreadable", dpi=dpis[i])
-            continue
-        _collect(outcome, c.frame.image, i, encode_floor(c.frame))
-        emit_progress("read", i=region_of[i], **_outcome_event(outcome))
-        if outcome.blind:
-            # Stage A came back with nothing (a transcript that looped to the end, or a
-            # generation cut off twice), so the fields were read straight from the pixels:
-            # no anchor pinned a name, an ID or a sex, and no printed label opened the
-            # label gate. Every layout-dependent field is then empty because it could not
-            # be read, not because the document does not print it — say which it is.
-            _note(
-                f"Region {frame_region[i] + 1} ({c.label or 'document'}) could not be transcribed; "
-                "the fields that depend on its printed layout were not read"
-            )
-        if regions:
-            slots[frame_region[i]] = RegionResult(
-                label=c.label or "document", bbox_2d=c.bbox, document_type=outcome.document_type, dpi=dpis[i],
-            )
+    # A sure classifier kind chooses the reading schema: it replaces the detector's
+    # label on the frame the reader sees (doctypes.KIND_TO_LABEL). An unsure kind
+    # leaves the detector's label — and its safety nets (cheque/identity redirects,
+    # the generic retry) — exactly as before. Corpus: 25/25 sure kinds correct 2/2.
+    read_labels = {i: KIND_TO_LABEL.get(kinds[i]) if kinds is not None and sure[i] else frames[i].label
+                   for i in selection.read}
+
+    async def _read_selected() -> None:
+        for i in selection.read:
+            c = frames[i]
+            read_label = read_labels[i]
+            usage_log.info("backend=%s read_as=%s kind=%s sure=%s detector=%s", backend, read_label or "document",
+                           kinds[i] if kinds is not None else "-", sure[i], c.label or "document")
+            emit_progress("reading", i=region_of[i])
+            try:
+                outcome = await ahead[i] if i in ahead else await read_frame(replace(c.frame, label=read_label))
+            except ExtractionError as exc:
+                if not regions:
+                    raise  # the uncropped page was the only frame; nothing left to try
+                # One region the model cannot read (a blank cheque back looped until the
+                # token cap) must not fail a page whose other regions read fine.
+                failures.append(exc)
+                _note(f"Region {frame_region[i] + 1} ({c.label or 'document'}) could not be read: {exc}")
+                slots[frame_region[i]] = RegionResult(label=c.label or "document", bbox_2d=c.bbox, document_type="unreadable", dpi=dpis[i])
+                continue
+            _collect(outcome, c.frame.image, i, encode_floor(c.frame))
+            emit_progress("read", i=region_of[i], **_outcome_event(outcome))
+            if outcome.blind:
+                # Stage A came back with nothing (a transcript that looped to the end, or a
+                # generation cut off twice), so the fields were read straight from the pixels:
+                # no anchor pinned a name, an ID or a sex, and no printed label opened the
+                # label gate. Every layout-dependent field is then empty because it could not
+                # be read, not because the document does not print it — say which it is.
+                _note(
+                    f"Region {frame_region[i] + 1} ({c.label or 'document'}) could not be transcribed; "
+                    "the fields that depend on its printed layout were not read"
+                )
+            if regions:
+                slots[frame_region[i]] = RegionResult(
+                    label=c.label or "document", bbox_2d=c.bbox, document_type=outcome.document_type, dpi=dpis[i],
+                )
+
+    # Several frames on the Anthropic backend are read at once: the reads are independent
+    # (a crop each), so the answers cannot differ, and a card + sefach scan waited for one
+    # read after the other (2.5 s + 3 s in production). Everything below still handles the
+    # outcomes one by one in detector order. Ollama serves one vision request at a time.
+    ahead: dict[int, asyncio.Task[RegionOutcome]] = {}
+    if backend == "anthropic" and len(selection.read) > 1:
+        ahead = {i: asyncio.create_task(read_frame(replace(frames[i].frame, label=read_labels[i]))) for i in selection.read}
+    try:
+        await _read_selected()
+    finally:
+        # A failure that ends the request must not leave a sibling read running.
+        for task in ahead.values():
+            task.cancel()
+        await asyncio.gather(*ahead.values(), return_exceptions=True)
     if regions and failures and len(failures) == len(selection.read):
         # Every selected crop failed. The page itself may still read (a narrow cheque
         # scan's front crop looped until the token cap 2/2, the uncropped page read fine):
