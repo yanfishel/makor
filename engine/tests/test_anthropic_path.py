@@ -452,7 +452,7 @@ def test_run_on_anthropic_pads_an_8_digit_card_id_before_the_merge(monkeypatch):
     calls = _anthropic_run(monkeypatch, [LocalRegion("id_card_front", [0, 0, 1000, 480]), LocalRegion("sefach", [0, 500, 1000, 1000])],
                            {AnthropicPageExtraction: card, SefachExtraction: sheet})
     result = asyncio.run(pipeline.run(_image()))
-    assert [s for s, _, _ in calls] == [AnthropicPageExtraction, SefachExtraction]
+    assert [s for s, _, _ in calls] == [ONE_CALL, SefachExtraction]
     assert result.extraction.id_number.value == "060000007" and result.sefach.id_number.value == "060000007"
     assert result.sefach.id_number.confidence == "high" and result.warnings == []
 
