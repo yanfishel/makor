@@ -3,10 +3,12 @@
 that a round survives a failing prefix (keepalive.warm_once). No API call is made."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import anthropic
 import httpx
+import httpx2
 import pytest
 
 from app import config, keepalive, main, reading
@@ -72,26 +74,45 @@ def test_an_interval_that_outlives_the_cache_entry_fails_the_boot(prod, monkeypa
         config.check_startup()
 
 
+def _wire(monkeypatch, bodies: list, usage: dict | None = None):
+    """The real SDK client over a transport that records each request body and answers a
+    message cut at its first token, as the API answers a ping."""
+    answer = {"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-6",
+              "content": [{"type": "text", "text": "{"}], "stop_reason": "max_tokens", "stop_sequence": None,
+              "usage": usage or {"input_tokens": 8, "output_tokens": 1}}
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return httpx2.Response(200, json=answer)
+
+    client = anthropic.AsyncAnthropic(api_key="sk-ant-test", http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)))
+    monkeypatch.setattr(reading.backend_anthropic, "get_client", lambda api_key=None: client)
+
+
 def test_a_ping_sends_the_prefix_of_the_read_it_keeps_warm(prod, monkeypatch):
     """The cache matches on everything in front of the user message. A ping whose model,
     effort, system block or schema differed from the read's would refresh an entry no
-    document ever reads."""
-    sink: list = []
-    _client(monkeypatch, sink, _empty(SefachExtraction, document_type="other"))
+    document ever reads — so the two are compared as the SDK puts them on the wire: the
+    read goes through `parse`, the ping through `create`."""
+    bodies: list = []
+    _wire(monkeypatch, bodies)
     options = RunOptions.resolve("anthropic", None, None)
 
     async def read():
         token = reading._options.set(options)
         try:
             await _anthropic_parse("img", SEFACH_SYSTEM_PROMPT, "Extract all fields from this sefach sheet.", SefachExtraction)
+        except ValueError:
+            pass  # the canned answer is one token; only the request matters here
         finally:
             reading._options.reset(token)
 
     asyncio.run(read())
     asyncio.run(keep_warm(SEFACH_SYSTEM_PROMPT, SefachExtraction, options.model, config.ANTHROPIC_EFFORT or None))
-    sent, ping = sink
-    for key in ("model", "output_config", "system", "output_format"):
+    sent, ping = bodies
+    for key in ("model", "output_config", "system"):
         assert ping[key] == sent[key], key
+    assert sent["output_config"]["format"]["type"] == "json_schema"
     assert ping["system"][0]["cache_control"] == LONG
     assert ping["max_tokens"] == 1
     assert ping["messages"] == [{"role": "user", "content": [{"type": "text", "text": "ping"}]}]  # no image, no document
@@ -112,12 +133,13 @@ def test_a_callers_key_keeps_the_short_ttl_on_its_reads(prod, monkeypatch):
     assert sink[0]["system"][0]["cache_control"] == SHORT
 
 
-def test_a_ping_whose_one_token_does_not_parse_is_not_an_error(prod, monkeypatch, caplog):
-    sink: list = []
-    _client(monkeypatch, sink, ValueError("Invalid JSON: EOF while parsing"))
+def test_a_ping_logs_its_counts_though_its_one_token_is_not_json(prod, monkeypatch, caplog):
+    # The counts are how a deployment sees the cache hold: a read on every round after the first.
+    bodies: list = []
+    _wire(monkeypatch, bodies, {"input_tokens": 8, "output_tokens": 1, "cache_read_input_tokens": 4088, "cache_creation_input_tokens": 0})
     with caplog.at_level("INFO", logger="makor.usage"):
         asyncio.run(keep_warm(SEFACH_SYSTEM_PROMPT, SefachExtraction, "claude-opus-5-6", "medium"))
-    assert "usage=unparsed" in caplog.text
+    assert "schema=SefachExtraction input_tokens=8 output_tokens=1 cache_read_tokens=4088 cache_write_tokens=0" in caplog.text
 
 
 def _warmed(monkeypatch, fail: type | None = None, error: Exception | None = None) -> list:
