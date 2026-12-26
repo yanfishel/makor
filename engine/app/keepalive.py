@@ -14,7 +14,14 @@ import anthropic
 
 from . import config
 from .reading.backend_anthropic import keep_warm
-from .reading.prompts import CHEQUE_SYSTEM_PROMPT, CLASSIFY_SYSTEM_PROMPT, SEFACH_SYSTEM_PROMPT, SYSTEM_PROMPT
+from .reading.prompts import (
+    CHEQUE_SYSTEM_PROMPT,
+    CLASSIFY_SYSTEM_PROMPT,
+    PAGE_SEFACH_SYSTEM_PROMPT,
+    SEFACH_SYSTEM_PROMPT,
+    SYSTEM_PROMPT,
+)
+from .reading.schemas_flat import page_with_sefach_schema
 from .schemas import AnthropicPageExtraction, ChequeExtraction, FrameClass, SefachExtraction
 
 log = logging.getLogger("makor.keepalive")
@@ -23,6 +30,7 @@ log = logging.getLogger("makor.keepalive")
 # ID_REREAD_PROMPT is absent on purpose: it is below the API's minimum cacheable length,
 # so it is never cached and there is nothing to keep.
 READS = (
+    (PAGE_SEFACH_SYSTEM_PROMPT, page_with_sefach_schema()),
     (SYSTEM_PROMPT, AnthropicPageExtraction),
     (SEFACH_SYSTEM_PROMPT, SefachExtraction),
     (CHEQUE_SYSTEM_PROMPT, ChequeExtraction),

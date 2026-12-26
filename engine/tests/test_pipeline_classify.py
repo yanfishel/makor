@@ -513,6 +513,7 @@ def test_one_upload_is_warned_about_its_resolution_once(monkeypatch):
 # ------------------------------------------------------------ parallel reads (Anthropic)
 from app import reading  # noqa: E402
 from app.schemas import SefachExtraction  # noqa: E402
+from tests.test_anthropic_path import ONE_CALL, _one_call  # noqa: E402
 
 CARD_AND_SHEET = [("id_card_front", [50, 50, 950, 480]), ("sefach", [50, 520, 950, 950])]
 
@@ -528,7 +529,7 @@ def _read_probe(monkeypatch, fail: dict | None = None):
         state["peak"] = max(state["peak"], state["in_flight"])
         try:
             # The card answers last: its outcome must still be handled first.
-            await asyncio.sleep(0.4 if schema is AnthropicPageExtraction else 0.01)
+            await asyncio.sleep(0.4 if schema is ONE_CALL else 0.01)
         except asyncio.CancelledError:
             state["cancelled"] += 1
             raise
@@ -537,7 +538,7 @@ def _read_probe(monkeypatch, fail: dict | None = None):
         state["order"].append(schema)
         if fail and schema in fail:
             raise fail[schema]
-        return card if schema is AnthropicPageExtraction else sheet
+        return _one_call(card) if schema is ONE_CALL else sheet
 
     monkeypatch.setattr(config, "BACKEND", "anthropic")
     monkeypatch.setattr(reading.backend_anthropic, "_anthropic_parse", parse)
@@ -549,7 +550,7 @@ def test_anthropic_reads_the_frames_of_a_page_concurrently_and_keeps_their_order
     state = _read_probe(monkeypatch)
     result = asyncio.run(pipeline.run(_blank_page()))
     assert state["peak"] == 2
-    assert state["order"] == [SefachExtraction, AnthropicPageExtraction]  # answered in this order...
+    assert state["order"] == [SefachExtraction, ONE_CALL]  # answered in this order...
     assert [r.document_type for r in result.regions] == ["teudat_zehut", "teudat_zehut_sefach"]  # ...published in the detector's
     assert result.extraction.document_type == "teudat_zehut" and result.sefach is not None
 

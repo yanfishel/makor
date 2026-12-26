@@ -33,8 +33,23 @@ from ..schemas import (
 )
 from . import RegionOutcome, _log_usage, _options, current_options, usage_log
 from .backend_ollama import sefach_to_document
-from .prompts import CHEQUE_SYSTEM_PROMPT, ID_REREAD_ASK, ID_REREAD_PROMPT, SEFACH_SYSTEM_PROMPT, SYSTEM_PROMPT
-from .schemas_flat import _CHEQUE_PHRASE, _TYPE_HINTS, T, flat_schema_for, widen
+from .prompts import (
+    CHEQUE_SYSTEM_PROMPT,
+    ID_REREAD_ASK,
+    ID_REREAD_PROMPT,
+    PAGE_SEFACH_SYSTEM_PROMPT,
+    SEFACH_SYSTEM_PROMPT,
+    SYSTEM_PROMPT,
+)
+from .schemas_flat import (
+    _CHEQUE_PHRASE,
+    _TYPE_HINTS,
+    T,
+    flat_schema_for,
+    page_with_sefach_schema,
+    widen,
+    widen_page_with_sefach,
+)
 
 _client: anthropic.AsyncAnthropic | None = None
 
@@ -187,6 +202,12 @@ async def _sefach_anthropic(image_b64: str, user: str) -> SefachExtraction | Non
     return None if sefach.document_type == "other" else sefach
 
 
+# The expected types whose frame may also show a sefach sheet: an unlabelled frame (the
+# whole page) and the ID card front. A passport, a licence or a card back is read alone.
+SEFACH_COMPANIONS = frozenset({None, "teudat_zehut"})
+SEFACH_ASK = "If a sefach sheet is also visible, read it into `sefach`; if none is, `sefach` is null."
+
+
 async def _extract_anthropic(
     image_b64: str, label: str | None = None,
 ) -> tuple[DocumentExtraction, SefachExtraction | None, ChequeExtraction | None]:
@@ -207,13 +228,31 @@ async def _extract_anthropic(
     ask = "Extract all fields from the primary document on this page (an ID card outranks a sefach sheet)."
     if expected in _TYPE_HINTS:
         ask = f"{ask}\n\n{_TYPE_HINTS[expected]}"  # the type's layout, with its read only
-    page = await _anthropic_parse(image_b64, SYSTEM_PROMPT, ask, AnthropicPageExtraction)
+    # A frame that can hold a teudat zehut can hold its sefach beside it: an A4 scan the
+    # detector left whole, or a crop that took both. Those are read in ONE call — the page
+    # and the sheet as a nested object — where there used to be two reads of one image
+    # (the image is a third of a read's price, and the second read waited for the first).
+    # Any other type keeps the page read, with the sefach follow-up as its safety net.
+    sefach: SefachExtraction | None = None
+    together = expected in SEFACH_COMPANIONS
+    if together:
+        answer = await _anthropic_parse(image_b64, PAGE_SEFACH_SYSTEM_PROMPT, f"{ask}\n\n{SEFACH_ASK}", page_with_sefach_schema())
+        page, sefach = widen_page_with_sefach(answer)
+        if sefach is not None:
+            sefach = postprocess_sefach(sefach)
+            if sefach.document_type == "other":
+                sefach = None
+    else:
+        page = await _anthropic_parse(image_b64, SYSTEM_PROMPT, ask, AnthropicPageExtraction)
     mrz_type = passport_type_from_mrz(page.mrz_lines)
     if mrz_type and page.document_type in PASSPORT_TYPES and page.document_type != mrz_type:
         page = page.model_copy(update={"document_type": mrz_type})  # the issuing state decides, no extra call
     page.categories.value = normalize_categories(page.categories.value)  # a rule, not the model's separator
-    sefach = cheque = None
-    if page.document_type == "teudat_zehut_sefach" or page.sefach_present:
+    cheque = None
+    # The follow-up read: a type read on its own schema that reports a sefach, and the one
+    # call that saw a sefach (the flag, or the page's own type) but returned no sheet —
+    # a sefach is never dropped because the wider schema left it out.
+    if sefach is None and (page.document_type == "teudat_zehut_sefach" or page.sefach_present):
         sefach = await _sefach_anthropic(
             image_b64, "Extract all fields from the sefach on this page; ignore any other document next to it.",
         )

@@ -144,13 +144,9 @@ when it is a guess between two kinds or the item is too small, dark or cut off t
 CLASSIFY_PROMPT = "Which kind is this item, and is that certain?"
 
 
-SEFACH_SYSTEM_PROMPT = """\
-You are a document data-extraction engine for the Israeli ספח לתעודת זהות (sefach) — the
-paper appendix of the teudat zehut. It is a sheet with a blue guilloche pattern and Hebrew
-(plus Arabic) field labels, arranged in blocks. The page may also show an ID card or
-another document next to the sefach — read only the sefach. If there is no sefach in the
-image at all, set document_type to "other" and leave every field null.
-
+# The sefach sheet's layout and rules: the whole of SEFACH_SYSTEM_PROMPT after its opening
+# paragraph, and the second half of PAGE_SEFACH_SYSTEM_PROMPT. One source for both.
+_SEFACH_LAYOUT = """\
 Current layout (blocks right-to-left, top-to-bottom; printed values appear next to labels):
 - HOLDER block (top right): מספר הזהות (ID number), שם המשפחה (family name),
   השם הפרטי (first name), מען (address): רחוב/street name, מס' בית (house number, often
@@ -176,6 +172,30 @@ Rules:
 - Confidence: "high" = clearly legible, "medium" = partially obscured, "low" = guessed.
   Absent fields: value null, confidence "high".
 """
+
+SEFACH_SYSTEM_PROMPT = """\
+You are a document data-extraction engine for the Israeli ספח לתעודת זהות (sefach) — the
+paper appendix of the teudat zehut. It is a sheet with a blue guilloche pattern and Hebrew
+(plus Arabic) field labels, arranged in blocks. The page may also show an ID card or
+another document next to the sefach — read only the sefach. If there is no sefach in the
+image at all, set document_type to "other" and leave every field null.
+
+""" + _SEFACH_LAYOUT
+
+# One read for a page that can hold both a card and its sefach
+# (backend_anthropic._extract_anthropic): the card's prompt, then the sefach's own layout
+# and rules word for word. The two prompts above stay byte-stable on their own; this one is
+# a third cached prefix (keepalive.READS).
+PAGE_SEFACH_SYSTEM_PROMPT = SYSTEM_PROMPT + """
+The page may also show a sefach sheet beside the primary document. The top-level fields
+describe the primary document only (the ID card, when both are shown). `sefach` is the
+sheet read on its own: null when no sefach is visible on the page; otherwise an object
+with document_type "teudat_zehut_sefach", filled from the sheet alone — never copy a value
+from the card into it, and never from it into the top-level fields. Its uncertain_fields
+and notes are the sheet's own.
+
+Sefach sheet, for the `sefach` object:
+""" + _SEFACH_LAYOUT
 
 
 SEFACH_BLOCK_SYSTEM_PROMPT = """\

@@ -11,7 +11,7 @@ from typing import Literal, TypeVar
 from pydantic import BaseModel, create_model
 
 from ..doctypes import CARRIED_FIELDS, CHEQUE_CARRIED, MRZ_TYPES
-from ..schemas import ChequeExtraction, DocumentExtraction, ExtractedField
+from ..schemas import AnthropicPageExtraction, ChequeExtraction, DocumentExtraction, ExtractedField, SefachExtraction
 from .prompts import DISABILITY_CARD_HINT
 
 T = TypeVar("T", bound=BaseModel)
@@ -78,6 +78,28 @@ def widen(result: BaseModel, model: type[T]) -> T:
         elif name not in data and info.is_required():
             data[name] = None
     return model.model_validate(data)
+
+
+_PAGE_WITH_SEFACH: list[type[BaseModel]] = []
+
+
+def page_with_sefach_schema() -> type[BaseModel]:
+    """The Anthropic read of a page that can hold a card and its sefach: the flat page
+    schema plus the flat sefach schema as one nullable object. Nested, not merged — the two
+    documents share field names (id_number, the names), and each keeps its own
+    uncertain_fields. One call instead of two reads of the same image."""
+    if not _PAGE_WITH_SEFACH:
+        page = flat_schema_for(AnthropicPageExtraction, None, None)
+        sheet = flat_schema_for(SefachExtraction, None, None)
+        _PAGE_WITH_SEFACH.append(create_model("PageWithSefachFields", __base__=page, sefach=(sheet | None, ...)))
+    return _PAGE_WITH_SEFACH[0]
+
+
+def widen_page_with_sefach(result: BaseModel) -> tuple[AnthropicPageExtraction, SefachExtraction | None]:
+    """page_with_sefach_schema's answer -> the two API shapes the separate reads return."""
+    sheet = getattr(result, "sefach", None)
+    page = flat_schema_for(AnthropicPageExtraction, None, None).model_validate(result.model_dump(exclude={"sefach"}))
+    return widen(page, AnthropicPageExtraction), widen(sheet, SefachExtraction) if sheet is not None else None
 
 
 def extraction_schema_for(doc_type: str | None) -> type[BaseModel]:
