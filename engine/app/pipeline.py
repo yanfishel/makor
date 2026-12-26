@@ -206,16 +206,23 @@ async def _classify_all(backend: str, indices: list[int], frames: list[Cut], pen
     parallel, and a page with several candidates paid one classifier latency per frame in
     sequence before any read started. The calls are independent (a thumbnail each), so
     the answers cannot differ; a TaskGroup cancels the siblings of a failed call so the
-    request fails as it always did, with no orphaned call left running."""
+    request fails as it always did — with that call's own exception — and no orphaned call
+    is left running."""
     async def one(i: int) -> None:
         answer = await classify_frame(frames[i].frame)
         pending[i], sure[i] = answer.kind, answer.sure
         emit_progress("classified", i=region_of[i], kind=answer.kind, sure=answer.sure)
 
     if backend == "anthropic":
-        async with asyncio.TaskGroup() as group:
-            for i in indices:
-                group.create_task(one(i))
+        try:
+            async with asyncio.TaskGroup() as group:
+                for i in indices:
+                    group.create_task(one(i))
+        except BaseExceptionGroup as failed:
+            # The group wraps whatever a call raised, and main._http_error maps by type: left
+            # wrapped, a rejected key or a rate limit answered 500 instead of its own error.
+            # The first failure cancelled the others, so it is the one that speaks.
+            raise failed.exceptions[0] from None
     else:
         for i in indices:
             await one(i)

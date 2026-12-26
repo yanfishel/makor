@@ -575,3 +575,46 @@ def test_a_single_frame_is_read_without_a_task(monkeypatch):
     state = _read_probe(monkeypatch)
     asyncio.run(pipeline.run(_blank_page()))
     assert state["peak"] == 1
+
+
+# ------------------------------------------- a failed parallel classifier call (Anthropic)
+import anthropic  # noqa: E402
+
+from app import main  # noqa: E402
+
+
+def _failing_classifier(monkeypatch, error: Exception):
+    card = _empty(AnthropicPageExtraction, document_type="teudat_zehut", sefach_present=False, id_number=_id())
+    calls = _anthropic_run(monkeypatch, [LocalRegion(label, box) for label, box in TWO_CARDS], {AnthropicPageExtraction: card})
+    monkeypatch.setattr(config, "CLASSIFY", True)
+    state = {"cancelled": 0}
+
+    async def classify(frame):
+        if frame.label == "id_card_front" and not state.get("failed"):
+            state["failed"] = True
+            raise error
+        try:
+            await asyncio.sleep(1)
+        except asyncio.CancelledError:
+            state["cancelled"] += 1
+            raise
+
+    monkeypatch.setattr(pipeline, "classify_frame", classify)
+    return calls, state
+
+
+def test_a_failed_classifier_call_on_anthropic_is_raised_as_itself_and_nothing_is_read(monkeypatch):
+    calls, state = _failing_classifier(monkeypatch, ExtractionError("model output truncated (max_tokens)"))
+    with pytest.raises(ExtractionError, match="truncated"):
+        asyncio.run(pipeline.run(_blank_page()))
+    assert calls == [] and state["cancelled"] == 1  # the sibling call was cancelled, no frame was read
+
+
+def test_a_rejected_key_in_the_classifier_keeps_its_http_error(monkeypatch):
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    rejected = anthropic.AuthenticationError("invalid x-api-key", response=httpx.Response(401, request=request), body=None)
+    _failing_classifier(monkeypatch, rejected)
+    with pytest.raises(anthropic.AuthenticationError) as caught:
+        asyncio.run(pipeline.run(_blank_page()))
+    mapped = main._http_error(caught.value)  # wrapped in a group this was None: a bare 500
+    assert mapped is not None and mapped.status_code == 502 and mapped.detail["anthropic_status"] == 401

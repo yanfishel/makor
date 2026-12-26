@@ -235,7 +235,9 @@ The classifier runs at `effort: low` on Anthropic (`CLASSIFY_EFFORT`): without a
 `output_config` Opus thinks at the API default for a one-word answer (classifier output
 tokens halve, every kind identical). On the Anthropic backend the per-frame classifier calls
 of a page run in parallel (`pipeline._classify_all`, an `asyncio.TaskGroup`; the page-first
-call stays first and the cheque-back pass after, since it inherits from the first pass);
+call stays first and the cheque-back pass after, since it inherits from the first pass;
+a failed call cancels its siblings and is raised as itself, not as the group, so the HTTP
+layer maps it like any other failure);
 Ollama stays sequential because it serves one vision request at a time.
 
 The reads of a page's frames run in parallel on Anthropic too (`pipeline._run`, one task per
