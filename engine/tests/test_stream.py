@@ -94,7 +94,7 @@ def test_card_and_sefach_page_emits_the_stages_in_order(monkeypatch):
 
 
 def test_a_skipped_frame_is_in_triage_skipped_and_never_read(monkeypatch):
-    seen = _events(monkeypatch, _page_with_card_and_sefach(), ["none"])
+    seen = _events(monkeypatch, _page_with_card_and_sefach(), ["none", "none"])
     triage = next(e for e in seen if e["type"] == "triage")
     assert triage["skipped"] == [0] and [r["i"] for r in triage["read"]] == [1]
     assert [e["i"] for e in seen if e["type"] == "reading"] == [1]

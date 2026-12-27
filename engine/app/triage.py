@@ -4,8 +4,9 @@ are read. Pure — no image, no model, imports only doctypes (tier 1).
 One document per page, plus its companions: an identity document on the page means
 every identity-family frame is read (card + sefach, card + back — the merge rules in
 assemble.py exist for them) and nothing else; with no identity document the first cheque
-front and the first cheque back from the top are read; a page of "none" reads nothing and
-is answered "not a document". Read indices keep frame order: results, frame_images and
+front and the first cheque back from the top are read; with neither, the first financial
+service licence is (last, so that it never displaces another document); a page of "none"
+reads nothing and is answered "not a document". Read indices keep frame order: results, frame_images and
 the sefach guards in pipeline.py index into the read list, and a reorder once shifted a
 guard onto the wrong document.
 
@@ -16,7 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from . import config
-from .doctypes import CHEQUE_KINDS, IDENTITY_KINDS
+from .doctypes import CHEQUE_KINDS, IDENTITY_KINDS, LICENSE_KINDS
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,8 @@ def select_frames(kinds: Sequence[str], tops: Sequence[int]) -> Selection:
             candidates = [i for i, k in enumerate(kinds) if k == side]
             if candidates:
                 chosen.add(min(candidates, key=lambda i: (tops[i], i)))
+    elif any(k in LICENSE_KINDS for k in kinds):
+        chosen.add(min((i for i, k in enumerate(kinds) if k in LICENSE_KINDS), key=lambda i: (tops[i], i)))
     read = sorted(chosen)
     return Selection(read=read, skipped=[i for i in range(len(kinds)) if i not in chosen])
 
@@ -92,6 +95,13 @@ def geometry_kinds(bboxes: Sequence[Sequence[int]], page_size: tuple[int, int]) 
         else:
             out.append(None)
     return out
+
+
+def is_portrait_sheet(bbox: Sequence[int], page_size: tuple[int, int]) -> bool:
+    """Whether the box can hold a whole upright sheet, not one printed block of it. A sheet
+    lying sideways answers False too: the caller then reads the whole page, which holds it."""
+    w, h = _px(bbox, page_size)
+    return h >= config.MIN_SHEET_ASPECT * w > 0
 
 
 def page_is_junk(bboxes: Sequence[Sequence[int]], page_size: tuple[int, int]) -> bool:

@@ -11,7 +11,7 @@ from PIL import Image
 
 from .. import config
 from ..cropping import CROP_MIN_DIM, Frame, encode_floor
-from ..doctypes import LABEL_TO_TYPE
+from ..doctypes import LABEL_TO_TYPE, LICENSE_KINDS
 from ..errors import ConfigurationError, ExtractionError
 from ..imaging import encode_jpeg
 from ..mrz_check import pad_israeli_id
@@ -21,6 +21,7 @@ from ..postprocess import (
     normalize_categories,
     passport_type_from_mrz,
     postprocess_cheque,
+    postprocess_license,
     postprocess_sefach,
 )
 from ..schemas import (
@@ -30,6 +31,7 @@ from ..schemas import (
     DocumentExtraction,
     ExtractedField,
     IdReread,
+    LicenseExtraction,
     SefachExtraction,
 )
 from . import RegionOutcome, _log_usage, _options, current_options, usage_log
@@ -38,6 +40,8 @@ from .prompts import (
     CHEQUE_SYSTEM_PROMPT,
     ID_REREAD_ASK,
     ID_REREAD_PROMPT,
+    LICENSE_PROMPT,
+    LICENSE_SYSTEM_PROMPT,
     PAGE_SEFACH_SYSTEM_PROMPT,
     SEFACH_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
@@ -178,6 +182,11 @@ async def _anthropic_parse(
 async def read_frame_anthropic(frame: Frame) -> RegionOutcome:
     """Stage 4 for this backend: one Frame -> typed fields, by the detector's label."""
     image_b64 = encode_jpeg(frame.image, config.MAX_IMAGE_DIMENSION, min_dim=encode_floor(frame))
+    if frame.label in LICENSE_KINDS:
+        # One call and no fallback: a reader that says "other" has seen the whole page, and
+        # the page is then answered "not a document" (main._response).
+        licence = postprocess_license(await _anthropic_parse(image_b64, LICENSE_SYSTEM_PROMPT, LICENSE_PROMPT, LicenseExtraction))
+        return RegionOutcome(licence.document_type, license=licence)
     doc, sefach, cheque = await _extract_anthropic(image_b64, frame.label)
     if cheque is not None:
         return RegionOutcome(cheque.document_type, cheque=cheque)

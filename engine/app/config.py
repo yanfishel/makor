@@ -116,6 +116,10 @@ CLASSIFY_MAX_TOKENS_ANTHROPIC = 1024  # adaptive thinking tokens count against m
 MIN_FRAME_EDGE = 250
 MAX_FRAME_ASPECT = 3.5
 MAX_CONTAINMENT = 0.5
+# A box at least this many times taller than wide can be a whole A4 sheet (triage.is_portrait_sheet).
+# Measured on two real licences composed on 48 backgrounds each (colour, distance, tilt, frame):
+# a box around the sheet was 1.37 or more, a box around a part of its print 1.27 or less.
+MIN_SHEET_ASPECT = 1.32
 # Three or more classifiable regions on one page: classify the page once first, "none"
 # answers the whole page. Corpus: one such page (the wallet scan), classed teudat_zehut 2/2.
 PAGE_FIRST_MIN_REGIONS = 3

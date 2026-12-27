@@ -5,9 +5,11 @@ imitate the documents (a saturated blue card, a pale blue sefach sheet, a grey-s
 cheque made of ruled lines). No real sample enters the tests.
 """
 
+import pytest
 from PIL import Image, ImageDraw
 
 from app.regions import LocalRegion, detect_regions_local
+from app.triage import page_is_junk
 
 BG = (205, 205, 205)  # scanner lid grey
 
@@ -399,3 +401,39 @@ def test_islands_covering_less_than_most_of_the_blob_do_not_split_it():
 
     assert len(regions) == 1
     assert _close(regions[0].bbox_2d, [206, 337, 736, 902], tol=15)
+
+
+def _licence_page(mode: str) -> Image.Image:
+    """The financial service licence's layout: lines of print, three wide framed boxes."""
+    page = Image.new("RGB", (1240, 1754), "white")
+    draw = ImageDraw.Draw(page)
+
+    def line(x1: int, x2: int, y: int, height: int = 20) -> None:
+        for x in range(x1, x2, 18):
+            draw.rectangle((x, y, x + 11, y + height), fill="black")
+
+    line(500, 740, 90, 30)
+    line(420, 820, 140)
+    for y in (190, 235, 280):
+        line(220, 400, y)
+    line(340, 900, 350, 34)
+    draw.rectangle((490, 420, 750, 520), outline="black", width=2)
+    line(560, 680, 475)
+    line(230, 1100, 550)
+    for top, bottom in ((610, 780), (820, 1030), (1060, 1160)):
+        draw.rectangle((130, top, 1110, bottom), outline="black", width=5)
+        for y in range(top + 25, bottom - 30, 48):
+            line(420, 860, y)
+    line(200, 460, 1290)
+    draw.line((200, 1660, 1040, 1660), fill="black", width=2)
+    line(420, 820, 1680)
+    return page.convert(mode)
+
+
+@pytest.mark.parametrize("mode", ["RGB", "L"])
+def test_a_licence_page_splits_into_boxes_the_geometry_gate_rejects(mode):
+    # Its printed frames are what the detector finds, so the page is read only because the
+    # classifier is shown the page itself before a refusal (pipeline stage 3a).
+    page = _licence_page(mode)
+    boxes = [r.bbox_2d for r in detect_regions_local(page)]
+    assert page_is_junk(boxes, page.size)

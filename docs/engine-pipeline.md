@@ -216,7 +216,8 @@ Three deterministic-first steps between detection and reading.
   whole-page frame is classified on a page with no local region. A failed classifier call
   fails the request like any model call; nothing is read blind.
 - **Triage** (`select_frames`, pure): any identity-family kind → every identity frame is
-  read and nothing else; otherwise the first cheque front + first back by top edge; all
+  read and nothing else; otherwise the first cheque front + first back by top edge; otherwise
+  the first financial service licence; all
   "none" → the page itself is asked about (next), and when that is "none" too, nothing is read
   and `main.py` answers `document_type: "not_a_document"` (HTTP
   200, `fields: {}`, `regions[]` as `skipped`). The "N more document(s) on the page were not
@@ -229,13 +230,16 @@ Three deterministic-first steps between detection and reading.
   usage log; not when page-first already asked, and not when the page itself fails the
   size/aspect test). A positive answer reads the whole page as a page without regions: the
   detector's boxes are published as `skipped`, and a warning says the page was read instead.
-  It costs one thumbnail call, on refusals only.
+  It costs one thumbnail call, on refusals only. A financial service licence reaches its reader
+  this way: the detector finds the page's own printed frames, which the geometry gate rejects
+  (section 7b), so for that kind neither the boxes nor the warning are published.
 - **A sure kind chooses the reading schema**: it becomes the frame's label for reading
   through `doctypes.KIND_TO_LABEL` (both passports, the card and its back, the licence, the
   sefach, the cheque sides, the disability card; the two `UNSUPPORTED_KINDS` — senior
   citizen, weapon licence — map to no label, the generic schema). The reading layer keeps
   dispatching on labels alone, so its safety nets (cheque/identity redirect, generic retry
-  on a foreign type) stay. An unsure kind leaves the detector's label in charge, and on the
+  on a foreign type) stay. The financial service licence keeps its schema even when unsure: no
+  detector label stands for one, and its reader answers `other`. Any other unsure kind leaves the detector's label in charge, and on the
   Ollama path a printed title anchor (`anchor_type`) overrides both for the read. The model
   answered `sure` on every corpus frame, so the flag is a safety valve, not a branch that
   carries the corpus.
@@ -580,6 +584,38 @@ plus digits at the end of the name is stripped (`_strip_drawer_id_label`) — it
 drawer ID passes its check digit, and every ID and phone it returns is as printed; one extra
 call per cheque front.
 
+## 7b. The financial service licence
+
+רישיון למתן שירות בנכס פיננסי is a full page of print with no photo, no colour and no
+machine-readable zone, and the first type that is not an identity document or a cheque. It
+follows the cheque's way: its own schema (`LicenseExtraction`), prompt
+(`LICENSE_SYSTEM_PROMPT`), clean-up (`postprocess_license`) and check (`license_check.py`), so
+the identity and cheque schemas and prompts stay byte for byte as they were.
+
+- **A page that is the licence is read whole.** Its printed frames and lines are what the detector
+  boxes, several of them too long and thin to be a document, and the geometry gate rejects the
+  page (both real samples, in colour and grey; `test_regions.py` draws one). The look at the
+  page itself (section 2a) recognises it.
+- **A licence photographed on a table or a wall** gives one of three pictures. A box around the
+  sheet is read as a crop, like any document. A pale sheet on a darker table is boxed too, but
+  labelled `sefach`, a label that skips the classifier: when that is the only document found, the
+  sheet is looked at once without its label, and only a *sure* licence overrides it, so a real
+  sefach costs one thumbnail and reads as before (a sefach beside a card is never asked about).
+  On a pale table the detector finds blocks of the print instead of the sheet; a licence known
+  by such a block (`triage.is_portrait_sheet`: less than `MIN_SHEET_ASPECT` times taller than
+  wide) is read from the whole page, since its other fields are outside the block.
+- **One call per backend.** No fallback read: a reader that answers `other` has seen the whole
+  page, and `main.py` then answers `not_a_document`. Ollama gets no transcript — a page of
+  print could run into `TRANSCRIBE_MAX_TOKENS` — and no anchors.
+- **Nothing on it is printed twice**, so `verified` is out of reach (see Validation).
+- **No dpi estimate from the kind**, hence no low-resolution warning on a whole-page read:
+  `resolution.py` waits for a licence whose paper was measured.
+- **Its prompt is not in the keep-alive** (`keepalive.READS`): licences are rare, and a cache
+  write per licence costs less than keeping the prefix warm.
+
+`scripts/license_forms.py` draws the layout with invented values, including what no real
+sample showed yet (no end date, several activities).
+
 ## 8. Merge and failure handling (`assemble.py`, driven by `pipeline._run()`)
 
 `merge()` combines regions by priority (`doctypes.PRIORITY`: card > Israeli passport >
@@ -620,7 +656,8 @@ Settings → Local model.
 
 Same road up to reading — detection, `cropping.cut` per region — then
 `read_frame_anthropic`: one `messages.parse` per Frame with the schema the label calls for
-(cheque side → `ChequeExtraction`, sefach → `SefachExtraction`, anything else →
+(cheque side → `ChequeExtraction`, sefach → `SefachExtraction`, licence →
+`LicenseExtraction`, anything else →
 `AnthropicPageExtraction` = `DocumentExtraction` + a `sefach_present` flag, stripped before
 the API shape), then the shared merge, sefach selection and validation.
 
@@ -666,7 +703,7 @@ contract; on the Anthropic path they carry `cache_control` — keep them byte-st
 whitespace) or caching breaks.
 
 **The prompt cache and its keep-alive** (`keepalive.py`, `config.cache_control`). Each call's
-system prompt and schema form a cached prefix: 1 275 tokens for the classifier, 3 821 for the
+system prompt and schema form a cached prefix: 1 441 tokens for the classifier, 3 821 for the
 page read, 4 088 for the sefach on Opus 5.6, and the two together for the one-call read. An entry lives 5 minutes unless it is read, and
 writing it costs 25 times a read, so a document that arrives after a quiet spell pays for
 every prefix again: in production that was $0.046 of a card + sefach document's $0.079, and
@@ -719,6 +756,11 @@ value. Consequence: most cheques are `partial`, because the handwritten amount i
 not parse. `main.py` tells "does not match the figure" from "not parseable" by whether the
 check has both sides, not by `match`.
 
+`license_check.py` — the holder's check digit (one algorithm for a person's ת.ז. and a
+company's ח.פ.) and the order of the two dates. `partial` is the best verdict: the page prints
+nothing twice. A number without all 9 digits is not checked and reads `unverified`. The engine
+keeps no clock, so whether the licence is still in force is the caller's comparison.
+
 ## HTTP layer (`main.py`, `gate.py`)
 
 Stateless. `main.py` is HTTP only: `X-Engine-Secret` as a `Depends` (runs before FastAPI
@@ -757,7 +799,8 @@ Pydantic models. `DocumentExtraction` doubles as the model's structured-output s
 changing a field here changes what the model returns. `document_type` vocabulary:
 `teudat_zehut`, `teudat_zehut_back`, `teudat_zehut_sefach`, `israeli_passport`,
 `foreign_passport`, `israeli_drivers_license`, `disability_card`, `cheque`, `cheque_back`,
-`other`, `unreadable`. `ChequeExtraction` is the cheque equivalent; `Region.label` is the
+`other`, `unreadable`. `ChequeExtraction` is the cheque equivalent and `LicenseExtraction` the
+financial service licence's; `Region.label` is the
 detector's region vocabulary; `FrameClass` the classifier's. `not_a_document` and the two
 `UNSUPPORTED_KINDS` exist on the HTTP side only (`main.py`), never in a model schema.
 

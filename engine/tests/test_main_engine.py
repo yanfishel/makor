@@ -10,6 +10,7 @@ from app.schemas import DocumentExtraction, ExtractedField, RegionResult
 
 from .conftest import post_image
 from .test_cheque import cheque as make_cheque
+from .test_license_check import licence as make_licence
 
 
 def _doc() -> DocumentExtraction:
@@ -306,3 +307,30 @@ def test_models_requires_the_secret_when_configured(client, monkeypatch):
     assert client.get("/models").status_code == 401
     monkeypatch.setattr(backend_ollama, "installed_models", _tags([]))
     assert client.get("/models", headers={"X-Engine-Secret": "s3cret"}).status_code == 200
+
+
+# --- the financial service licence response branch ---------------------------------
+
+
+def test_licence_response_shape_and_validation(client, monkeypatch):
+    monkeypatch.setattr(pipeline, "run", _fake_run_result(PipelineResult(extraction=None, license=make_licence(
+        license_number="10001", id_number="123456782", notes="a reflection crosses the page"))))
+    body = post_image(client).json()
+    assert body["document_type"] == "financial_service_license"
+    assert len(body["fields"]) == 9 and "notes" not in body["fields"]
+    assert body["fields"]["license_number"] == {"value": "10001", "confidence": "high"}
+    assert body["validation"]["overall"] == "partial" and body["validation"]["id_number_checksum_valid"] is True
+    assert body["warnings"] == ["a reflection crosses the page"] and body["sefach"] is None
+
+
+def test_licence_warnings(client, monkeypatch):
+    monkeypatch.setattr(pipeline, "run", _fake_run_result(PipelineResult(extraction=None, license=make_licence(
+        id_number="123456783", date_of_issue="2025-02-03", date_of_expiry="2024-12-31"))))
+    assert post_image(client).json()["warnings"] == [
+        "Israeli ID number failed its check-digit test", "The licence's end date is before its issue date"]
+
+
+def test_a_page_the_licence_reader_calls_other_is_not_a_document(client, monkeypatch):
+    monkeypatch.setattr(pipeline, "run", _fake_run_result(PipelineResult(extraction=None, license=make_licence("other"))))
+    body = post_image(client).json()
+    assert body["document_type"] == "not_a_document" and body["fields"] == {}

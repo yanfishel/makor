@@ -15,9 +15,18 @@ from app.imaging import encode_jpeg
 from app.reading.backend_anthropic import _anthropic_parse, _extract_anthropic
 from app.reading.schemas_flat import flat_schema_for, page_with_sefach_schema
 from app.regions import LocalRegion
-from app.schemas import AnthropicPageExtraction, ChequeExtraction, DocumentExtraction, ExtractedField, IdReread, SefachExtraction
+from app.schemas import (
+    AnthropicPageExtraction,
+    ChequeExtraction,
+    DocumentExtraction,
+    ExtractedField,
+    IdReread,
+    LicenseExtraction,
+    SefachExtraction,
+)
 from tests.test_cheque import _image
 from tests.test_cheque import cheque as make_cheque
+from tests.test_license_check import licence as make_licence
 
 
 def _empty(model: type[BaseModel], **given):
@@ -672,3 +681,21 @@ def test_the_one_call_prompt_is_the_two_prompts_it_replaces(monkeypatch):
     assert PAGE_SEFACH_SYSTEM_PROMPT.startswith(SYSTEM_PROMPT) and PAGE_SEFACH_SYSTEM_PROMPT.endswith(_SEFACH_LAYOUT)
     assert SEFACH_SYSTEM_PROMPT.endswith(_SEFACH_LAYOUT) and _SEFACH_LAYOUT.startswith("Current layout")
     assert SEFACH_SYSTEM_PROMPT.startswith("You are a document data-extraction engine for the Israeli ספח")
+
+
+def test_a_licence_frame_is_read_in_one_call_with_its_own_schema(monkeypatch):
+    from app.cropping import Frame
+    from app.reading.backend_anthropic import read_frame_anthropic
+    from app.reading.prompts import LICENSE_SYSTEM_PROMPT
+
+    calls = []
+
+    async def parse(image_b64, system, user, schema):
+        calls.append((system, schema))
+        return make_licence(date_of_issue="03/02/2025", id_number="123456782")
+
+    monkeypatch.setattr(reading.backend_anthropic, "_anthropic_parse", parse)
+    outcome = asyncio.run(read_frame_anthropic(Frame(image=Image.new("RGB", (850, 1170), "white"), label="financial_service_license")))
+    assert calls == [(LICENSE_SYSTEM_PROMPT, LicenseExtraction)]
+    assert outcome.document_type == "financial_service_license" and outcome.extraction is None
+    assert outcome.license.date_of_issue.value == "2025-02-03"

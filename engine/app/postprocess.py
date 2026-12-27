@@ -18,6 +18,7 @@ from .schemas import (
     ChequeExtraction,
     DocumentExtraction,
     ExtractedField,
+    LicenseExtraction,
     SefachAddress,
     SefachExtraction,
     SefachHolderBlock,
@@ -516,3 +517,28 @@ def postprocess_cheque(cheque: ChequeExtraction, anchors: dict[str, str] | None 
         cheque.amount.confidence = _cap_confidence(cheque.amount.confidence)
     cheque.date.value = normalize_cheque_date(cheque.date.value)
     return cheque
+
+
+# --------------------------------------------------------------------------- the financial service licence
+
+_LICENSE_TEXT_FIELDS = [name for name, info in LicenseExtraction.model_fields.items() if info.annotation is ExtractedField]
+_BULLET = re.compile(r"^[\s•·●▪◦‣*\-–—]+")
+
+
+def _activity_lines(value: str | None) -> str | None:
+    """One activity per line, without its bullet; a bullet with no text is not an activity."""
+    lines = [_BULLET.sub("", line).strip() for line in (value or "").splitlines()]
+    return "\n".join(line for line in lines if line) or None
+
+
+def postprocess_license(licence: LicenseExtraction) -> LicenseExtraction:
+    for name in _LICENSE_TEXT_FIELDS:
+        f: ExtractedField = getattr(licence, name)
+        f.value = (strip_niqqud(f.value) or "").strip() or None
+    for name in ("date_of_issue", "date_of_expiry"):
+        f = getattr(licence, name)
+        f.value = normalize_date(f.value)
+    licence.license_number.value = _digits_only(licence.license_number.value)
+    licence.id_number.value = pad_israeli_id(_digits_only(licence.id_number.value))
+    licence.permitted_activities.value = _activity_lines(licence.permitted_activities.value)
+    return licence

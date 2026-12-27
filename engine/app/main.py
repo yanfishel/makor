@@ -8,16 +8,18 @@ import anthropic
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
-from . import assemble, cheque_check, config, doctypes, imaging, keepalive, mrz_check, pipeline
+from . import assemble, cheque_check, config, doctypes, imaging, keepalive, license_check, mrz_check, pipeline
 from .errors import ConfigurationError, ExtractionError
 from .gate import AdmissionGate, Overloaded
 from .reading import Progress, RunOptions, backend_ollama
 from .schemas import (
     CHEQUE_FIELDS_EXCLUDE,
     IDENTITY_FIELDS_EXCLUDE,
+    LICENSE_FIELDS_EXCLUDE,
     CallUsageOut,
     ChequeExtraction,
     ExtractionResponse,
+    LicenseExtraction,
     ModelInfo,
     ModelsResponse,
     ValidationReport,
@@ -98,9 +100,11 @@ def _response(pipeline_result: pipeline.PipelineResult, options: RunOptions) -> 
     usage = [CallUsageOut(backend=u.backend, model=u.model, schema_name=u.schema, input_tokens=u.input_tokens,
                           output_tokens=u.output_tokens, cache_read_tokens=u.cache_read_tokens,
                           cache_write_tokens=u.cache_write_tokens) for u in pipeline_result.usage]
-    extraction, cheque = pipeline_result.extraction, pipeline_result.cheque
+    extraction, cheque, licence = pipeline_result.extraction, pipeline_result.cheque, pipeline_result.license
     if cheque is not None and (extraction is None or extraction.document_type not in doctypes.IDENTITY_TYPES):
         response = _cheque_response(pipeline_result, cheque, model_label)
+    elif licence is not None and licence.document_type != "other" and extraction is None:
+        response = _license_response(pipeline_result, licence, model_label)
     elif extraction is None or (extraction.document_type == "other" and pipeline_result.classified_type is None):
         # Nothing read (every frame skipped by triage), or every frame the reader saw
         # came back "other": one answer for both modes, with or without the classifier.
@@ -255,6 +259,28 @@ def _cheque_response(pipeline_result: pipeline.PipelineResult, cheque: ChequeExt
     return ExtractionResponse(
         document_type=cheque.document_type,
         fields=cheque.model_dump(exclude=CHEQUE_FIELDS_EXCLUDE),
+        validation=validation,
+        warnings=warnings,
+        regions=pipeline_result.regions,
+        sefach=None,
+        model=model_label,
+    )
+
+
+def _license_response(pipeline_result: pipeline.PipelineResult, licence: LicenseExtraction, model_label: str) -> ExtractionResponse:
+    validation = license_check.validate(licence)
+    warnings = list(pipeline_result.warnings)
+    if licence.document_type == "unreadable":
+        warnings.append("Image quality too low to extract fields reliably")
+    if validation.id_number_checksum_valid is False:
+        warnings.append("Israeli ID number failed its check-digit test")
+    if license_check.dates_reversed(licence):
+        warnings.append("The licence's end date is before its issue date")
+    if licence.notes:
+        warnings.append(licence.notes)
+    return ExtractionResponse(
+        document_type=licence.document_type,
+        fields=licence.model_dump(exclude=LICENSE_FIELDS_EXCLUDE),
         validation=validation,
         warnings=warnings,
         regions=pipeline_result.regions,

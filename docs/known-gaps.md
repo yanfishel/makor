@@ -61,6 +61,22 @@ are mostly `verified` / `partial`, and two runs on fax-quality scans are not ide
   printed field, and a consistent misread (figure and words, or MICR and printed line, both
   wrong the same way) passes as `verified` because both readings come from the same model.
 
+## The financial service licence
+
+Two real licences were seen, both of the basic grade, issued about two years apart: one held by
+a person, one by a company. On the default cloud model every number and date came back right in
+two runs each. Not covered:
+
+- **A licence photographed from far away on a pale table.** The sheet's edge is not found there,
+  so the whole photo is read, scaled to what a model is sent: a sheet that fills half of the
+  photo's height arrives at about 70 dpi, and no low-resolution warning is given (a whole page of
+  this kind has no dpi estimate).
+- Another grade or another kind of service in the title; the annexes (a PDF's first page only
+  is read). No end date and a list of activities were read from drawn pages only.
+- Other official papers were not tried against the classifier; a page of plain text stays
+  `none`. The second guard is the reader, which answers `other` for any other page.
+- The local models: the path exists, nothing in it was tuned or measured.
+
 ## The 30B local model
 
 `qwen3-vl:30b-a3b-instruct` is offered beside the 8B as "recommended for cheques and

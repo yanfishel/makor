@@ -8,7 +8,7 @@ APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 TIERS = {
     "schemas": 0, "errors": 0, "doctypes": 0, "config": 0, "gate": 0, "orientation": 0, "banks": 0,
     "mrz_check": 1, "imaging": 1, "triage": 1, "resolution": 1,
-    "anchors": 2, "cheque_check": 2, "cropping": 2, "regions": 2,
+    "anchors": 2, "cheque_check": 2, "license_check": 2, "cropping": 2, "regions": 2,
     "postprocess": 3,
     "reading": 4, "assemble": 4,
     "pipeline": 5, "keepalive": 5, "main": 6,

@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Makor — OCR for Israeli identity documents (teudat zehut with its sefach, darkon, driver's
-licence, foreign passports, the disability card) and bank cheques: photo or PDF in →
+licence, foreign passports, the disability card), bank cheques and the financial service licence: photo or PDF in →
 structured JSON out. `web/` (Next.js — accounts, API keys, SQLite, the public `/api/v1/*`,
 landing, `/api-reference`) sits in front of `engine/` (FastAPI — stateless extraction over a swappable
 vision backend, local Ollama/Qwen3-VL by default or the Claude API, plus local MRZ/MICR
@@ -105,9 +105,9 @@ on: `document_type`, `fields` (`{value, confidence}`), `validation` (verdict +
 cross-checks), `warnings[]`, `regions[]` (label, bbox, type, `dpi`), `sefach` (null when the
 page has none), `model`, `usage[]` (per-call tokens). `document_type`: `teudat_zehut`,
 `teudat_zehut_back`, `teudat_zehut_sefach`, `israeli_passport`, `foreign_passport`,
-`israeli_drivers_license`, `disability_card`, `cheque`, `cheque_back`, `other`,
-`unreadable` — plus, on the HTTP side only, `not_a_document` and the two recognised but
-unsupported kinds.
+`israeli_drivers_license`, `disability_card`, `cheque`, `cheque_back`,
+`financial_service_license`, `other`, `unreadable` — plus, on the HTTP side only,
+`not_a_document` and the two recognised but unsupported kinds.
 
 `pipeline.run(raw, options)` is the only entry point; `pipeline._run` the running order:
 
@@ -167,7 +167,7 @@ Invariants (reasoning and thresholds in `docs/engine-pipeline.md`):
 - **Every normalisation rule is code, not prompt wording** (`postprocess.py`): ISO dates,
   niqqud, the carried-fields filter, date-order swaps, the old card's expiry,
   `passport_type_from_mrz` (the MRZ's issuing state decides Israeli vs foreign).
-- **Validation is pure local math** (`mrz_check.py`, `cheque_check.py`). **A check that could
+- **Validation is pure local math** (`mrz_check.py`, `cheque_check.py`, `license_check.py`). **A check that could
   not run must never read as a passed one.**
 - **Both backends are constrained to the same Pydantic schemas** — Anthropic via
   `messages.parse(output_format=…)`, Ollama via `format`. Never parse free-form model text.
@@ -190,7 +190,7 @@ Invariants (reasoning and thresholds in `docs/engine-pipeline.md`):
   one worker.
 - **Import layering**, enforced by `tests/test_layering.py`: a module imports only from
   STRICTLY lower tiers — 0 `schemas` `errors` `doctypes` `config` `gate` `orientation`
-  `banks`; 1 `mrz_check` `imaging` `triage` `resolution`; 2 `anchors` `cheque_check`
+  `banks`; 1 `mrz_check` `imaging` `triage` `resolution`; 2 `anchors` `cheque_check` `license_check`
   `cropping` `regions`; 3 `postprocess`; 4 `reading/*` `assemble`; 5 `pipeline` `keepalive`; 6 `main`.
   A new module's tier is derived from its imports, not chosen. When two modules need one
   helper, MOVE it down to a tier both may import; never copy it.
@@ -351,6 +351,11 @@ public surface; detail in `docs/web-app.md`.
   is never guessed: an unreadable payee/amount/date is null + uncertain. The bank's name
   follows its code (`engine/app/banks.py`, mirrored by `web/lib/registries/banks.ts` under a
   parity test), never the model's read of the logo.
+- **Financial service licence** (`financial_service_license`, רישיון למתן שירות בנכס פיננסי): a
+  full page of print, read whole with its own schema and prompt, and only when no identity
+  document or cheque is on the page. `holder_name` is a person or a company, `id_number` that
+  holder's ת.ז. or ח.פ.; `date_of_expiry` may be null (the law sets no end date by itself).
+  Nothing is printed twice: `partial` is the best verdict.
 - **Input resolution**: 150 dpi or more (a cheque ~900 px wide, an A4 page ~1240 px). Below
   it a cheque loses the handwritten date and then the amount, and the old card its
   parents/sex/place. Uploads above A4 at 300 dpi are downscaled on ingest; a scanned PDF is
