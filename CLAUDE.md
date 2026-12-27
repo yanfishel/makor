@@ -145,7 +145,8 @@ Invariants (reasoning and thresholds in `docs/engine-pipeline.md`):
   only without an estimate. Below `WARN_DPI` the response warns.
 - **Nothing is read blind, nothing junk is read at all**: the geometry pre-gate rejects
   impossible boxes before any call, one thumbnail classifier call per frame decides what is
-  read, `triage.select_frames` picks the frames, and a sure kind picks the reading schema
+  read, `triage.select_frames` picks the frames, no page is refused before the classifier has seen
+  it whole once (the crops may be the detector's mistake), and a sure kind picks the reading schema
   (`doctypes.KIND_TO_LABEL`). The reading layer still dispatches on labels, so its safety
   nets stay.
 - **Reading is two-stage per crop**: transcribe every text line, then extract fields from

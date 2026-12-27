@@ -95,7 +95,8 @@ def geometry_kinds(bboxes: Sequence[Sequence[int]], page_size: tuple[int, int]) 
 
 
 def page_is_junk(bboxes: Sequence[Sequence[int]], page_size: tuple[int, int]) -> bool:
-    """Whether the page is rejected on geometry alone, before any model call: more than
+    """Whether the page's boxes are rejected on geometry alone, none cut or classified (the
+    pipeline still asks the classifier about the page itself, once): more than
     one impossible box, or nothing but impossible boxes. A single impossible box beside
     a real one is skipped without a call and the page goes on: a scanner leaves a sliver
     inside a passport page (one corpus page), a phone photo leaves a 5:1 strip above a

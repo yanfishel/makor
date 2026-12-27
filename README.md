@@ -72,9 +72,9 @@ Companies — which the app downloads and searches locally.
 </picture>
 
 - **Nothing is read blind.** OpenCV finds each document; one thumbnail call a frame decides
-  whether and how it is read, so a page with no document is rejected on its geometry with no
-  call, or costs one thumbnail call per candidate (a single one for the page when there are three
-  or more).
+  whether and how it is read. Before a page is refused, one more thumbnail call looks at the page
+  as a whole, so a wrong cut never loses a document; a page with no document costs that call plus
+  at most one per candidate (a single one for the page when there are three or more).
 - **Full resolution.** Every document is cut from the original image, deskewed and oriented
   per crop, and resampled to 300 dpi from an estimate of its physical size.
 - **Two readers, one schema.** Ollama transcribes the lines first, then fills a flat schema

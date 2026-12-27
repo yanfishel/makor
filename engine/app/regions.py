@@ -57,6 +57,12 @@ SEFACH_STRIP_MIN_AREA = 0.18  # the strip boxed tight measures 0.205 of the A4 (
 SEFACH_MIN_BRIGHTNESS = 230  # mean grey of the sheet: mostly white paper (measured 251; passport pages 200-209)
 SEFACH_MAX_DARK = 0.05  # fraction of pixels darker than DARK_LEVEL (measured 0.009; passports 0.15-0.31)
 DARK_LEVEL = 160
+# What the reversed colour pass may take for a document. Black has no saturation either: a
+# black wallet on a beige cloth (the cloth covers 0.87 of the mask) gave its spine, median
+# grey 10, as a "cheque", plus a pale patch of the card inside it, 0.014 of the page. The one
+# real document this pass finds on the corpus measures grey 206 and 0.30 of the page.
+REVERSED_MIN_GREY = 60
+REVERSED_MIN_AREA = 0.05
 COLOUR_CLOSE_FRACTION = 0.015  # closing kernel as a fraction of the short side; bigger merges a card into the sheet 24 px below it
 EDGE_CLOSE = (0.05, 0.03)  # (width, height) fractions: text runs horizontally, so link words before lines
 ROW_COVERAGE = 0.5  # a row whose edges span this much of the width belongs to the cheque front
@@ -104,10 +110,11 @@ def detect_regions_local(image: Image.Image) -> list[LocalRegion]:
         # passport on a light desk (desk S 26 — tinted to the threshold) had the desk's
         # un-tinted part run out to the left edge, and taking it as the document cut the
         # passport's right column off (measured 2026-09-10). Without such a blob the
-        # edge pass below finds the document's outline.
+        # edge pass below finds the document's outline. Nor is a black blob or a scrap one
+        # (REVERSED_MIN_GREY, REVERSED_MIN_AREA).
         k = max(5, int(min(h, w) * OPEN_FRACTION)) | 1
         inverted = cv2.morphologyEx(cv2.bitwise_not(mask), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
-        colour = [b for b in _boxes(inverted, COLOUR_CLOSE_FRACTION) if not _touches_edge(b, w, h)] or colour
+        colour = [b for b in _boxes(inverted, COLOUR_CLOSE_FRACTION) if _lies_on_background(b, gray)] or colour
     # A single page-sized colour box is either a photo of one document or a colour scan
     # of grey content (a cheque with a colour cast): let the edge pass try to split it.
     if colour and not (len(colour) == 1 and _area(colour[0], w, h) >= WHOLE_IMAGE_AREA):
@@ -212,6 +219,13 @@ def _overlap(a: Box, b: Box) -> float:
 
 def _touches_edge(box: Box, w: int, h: int) -> bool:
     return box[0] == 0 or box[1] == 0 or box[2] == w or box[3] == h
+
+
+def _lies_on_background(box: Box, gray: np.ndarray) -> bool:
+    """Whether an un-saturated blob can be a pale document lying on a coloured background."""
+    h, w = gray.shape
+    return (not _touches_edge(box, w, h) and _area(box, w, h) >= REVERSED_MIN_AREA
+            and float(np.median(gray[box[1]:box[3], box[0]:box[2]])) >= REVERSED_MIN_GREY)
 
 
 def _contains(outer: Box, inner: Box) -> bool:

@@ -105,8 +105,9 @@ CLASSIFY_MAX_TOKENS_ANTHROPIC = 1024  # adaptive thinking tokens count against m
 
 # --- Geometry pre-gate (triage.geometry_kinds / page_is_junk), before any model call ---
 # A region no document can be is "none" without a classifier call, and a page holding
-# more than one such region — or one that is not inside a real document — is rejected
-# outright: a garbage page shows itself in the detector's geometry before any model sees
+# more than one such region — or one that is not inside a real document — has none of its
+# regions read (the page itself still gets one classifier call): a garbage page shows
+# itself in the detector's geometry before any model sees
 # it. Measured on the 22 samples (2026-09-09): the smallest real frame is the reference
 # card crop, 357 px on its long edge; the largest real aspect 2.32 (a whole-page cheque
 # scan); the one overlapping pair is a 102x431 sliver 67% inside a passport page (kept:
