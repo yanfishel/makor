@@ -18,7 +18,10 @@ as `primary` (paper in dark), one teal `highlight` (links, scanner beam, key chi
   payer chips through `lib/chip-tone.ts` — never raw palette classes.
 - Document TYPES are shown as document FAMILIES (`lib/doc-types.ts`: the engine's region
   types — card front/back/sefach, cheque front/back, not_a_document/other/unreadable — fold
-  into one Teudat Zehut, one Cheque, one "Not a document"). `DocTypeChip` (icon +
+  into one Teudat Zehut, one Cheque, one "Not a document"). Organisation papers share the
+  `organization_documents` family — one colour, icon, filter entry and "by type" row — but are
+  different documents, so a chip and a region's caption print the paper's own name
+  (`docLabelKey`); the family exists only here, the engine and the API know the types. `DocTypeChip` (icon +
   `labels.docTypes` label, the raw region type as its tooltip) appears in every table and on
   the result view; the "by type" lists aggregate by family (`dashboardStats.byType`); the
   list page's `type=` filter matches every region type of the family. Each family has its

@@ -8,4 +8,5 @@ export const READ_TYPES: { type: SilhouetteType; fields: string[]; key: string[]
   { type: "israeli_drivers_license", fields: ["license_number", "id_number", "names", "dates", "address", "categories"], key: ["license_number", "id_number"] },
   { type: "israeli_drivers_license", fields: ["id_number", "file_number", "names", "date_of_expiry"], key: ["id_number"] },
   { type: "cheque", fields: ["micr_line", "bank", "branch", "account", "cheque_number", "drawer", "payee", "amount", "amount_words", "date", "guarantor"], key: ["micr_line"] },
+  { type: "organization_documents", fields: ["license_number", "holder_name", "id_number", "date_of_issue", "date_of_expiry", "permitted_activities", "issuing_authority", "reference_number"], key: ["id_number"] },
 ];

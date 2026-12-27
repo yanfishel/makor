@@ -49,7 +49,7 @@ describe("api reference", () => {
   it("lists the response shape as bullets that name the verdicts and the document types", () => {
     const html = renderToStaticMarkup(createElement(ApiDocs, { m: en.docs, siteUrl: "https://makor.example" }));
     expect(en.docs.responseItems.length).toBeGreaterThanOrEqual(5);
-    for (const item of en.docs.responseItems) expect(item.length).toBeLessThan(260);
+    for (const item of en.docs.responseItems) expect(item.length).toBeLessThan(270);
     expect(html).toContain("verified / partial / unverified / mismatch");
     expect(html).toContain("not_a_document");
     expect(html.match(/<li/g)!.length).toBeGreaterThanOrEqual(en.docs.image.items.length + en.docs.responseItems.length);

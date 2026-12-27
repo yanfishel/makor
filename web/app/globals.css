@@ -56,6 +56,7 @@
     --color-doc-senior-citizen-card: var(--doc-senior-citizen-card);
     --color-doc-weapon-license: var(--doc-weapon-license);
     --color-doc-cheque: var(--doc-cheque);
+    --color-doc-organization-documents: var(--doc-organization-documents);
     --color-source-ui: var(--source-ui);
     --color-source-api: var(--source-api);
     --color-payer-server: var(--payer-server);
@@ -111,6 +112,7 @@
     --doc-senior-citizen-card: oklch(0.50 0.08 30);
     --doc-weapon-license: oklch(0.50 0.14 355);
     --doc-cheque: oklch(0.50 0.10 185);
+    --doc-organization-documents: oklch(0.46 0.09 140);
     /* Engine and source chips (lib/chip-tone.ts): local = the highlight teal, Anthropic = clay;
        web = slate, API = violet — hues the status and document tokens do not use at these chromas.
        Payer chips (clients): server key = grey teal, the owner's own key = ochre, the client's key = plum;
@@ -174,6 +176,7 @@
     --doc-senior-citizen-card: oklch(0.78 0.07 30);
     --doc-weapon-license: oklch(0.78 0.11 355);
     --doc-cheque: oklch(0.78 0.10 185);
+    --doc-organization-documents: oklch(0.80 0.09 140);
     --source-ui: oklch(0.78 0.04 265);
     --source-api: oklch(0.78 0.10 290);
     --payer-server: oklch(0.78 0.05 195);

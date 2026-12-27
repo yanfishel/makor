@@ -48,6 +48,20 @@ describe("checkRegistries", () => {
     ]);
   });
 
+  it("checks a financial service licence's holder by number only: a person among the designated, a company in the registry", () => {
+    const licence = (id: string, name: string) => checkRegistries(db, {
+      document_type: "financial_service_license",
+      fields: { id_number: f(id), holder_name: f(name), license_number: f("10001") },
+      sefach: null,
+    }, TODAY);
+    const person = licence("123456782", "ג'ון דוגמה");
+    expect(shape(person)).toEqual([["alert", "nbctf_individuals", "id", "id_number"]]);
+    expect(person.checked).toEqual(["id_number"]); // the holder's name, a match under a card's two name fields, is not looked up
+    const company = licence("510000011", "דוגמה");
+    expect(shape(company)).toEqual([["alert", "companies", "id", "id_number"]]);
+    expect(company.checked).toEqual(["id_number"]);
+  });
+
   it("an active company is info even when it is a violator (מפרה); a struck-off one is an alert", () => {
     expect(shape(checkRegistries(db, { fields: { drawer_id_number: f("510000003") } }, TODAY)).filter((m) => m[1] === "companies")).toEqual([["info", "companies", "id", "drawer_id_number"]]);
     expect(shape(checkRegistries(db, { fields: { drawer_id_number: f("510000011") } }, TODAY))).toEqual([["alert", "companies", "id", "drawer_id_number"]]);
