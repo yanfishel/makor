@@ -213,6 +213,25 @@ def test_a_pale_blob_reaching_the_frame_edge_is_the_desk_not_a_document():
     assert any(_close(b, [278, 208, 926, 834], tol=25) for b in boxes), boxes
 
 
+def test_a_black_wallet_on_a_coloured_cloth_is_not_cut_at_its_spine():
+    # a phone photo: a card and its sefach in a black wallet lying on a beige cloth. The
+    # cloth is the saturated part, so the roles are reversed, and what has no saturation is
+    # the black spine (a cheque's shape) and a pale scrap of the card — neither is a document.
+    page = Image.new("RGB", (768, 1024), (205, 185, 150))
+    draw = ImageDraw.Draw(page)
+    draw.rectangle((50, 10, 660, 930), fill=(12, 12, 12))
+    draw.rectangle((53, 13, 657, 365), fill=(190, 215, 225))  # the sefach, filling its pocket
+    draw.rectangle((53, 530, 657, 927), fill=(150, 185, 215))  # the card
+    draw.rectangle((224, 612, 300, 752), fill=(180, 180, 180))  # a pale patch on it
+
+    boxes = [r.bbox_2d for r in detect_regions_local(page)]
+
+    # Every box holds a document (the centre of the sefach or of the card), none the spine.
+    centres = [(462, 185), (462, 711)]
+    assert boxes and all(any(b[0] < x < b[2] and b[1] < y < b[3] for x, y in centres) for b in boxes), boxes
+    assert not any(b[2] - b[0] < 200 for b in boxes), boxes  # nor the pale scrap
+
+
 def _wallet(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int], pockets: list[tuple[int, int, int, int]]) -> None:
     """A dark blue plastic wallet with white paper documents in its pockets."""
     draw.rectangle(box, fill=(40, 60, 120))

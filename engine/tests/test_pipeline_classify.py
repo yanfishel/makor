@@ -242,9 +242,9 @@ def test_a_detector_labelled_back_is_not_classified_when_the_front_is_confirmed(
 
 def test_a_detector_labelled_back_is_classified_when_the_front_is_rejected(monkeypatch):
     page = _cheque_front_and_back_page()
-    calls = _fake_ollama(monkeypatch, ["none", "none"])  # front rejected, then the back is asked
+    calls = _fake_ollama(monkeypatch, ["none", "none", "none"])  # front rejected, then the back is asked, then the page
     result = asyncio.run(pipeline.run(page))
-    assert calls.count("FrameClass") == 2
+    assert calls.count("FrameClass") == 3
     assert result.extraction is None and result.cheque is None
     assert [r.document_type for r in result.regions] == ["skipped", "skipped"]
 
@@ -271,16 +271,16 @@ def _regions(monkeypatch, boxes: list[tuple[str | None, list[int]]]) -> None:
     monkeypatch.setattr(pipeline, "detect_regions_local", lambda image: [LocalRegion(label, box) for label, box in boxes])
 
 
-def test_several_junk_boxes_reject_the_page_without_a_call(monkeypatch):
+def test_several_junk_boxes_reject_the_page_after_one_look_at_it(monkeypatch):
     _regions(monkeypatch, [
         ("cheque_front", [0, 0, 1000, 60]),   # 850 x 70 px strip, aspect 12
         (None, [100, 100, 900, 900]),         # 680 x 936 px: the one real candidate
         (None, [500, 500, 540, 560]),         # 34 x 70 px scrap
         (None, [150, 150, 600, 600]),         # fully inside the candidate
     ])
-    calls = _fake_ollama(monkeypatch, [])
+    calls = _fake_ollama(monkeypatch, ["none"])
     result = asyncio.run(pipeline.run(_blank_page()))
-    assert calls == []  # several junk boxes: the page is rejected before any model call
+    assert calls == ["FrameClass"]  # no box is cut or asked about; the page itself is, once
     assert result.extraction is None and result.cheque is None
     assert [r.document_type for r in result.regions] == ["skipped"] * 4
     assert [r.bbox_2d for r in result.regions][0] == [0, 0, 1000, 60]  # detector order kept
@@ -327,10 +327,50 @@ def test_page_first_positive_falls_through_to_per_region_classification(monkeypa
 
 def test_two_candidates_do_not_classify_the_page_first(monkeypatch):
     _regions(monkeypatch, [(None, [50, 50, 450, 450]), (None, [550, 50, 950, 450])])
-    calls = _fake_ollama(monkeypatch, ["none", "none"])
+    calls = _fake_ollama(monkeypatch, ["none", "none", "none"])  # the two regions, then the page before refusing
+    result = asyncio.run(pipeline.run(_blank_page()))
+    assert calls.count("FrameClass") == 3
+    assert result.extraction is None
+    assert [r.document_type for r in result.regions] == ["skipped", "skipped"]
+
+
+def test_a_document_the_detector_missed_is_read_from_the_whole_page(monkeypatch):
+    # the detector's only box is no document (a wallet's spine); the page holds a card
+    _regions(monkeypatch, [("cheque_front", [70, 360, 610, 540])])
+    calls = _fake_ollama(monkeypatch, ["none", "teudat_zehut"])
     result = asyncio.run(pipeline.run(_blank_page()))
     assert calls.count("FrameClass") == 2
-    assert result.extraction is None
+    assert result.extraction is not None and result.extraction.id_number.value == CARD_ID
+    assert [r.document_type for r in result.regions] == ["skipped"]
+    assert any("the whole page was read instead" in w for w in result.warnings)
+    assert not any("more document(s) on the page were not read" in w for w in result.warnings)
+
+
+def test_a_page_rejected_on_geometry_is_read_when_it_holds_a_document(monkeypatch):
+    _regions(monkeypatch, [(None, [500, 500, 540, 560])])  # one scrap and nothing else
+    calls = _fake_ollama(monkeypatch, ["teudat_zehut"])
+    result = asyncio.run(pipeline.run(_blank_page()))
+    assert calls.count("FrameClass") == 1
+    assert result.extraction is not None
+    assert not any(w.startswith("Page rejected on geometry") for w in result.warnings)
+
+
+def test_a_page_already_asked_about_is_not_asked_again(monkeypatch):
+    _regions(monkeypatch, [(None, [50, 50, 450, 450]), (None, [550, 50, 950, 450]), (None, [50, 550, 450, 950])])
+    calls = _fake_ollama(monkeypatch, ["teudat_zehut", "none", "none", "none"])  # page first, then its regions
+    result = asyncio.run(pipeline.run(_blank_page()))
+    assert calls.count("FrameClass") == 4
+    assert result.extraction is not None
+
+
+def test_the_stream_names_the_boxes_the_whole_page_replaced(monkeypatch):
+    _regions(monkeypatch, [("cheque_front", [70, 360, 610, 540])])
+    _fake_ollama(monkeypatch, ["none", "teudat_zehut"])
+    events: list[dict] = []
+    asyncio.run(pipeline.run(_blank_page(), progress=pipeline.Progress(events.append)))
+    triage_event = next(e for e in events if e["type"] == "triage")
+    assert [r["i"] for r in triage_event["read"]] == [None] and triage_event["skipped"] == [0]
+    assert [e["i"] for e in events if e["type"] == "read"] == [None]
 
 
 def test_a_tiny_image_is_not_a_document_without_any_classifier_call(monkeypatch):

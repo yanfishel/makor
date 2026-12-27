@@ -81,6 +81,7 @@ from .schemas import (
     ChequeExtraction,
     DocumentExtraction,
     ExtractedField,
+    FrameClass,
     RegionDetection,
     RegionResult,
     SefachExtraction,
@@ -268,7 +269,7 @@ async def _run(raw: bytes) -> PipelineResult:
         regions = []
 
     # 3a-pre. Geometry before any model call (triage.geometry_kinds / page_is_junk, on the
-    # detector's boxes alone): a page with junk boxes is rejected here, zero calls; a
+    # detector's boxes alone): a page with junk boxes has none of them cut or classified; a
     # single sliver inside a real document is skipped without a call and the document
     # goes on. The whole-page frame gets the same size/aspect test. Provenance only: the
     # usage log carries counts.
@@ -277,18 +278,25 @@ async def _run(raw: bytes) -> PipelineResult:
     geo: list[str | None] = geometry_kinds(page_boxes, page_size) if config.CLASSIFY else [None] * len(page_boxes)
     emit_progress("regions", regions=[{"i": j, "bbox_2d": r.bbox_2d, "label": r.label or "document", "skipped": geo[j] == "none"}
                                       for j, r in enumerate(regions)])
-    if config.CLASSIFY and page_is_junk(page_boxes, page_size):
-        junk = sum(1 for k in geo if k == "none")
-        usage_log.info("backend=%s geometry=rejected boxes=%d junk=%d", backend, len(page_boxes), junk)
+    junk = sum(1 for k in geo if k == "none")
+    geometry_rejected = config.CLASSIFY and page_is_junk(page_boxes, page_size)
+
+    def _geometry_rejection() -> PipelineResult:
         return PipelineResult(
             extraction=None,
             regions=[RegionResult(label=r.label or "document", bbox_2d=r.bbox_2d, document_type="skipped") for r in regions]
             or [RegionResult(label=single_label or "document", bbox_2d=[0, 0, 1000, 1000], document_type="skipped")],
             warnings=[*page.warnings, f"Page rejected on geometry: {junk} of {len(page_boxes)} detected box(es) cannot be a document"],
         )
+
+    if geometry_rejected:
+        usage_log.info("backend=%s geometry=rejected boxes=%d junk=%d", backend, len(page_boxes), junk)
+        if not regions:
+            return _geometry_rejection()  # the page itself is impossible: nothing left to look at
     # Candidates are the geometrically possible boxes; the cap on how many are cut and
     # classified applies to them, so junk never displaces a real document from the cap.
-    candidates = [i for i, k in enumerate(geo) if k is None][:4] if regions else []
+    # A page rejected on geometry has none: only the whole page is still asked about (3a).
+    candidates = [i for i, k in enumerate(geo) if k is None][:4] if regions and not geometry_rejected else []
     junk_regions = [i for i, k in enumerate(geo) if k == "none"] if regions else []
 
     # 3. cropping.cut each region into a Frame, then 4. reading.read_frame turns it into
@@ -356,16 +364,18 @@ async def _run(raw: bytes) -> PipelineResult:
         _log_frame(backend, c.frame)
     kinds: list[str] | None = None
     sure: list[bool] = [False] * len(frames)
+    missed: list[RegionResult] = []  # the detector's boxes, when the whole page is read in their place
     if config.CLASSIFY:
+        page_answer: FrameClass | None = None  # the classifier's answer for the page itself, once asked
         pending: list[str | None] = [None] * len(frames)
         # Three or more candidates on one page: one call on the page itself first. "none"
         # settles every candidate — a page of text or a table splits into many boxes, and
         # four calls to learn that cost 18 s on Ollama. Any other answer changes nothing:
         # the classifier's positive label decides only the reading schema, below.
         if len(frames) >= config.PAGE_FIRST_MIN_REGIONS and regions:
-            page_kind = (await classify_frame(Frame(image=page.image))).kind
-            usage_log.info("backend=%s page_first=%s", backend, page_kind)
-            if page_kind == "none":
+            page_answer = await classify_frame(Frame(image=page.image))
+            usage_log.info("backend=%s page_first=%s", backend, page_answer.kind)
+            if page_answer.kind == "none":
                 pending = ["none"] * len(frames)
                 for i in range(len(frames)):
                     emit_progress("classified", i=region_of[i], kind="none", sure=True)
@@ -393,6 +403,28 @@ async def _run(raw: bytes) -> PipelineResult:
         usage_log.info("backend=%s kinds=%s", backend,
                        ",".join(f"{k}:{s}" for k, s in zip(kinds, sure, strict=True)))
         selection = select_frames(kinds, [c.bbox[1] for c in frames])
+        # Before a page is answered "not a document" the classifier sees the page itself,
+        # once. "None" about a crop says only that the CROP is no document, and the crop may
+        # be the detector's mistake: a card and its sefach in a black wallet on a beige cloth
+        # were refused on a picture of the wallet's spine (2026-12-27). Costs one thumbnail
+        # call, on refusals only; a page already asked about (page-first) is not asked again.
+        if regions and not selection.read and geometry_kinds([[0, 0, 1000, 1000]], page_size) == [None]:
+            whole_page = Cut(_page_frame(None), [0, 0, 1000, 1000], None)
+            if page_answer is None:
+                page_answer = await classify_frame(whole_page.frame)
+                usage_log.info("backend=%s page_last=%s", backend, page_answer.kind)
+                emit_progress("classified", i=None, kind=page_answer.kind, sure=page_answer.sure)
+            if page_answer.kind != "none":
+                # From here on this is a page without regions; its boxes are published as skipped.
+                _log_frame(backend, whole_page.frame)
+                missed = [RegionResult(label=r.label or "document", bbox_2d=r.bbox_2d, document_type="skipped") for r in regions]
+                regions, junk_regions = [], []
+                frames, frame_region, region_of = [whole_page], [0], [None]
+                kinds, sure = [page_answer.kind], [page_answer.sure]
+                selection = Selection(read=[0], skipped=[])
+                _note("No document was found in the detected regions; the whole page was read instead")
+        if geometry_rejected and regions:
+            return _geometry_rejection()
     else:
         selection = Selection(read=list(range(len(frames))), skipped=[])
 
@@ -423,7 +455,7 @@ async def _run(raw: bytes) -> PipelineResult:
 
     beyond_cap = [j for j in range(len(regions)) if j not in candidates and j not in junk_regions]
     emit_progress("triage", read=[{"i": region_of[i], "dpi": dpis[i]} for i in selection.read],
-                  skipped=[region_of[i] for i in selection.skipped] + beyond_cap)
+                  skipped=[region_of[i] for i in selection.skipped] + beyond_cap + list(range(len(missed))))
 
     # 4. reading.read_frame turns each selected Frame into typed fields. `regions[]` keeps
     # detector order: skipped and unreadable frames keep their slot. The whole-page
@@ -508,7 +540,7 @@ async def _run(raw: bytes) -> PipelineResult:
         _note("No region could be read on its own; the whole page was read instead")
     if (selection.skipped or junk_regions) and selection.read:
         _note(f"{len(selection.skipped) + len(junk_regions)} more document(s) on the page were not read")
-    region_results: list[RegionResult] = [slot for slot in slots if slot is not None]
+    region_results: list[RegionResult] = missed or [slot for slot in slots if slot is not None]
     # "other"/"unreadable" documents are dropped at merge time, not here: `derived`
     # indexes into `results` as collected, and dropping entries first shifted the
     # index onto the card on a wallet scan whose first region is a discharge card —

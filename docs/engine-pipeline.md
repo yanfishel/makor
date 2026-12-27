@@ -93,7 +93,11 @@ moved the sefach grid by one block) and cost a call per request.
   coloured tablecloth): the un-saturated blob is the document — unless it reaches the frame
   edge, because a background surrounds its document (a light desk measures S 26 and its
   un-tinted part running out to the edge was taken for the document, cutting off a
-  passport's right column). Then the edge pass decides.
+  passport's right column), is black (median grey under `REVERSED_MIN_GREY` 60) or is a scrap
+  (under `REVERSED_MIN_AREA` 0.05 of the page). Black has no saturation either: a black wallet
+  on a beige cloth gave its spine as a "cheque" and a pale patch of the card inside it, and the
+  page was refused without the card or the sefach ever being looked at. Then the edge pass
+  decides.
 - Edge-first was measured on the corpus and rejected: it loses the sefach label on the
   reference A4 scan, the front/back split on cheque scans and the card on the tablecloth
   photo, and adds scanner margins as boxes. **Edges are the second opinion** when the colour
@@ -193,8 +197,9 @@ Three deterministic-first steps between detection and reading.
   (smallest real frame: the reference card crop, 357 px), its aspect over `MAX_FRAME_ASPECT`
   3.5 (largest real: 2.32, a whole-page cheque scan) or more than `MAX_CONTAINMENT` of its
   area lies inside a larger box. More than one such box, or nothing but such boxes, rejects
-  the page with zero calls — `not_a_document`, every region `skipped`, a "Page rejected on
-  geometry" warning: a page of text splits into six boxes (two "cheques" of aspect 4.3–4.7,
+  the boxes without cutting or classifying any; the page itself still gets its one look (below),
+  and on "none" the answer is `not_a_document`, every region `skipped`, a "Page rejected on
+  geometry" warning. A page of text splits into six boxes (two "cheques" of aspect 4.3–4.7,
   three 112–186 px scraps) and used to cost four classifier calls to learn that. A single
   impossible box beside a real one is skipped without a call and the document goes on — that
   is what a scanner or a phone leaves next to a real page. The whole-page frame takes the
@@ -212,11 +217,19 @@ Three deterministic-first steps between detection and reading.
   fails the request like any model call; nothing is read blind.
 - **Triage** (`select_frames`, pure): any identity-family kind → every identity frame is
   read and nothing else; otherwise the first cheque front + first back by top edge; all
-  "none" → nothing is read and `main.py` answers `document_type: "not_a_document"` (HTTP
+  "none" → the page itself is asked about (next), and when that is "none" too, nothing is read
+  and `main.py` answers `document_type: "not_a_document"` (HTTP
   200, `fields: {}`, `regions[]` as `skipped`). The "N more document(s) on the page were not
   read" warning is emitted only when at least one frame was read. `MAKOR_CLASSIFY=off`
   reads every frame as before the classifier; an all-`other` page is then `not_a_document`
   too.
+- **No page is refused on its crops alone.** "None" about a crop says that the crop is no
+  document, and the crop may be the detector's mistake. So when nothing was selected, or the
+  boxes were rejected on geometry, the classifier sees the whole page once (`page_last` in the
+  usage log; not when page-first already asked, and not when the page itself fails the
+  size/aspect test). A positive answer reads the whole page as a page without regions: the
+  detector's boxes are published as `skipped`, and a warning says the page was read instead.
+  It costs one thumbnail call, on refusals only.
 - **A sure kind chooses the reading schema**: it becomes the frame's label for reading
   through `doctypes.KIND_TO_LABEL` (both passports, the card and its back, the licence, the
   sefach, the cheque sides, the disability card; the two `UNSUPPORTED_KINDS` — senior
