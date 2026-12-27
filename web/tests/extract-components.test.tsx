@@ -73,7 +73,7 @@ describe("RegionBox", () => {
   });
   it("captions an organisation document with its own name, not the group's", () => {
     const html = box({ status: "read", docType: "financial_service_license" });
-    expect(html).toContain("Financial service license");
+    expect(html).toContain("Financial license");
     expect(html).not.toContain("Organization documents");
   });
   it("never lends the page's type to a frame that was left out of it", () => {

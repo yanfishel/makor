@@ -57,7 +57,7 @@ export function docFamily(type: string | null | undefined): DocFamily | null {
 
 /** The `labels.docTypes` key that names one document. A family's name does for every family but
  * the organisation documents: those are different papers under one colour, so a chip or a
- * caption prints the paper's own name, while the filter and the "by type" lists keep the group. */
+ * caption prints the paper's own name (one or two words, the full title is in the landing list), while the filter and the "by type" lists keep the group. */
 export function docLabelKey(type: string | null | undefined): string | null {
   const family = docFamily(type);
   return family === "organization_documents" ? type! : family;

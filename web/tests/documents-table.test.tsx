@@ -63,7 +63,7 @@ describe("DocumentsTable", () => {
   });
   it("names an organisation document itself, in its group's colour", () => {
     const html = render([row({ docType: "financial_service_license" })]);
-    expect(html).toContain(">Financial service license<");
+    expect(html).toContain(">Financial license<");
     expect(html).toContain('data-doc-family="organization_documents"');
     expect(html).toContain("text-doc-organization-documents");
   });

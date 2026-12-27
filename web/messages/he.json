@@ -126,7 +126,7 @@
     "download": "הורדה"
   },
   "labels": {
-    "docTypes": { "teudat_zehut": "תעודת זהות", "israeli_passport": "דרכון ישראלי", "foreign_passport": "דרכון זר", "israeli_drivers_license": "רישיון נהיגה", "disability_card": "תעודת נכה", "senior_citizen_card": "תעודת אזרח ותיק", "weapon_license": "רישיון נשק", "cheque": "צ'ק", "organization_documents": "מסמכי ארגון", "financial_service_license": "רישיון למתן שירות בנכס פיננסי", "not_a_document": "לא מסמך" },
+    "docTypes": { "teudat_zehut": "תעודת זהות", "israeli_passport": "דרכון ישראלי", "foreign_passport": "דרכון זר", "israeli_drivers_license": "רישיון נהיגה", "disability_card": "תעודת נכה", "senior_citizen_card": "תעודת אזרח ותיק", "weapon_license": "רישיון נשק", "cheque": "צ'ק", "organization_documents": "מסמכי ארגון", "financial_service_license": "רישיון פיננסי", "not_a_document": "לא מסמך" },
     "verdicts": { "verified": "מאומת", "partial": "חלקי", "unverified": "לא מאומת", "mismatch": "אי־התאמה" },
     "statuses": { "ok": "תקין", "pending": "בתהליך", "failed": "נכשל" },
     "engines": { "ollama": "Ollama", "anthropic": "Anthropic" },
