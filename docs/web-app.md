@@ -14,8 +14,8 @@ as `primary` (paper in dark), one teal `highlight` (links, scanner beam, key chi
 `ink` / `ink-foreground` for code blocks and the Privacy block, `success` / `warning` /
 `destructive`; radius 6 px.
 
-- Every verdict / status / confidence colour goes through `lib/status-tone.ts`, engine and
-  source chips through `lib/chip-tone.ts` — never raw palette classes.
+- Every verdict / status / confidence colour goes through `lib/status-tone.ts`, source and
+  payer chips through `lib/chip-tone.ts` — never raw palette classes.
 - Document TYPES are shown as document FAMILIES (`lib/doc-types.ts`: the engine's region
   types — card front/back/sefach, cheque front/back, not_a_document/other/unreadable — fold
   into one Teudat Zehut, one Cheque, one "Not a document"). `DocTypeChip` (icon +
@@ -25,9 +25,9 @@ as `primary` (paper in dark), one teal `highlight` (links, scanner beam, key chi
   own `--doc-*` token in both themes (hues kept away from the status hues), mapped in
   `@theme` and spelled out in full in `familyChipClass` / `familyBarClass` so Tailwind emits
   them.
-- Verdicts, statuses, engines and sources are chips with `labels.*` text (a raw value the
+- Verdicts, statuses and sources are chips with `labels.*` text (a raw value the
   messages do not know is shown as is): the status stays "OK / Pending / Failed" with the
-  error code as its tooltip, the engine chip carries the model as its tooltip.
+  error code as its tooltip. No document table shows the engine or the model (`documents.backend` / `.model` keep them).
 - Field names are printed labels (`lib/field-labels.ts`): `labels.fields` supplies the
   printed text and the API's own name travels beside it for the tooltip; an unknown name
   keeps its own spelling so a new engine field reads as itself. A value that IS an exact ISO
@@ -561,7 +561,7 @@ before the column existed, or a refusal, which nobody paid for) is shown under i
 spec says — `trial` → the trial, `byok` → the owner's key, `local` → local (`payerOf`) — so the
 reports never show production's older history as "Unknown"; the `unknown` bucket is left for a row
 whose mode says nothing either. The document lists are metadata only (`result_enc` is never selected) and carry only what
-their columns render plus the resolved payer — no registries summary, sefach, mode, source or
+their columns render plus the resolved payer — no registries summary, sefach, mode, engine, model, source or
 latency reaches the browser — 20 a page,
 and a client's report outlives its deletion. Cost is always displayed through `formatCost` with
 an "n unpriced" hint, and the payer split carries each payer's documents and cost (the Cost header says it is
@@ -661,13 +661,13 @@ The dashboard shows the newest 10 documents (`RECENT_LIMIT`, no pager). An owner
 their clients' documents too, and adds a By client card (own documents and each client: `BY_CLIENT_ROWS`
 rows, then the rest summed as Other clients by `capRows`). It links to
 `/app/documents`, the full list — for an admin or manager their own documents and every client's
-(`listOwnerDocuments`, `ownerDocumentFacets`), for a user their own: filters (type, verdict, status, engine, source,
+(`listOwnerDocuments`, `ownerDocumentFacets`), for a user their own: filters (type, verdict, status, source,
 client for an owner — first —, date range) live in the URL (`lib/document-filters.ts`: `parseFilters` / `filtersHref`, the query
-names `type` `verdict` `status` `engine` `source` `client` (`own` or a client id) `from` `to`), the selects offer only
+names `type` `verdict` `status` `source` `client` (`own` or a client id) `from` `to`), the selects offer only
 the values the rows carry and `DocumentsFilters` is a plain GET form — selects submit on change, empty fields dropped
 — so a filtered view is a bookmarkable link. Its fields are uncontrolled, so the page keys the form by its filters
 (`filtersKey`): a navigation that changes them, Reset included, remounts it rather than leaving stale values. The date
-range sits in the bar without a label; engine and source, short values, get narrower columns. Paging (`lib/paging.ts`, `components/Pagination`): `?page=` in the URL,
+range sits in the bar without a label; source, a short value, gets a narrower column. Paging (`lib/paging.ts`, `components/Pagination`): `?page=` in the URL,
 20 rows (`PAGE_SIZE`), a page past the end is clamped; the pager renders links (`hrefFor`)
 or buttons (`onPage`) where a navigation would close the view (the stats modal).
 

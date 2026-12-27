@@ -174,7 +174,7 @@ describe("cached tokens", () => {
 
 const rdoc = (over: Partial<ReportDocument> = {}): ReportDocument => ({
   id: "d1", createdAt: "2026-12-05T10:00:00.000Z", status: 200, docType: "teudat_zehut", verdict: "verified",
-  backend: "anthropic", model: "m", tokensIn: 1000, tokensOut: 100, tokensCached: 700, costUsd: 0.02, errorCode: null, keyName: "k1", payer: "client", ...over,
+  tokensIn: 1000, tokensOut: 100, tokensCached: 700, costUsd: 0.02, errorCode: null, keyName: "k1", payer: "client", ...over,
 });
 
 describe("ReportDocumentsTable", () => {

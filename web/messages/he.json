@@ -12,7 +12,7 @@
     "title": "לוח בקרה", "extractCta": "חילוץ נתונים ממסמך", "total": "מסמכים", "last30": "30 הימים האחרונים", "mode": "מצב",
     "localMode": "מקומי", "localHint": "ללא חשבון, ללא מגבלות", "byokActive": "מפתח Anthropic שלך", "byokHint": "החיוב דרך Anthropic", "trialLeft": "נותר בניסיון", "ofN": "מתוך {n}", "medianLatency": "חציון זמן תגובה", "cost30": "עלות, 30 יום", "costTotal": "סה\"כ {total}",
     "byType": "לפי סוג מסמך", "byClient": "לפי לקוח", "otherClients": "לקוחות אחרים", "byVerdict": "לפי תוצאת אימות", "recent": "מסמכים אחרונים", "empty": "אין עדיין מסמכים.",
-    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colRegistries": "מאגרים", "colStatus": "סטטוס", "colBackend": "מנוע", "colSource": "מקור", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
+    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colRegistries": "מאגרים", "colStatus": "סטטוס", "colSource": "מקור", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
     "unlimited": "ללא הגבלה", "unlimitedHint": "על מפתח ה-Anthropic של השרת",
     "keyRequired": "נדרש מפתח", "keyRequiredHint": "הוסיפו מפתח Anthropic בהגדרות",
     "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}", "allDocuments": "כל המסמכים"
@@ -312,7 +312,7 @@
     "docsDetail": "{ok} הצליחו · {failed} נכשלו · {pending} בעיבוד",
     "costHint": "כל המשלמים יחד, לפי מחירון. \"מי שילם\" מפרט את המסמכים ואת העלות לפי משלם.", "unpriced": "{n} ללא מחיר", "unpricedHint": "מסמכים שהצליחו בלי מחיר (מודל מקומי, או מודל שאינו בטבלת המחירים) אינם נכללים בעלות.",
     "documents": "מסמכים", "documentsTitle": "מסמכים", "documentsEmpty": "אין מסמכים בתקופה הזו.", "documentsFailed": "לא ניתן היה לטעון את המסמכים.",
-    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colStatus": "סטטוס", "colEngine": "מנוע", "colKey": "מפתח", "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}"
+    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colStatus": "סטטוס", "colKey": "מפתח", "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}"
   },
   "users": {
     "title": "משתמשים", "loading": "טוען משתמשים…", "loadFailed": "לא ניתן היה לטעון את המשתמשים.",
@@ -328,7 +328,7 @@
     "total": "מסמכים", "last30": "30 הימים האחרונים", "okThisMonth": "הצליחו החודש", "failedThisMonth": "נכשלו החודש", "medianLatency": "חציון זמן תגובה", "cost": "עלות, 30 יום / סה\"כ",
     "byType": "לפי סוג מסמך", "byVerdict": "לפי תוצאת אימות", "recent": "מסמכים אחרונים", "empty": "אין עדיין מסמכים.",
     "storeResults": "שומר תוצאות", "model": "מודל", "serverDefault": "ברירת המחדל של השרת", "yes": "כן", "no": "לא",
-    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colStatus": "סטטוס", "colBackend": "מנוע", "colSource": "מקור", "colLatency": "זמן תגובה", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
+    "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colStatus": "סטטוס", "colSource": "מקור", "colLatency": "זמן תגובה", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
     "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}", "actions": "פעולות",
     "tabs": { "users": "משתמשים", "invitations": "הזמנות" },
     "deleteUser": "מחיקת משתמש",

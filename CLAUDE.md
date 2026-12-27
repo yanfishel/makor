@@ -256,7 +256,7 @@ public surface; detail in `docs/web-app.md`.
   models, so **never price the summed token columns**; an unknown model gives null, never a
   partial sum. Bump `PRICES_DATE` with the table.
 - **Colour goes through `lib/status-tone.ts`** (verdicts, statuses, confidences) and
-  `lib/chip-tone.ts` (engine, source) — never raw palette classes. Document types show as
+  `lib/chip-tone.ts` (source, payer) — never raw palette classes. Document types show as
   families (`lib/doc-types.ts`), field names as labels (`lib/field-labels.ts`).
 - **Search metadata goes through `lib/seo.ts`**: a new public page calls `pageMetadata` with
   `meta.*` strings and joins `INDEXED_PATHS`; a page behind sign-in or a link exports `NOINDEX`.

@@ -115,7 +115,7 @@ describe("queries", () => {
     expect("resultEnc" in items[0]).toBe(false);
     expect(listDocuments(seeded(), ownScope("u1"), { limit: 2, offset: 2 }).items.map((i) => i.id)).toEqual(["c", "d"]);
   });
-  it("filters by type, verdict, status, engine, source and a date range", () => {
+  it("filters by type, verdict, status, source and a date range", () => {
     const d = seeded();
     recordDocument(d, { ...base, id: "e", status: 200, mode: "local", createdAt: at(5), docType: "cheque", verdict: "partial", source: "api", backend: "ollama" });
     recordDocument(d, { ...base, id: "p", status: PENDING_STATUS, mode: "local", createdAt: at(0), backend: "anthropic" });
@@ -125,7 +125,6 @@ describe("queries", () => {
     expect(ids({ status: "ok" })).toEqual(["a", "b", "e", "d"]);
     expect(ids({ status: "pending" })).toEqual(["p"]);
     expect(ids({ status: "failed" })).toEqual(["c"]);
-    expect(ids({ backend: "ollama" })).toEqual(["e"]);
     expect(ids({ source: "api" })).toEqual(["e"]);
     expect(ids({ from: at(3).slice(0, 10), to: at(2).slice(0, 10) })).toEqual(["b", "c"]);
     expect(ids({ family: "cheque", source: "ui" })).toEqual(["b"]);
@@ -147,8 +146,8 @@ describe("queries", () => {
     const d = seeded();
     recordDocument(d, { ...base, id: "e", status: 200, mode: "local", createdAt: at(5), docType: "cheque_back", verdict: "partial", source: "api", backend: "ollama" });
     recordDocument(d, { ...base, id: "o", status: 200, mode: "local", createdAt: at(7), docType: "other" });
-    expect(documentFacets(d, ownScope("u1"))).toEqual({ families: ["teudat_zehut", "cheque", "not_a_document"], verdicts: ["mismatch", "partial", "unverified", "verified"], backends: ["ollama"], sources: ["api", "ui"] });
-    expect(documentFacets(d, ownScope("nobody"))).toEqual({ families: [], verdicts: [], backends: [], sources: [] });
+    expect(documentFacets(d, ownScope("u1"))).toEqual({ families: ["teudat_zehut", "cheque", "not_a_document"], verdicts: ["mismatch", "partial", "unverified", "verified"], sources: ["api", "ui"] });
+    expect(documentFacets(d, ownScope("nobody"))).toEqual({ families: [], verdicts: [], sources: [] });
   });
   it("gets/deletes results only for the owner", () => {
     const d = seeded();

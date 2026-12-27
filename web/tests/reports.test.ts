@@ -119,7 +119,7 @@ describe("reportDocuments", () => {
       for (const k of ["registries", "sefach", "mode", "source", "latencyMs", "keySource"]) expect(i).not.toHaveProperty(k);
     }
     expect(Object.keys(withKey).sort()).toEqual(
-      ["backend", "costUsd", "createdAt", "docType", "errorCode", "id", "keyName", "model", "payer", "status", "tokensCached", "tokensIn", "tokensOut", "verdict"]);
+      ["costUsd", "createdAt", "docType", "errorCode", "id", "keyName", "payer", "status", "tokensCached", "tokensIn", "tokensOut", "verdict"]);
     expect(JSON.stringify(r)).not.toContain("SECRET");
     expect(reportDocuments(d, { userId: "m1", clientId: null }, PERIOD, 1).total).toBe(2);
     expect(reportDocuments(d, { userId: "m1", clientId: "c1" }, PERIOD, 99).page).toBe(1);
