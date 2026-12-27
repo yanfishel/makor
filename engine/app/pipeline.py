@@ -45,7 +45,7 @@ from .cropping import (
     sefach_cells,
     whole,
 )
-from .doctypes import IDENTITY_TYPES, KIND_TO_LABEL, PRIORITY, UNSUPPORTED_KINDS
+from .doctypes import IDENTITY_TYPES, KIND_TO_LABEL, LICENSE_KINDS, PRIORITY, UNSUPPORTED_KINDS
 from .errors import ConfigurationError, ExtractionError
 from .imaging import Page, encode_jpeg, prepare_page
 from .postprocess import pad_document_id
@@ -78,10 +78,12 @@ from .resolution import document_long_edge_px, estimate_dpi, low_resolution_warn
 from .schemas import (
     CHEQUE_FIELDS_EXCLUDE,
     IDENTITY_FIELDS_EXCLUDE,
+    LICENSE_FIELDS_EXCLUDE,
     ChequeExtraction,
     DocumentExtraction,
     ExtractedField,
     FrameClass,
+    LicenseExtraction,
     RegionDetection,
     RegionResult,
     SefachExtraction,
@@ -107,6 +109,7 @@ class PipelineResult:
     warnings: list[str] = field(default_factory=list)
     sefach: SefachExtraction | None = None
     cheque: ChequeExtraction | None = None
+    license: LicenseExtraction | None = None
     usage: list[CallUsage] = field(default_factory=list)
     # Phase 1 of the unsupported types (senior citizen / disability / weapon licence):
     # the reader answers "other" for them (its vocabulary has no such type), and the
@@ -191,6 +194,8 @@ def _outcome_event(outcome: RegionOutcome) -> dict:
     merged — the final result may still change it (sefach rescue, name reconciliation)."""
     if outcome.cheque is not None:
         fields = outcome.cheque.model_dump(exclude=CHEQUE_FIELDS_EXCLUDE)
+    elif outcome.license is not None:
+        fields = outcome.license.model_dump(exclude=LICENSE_FIELDS_EXCLUDE)
     elif outcome.extraction is not None:
         fields = outcome.extraction.model_dump(exclude=IDENTITY_FIELDS_EXCLUDE)
     else:
@@ -312,6 +317,7 @@ async def _run(raw: bytes) -> PipelineResult:
     # the DocumentExtraction derived from it in `results` (a rescued sefach replaces it).
     sefachs: list[tuple[SefachExtraction, Image.Image, int | None, int]] = []  # ... and the sheet's encode floor
     cheques: list[ChequeExtraction] = []
+    licences: list[LicenseExtraction] = []  # at most one: triage reads a single licence
     frame_images: dict[int, Image.Image] = {}  # index in `results` -> the Frame it was read from
     frame_floors: dict[int, int] = {}  # index in `results` -> that Frame's encode floor (cropping.encode_floor)
     frame_of_result: dict[int, int] = {}  # index in `results` -> index in `frames`
@@ -334,6 +340,8 @@ async def _run(raw: bytes) -> PipelineResult:
     def _collect(outcome: RegionOutcome, sheet: Image.Image, frame_index: int, floor: int) -> None:
         if outcome.cheque is not None:
             cheques.append(outcome.cheque)
+        if outcome.license is not None:
+            licences.append(outcome.license)
         if outcome.extraction is not None:
             # Before the merge: it compares IDs as strings, and "8 digits" against the same
             # number's 9 on the sefach would read as two people.
@@ -365,6 +373,7 @@ async def _run(raw: bytes) -> PipelineResult:
     kinds: list[str] | None = None
     sure: list[bool] = [False] * len(frames)
     missed: list[RegionResult] = []  # the detector's boxes, when the whole page is read in their place
+    replaced = 0  # how many boxes the whole page stands in for: a live client is told they were skipped
     if config.CLASSIFY:
         page_answer: FrameClass | None = None  # the classifier's answer for the page itself, once asked
         pending: list[str | None] = [None] * len(frames)
@@ -417,12 +426,18 @@ async def _run(raw: bytes) -> PipelineResult:
             if page_answer.kind != "none":
                 # From here on this is a page without regions; its boxes are published as skipped.
                 _log_frame(backend, whole_page.frame)
-                missed = [RegionResult(label=r.label or "document", bbox_2d=r.bbox_2d, document_type="skipped") for r in regions]
+                replaced = len(regions)
+                # A licence IS the page and the boxes are its own printed frames, so for that
+                # kind there is nothing to publish as skipped and nothing to warn about.
+                printed_frames = page_answer.kind in LICENSE_KINDS
+                if not printed_frames:
+                    missed = [RegionResult(label=r.label or "document", bbox_2d=r.bbox_2d, document_type="skipped") for r in regions]
                 regions, junk_regions = [], []
                 frames, frame_region, region_of = [whole_page], [0], [None]
                 kinds, sure = [page_answer.kind], [page_answer.sure]
                 selection = Selection(read=[0], skipped=[])
-                _note("No document was found in the detected regions; the whole page was read instead")
+                if not printed_frames:
+                    _note("No document was found in the detected regions; the whole page was read instead")
         if geometry_rejected and regions:
             return _geometry_rejection()
     else:
@@ -455,7 +470,7 @@ async def _run(raw: bytes) -> PipelineResult:
 
     beyond_cap = [j for j in range(len(regions)) if j not in candidates and j not in junk_regions]
     emit_progress("triage", read=[{"i": region_of[i], "dpi": dpis[i]} for i in selection.read],
-                  skipped=[region_of[i] for i in selection.skipped] + beyond_cap + list(range(len(missed))))
+                  skipped=[region_of[i] for i in selection.skipped] + beyond_cap + list(range(replaced)))
 
     # 4. reading.read_frame turns each selected Frame into typed fields. `regions[]` keeps
     # detector order: skipped and unreadable frames keep their slot. The whole-page
@@ -472,7 +487,10 @@ async def _run(raw: bytes) -> PipelineResult:
     # label on the frame the reader sees (doctypes.KIND_TO_LABEL). An unsure kind
     # leaves the detector's label — and its safety nets (cheque/identity redirects,
     # the generic retry) — exactly as before. Corpus: 25/25 sure kinds correct 2/2.
-    read_labels = {i: KIND_TO_LABEL.get(kinds[i]) if kinds is not None and sure[i] else frames[i].label
+    # A licence keeps its schema even when unsure: no detector label stands for one, the
+    # generic schema has no such type, and the licence reader answers "other" for a page
+    # that is not one.
+    read_labels = {i: KIND_TO_LABEL.get(kinds[i]) if kinds is not None and (sure[i] or kinds[i] in LICENSE_KINDS) else frames[i].label
                    for i in selection.read}
 
     async def _read_selected() -> None:
@@ -662,4 +680,4 @@ async def _run(raw: bytes) -> PipelineResult:
     # "not a document". Before stage 3a this state was unreachable and raised.
     return PipelineResult(extraction=extraction, regions=region_results,
                           warnings=[*page.warnings, *warnings, *cheque_warnings, *sefach_warnings],
-                          sefach=sefach, cheque=cheque, classified_type=classified_type)
+                          sefach=sefach, cheque=cheque, license=licences[0] if licences else None, classified_type=classified_type)

@@ -244,7 +244,7 @@ An Israeli passport:
 
 - **`document_type`** — `teudat_zehut`, `teudat_zehut_back`, `teudat_zehut_sefach`,
   `israeli_passport`, `foreign_passport`, `israeli_drivers_license`, `disability_card`,
-  `cheque`, `cheque_back`, `unreadable`, `not_a_document`, and two recognised but not tuned
+  `cheque`, `cheque_back`, `financial_service_license`, `unreadable`, `not_a_document`, and two recognised but not tuned
   cards, `senior_citizen_card` and `weapon_license`, read with the generic schema and a
   warning.
 - **`not_a_document`** (HTTP 200, `fields: {}`) — no supported document on the page;
@@ -269,7 +269,8 @@ An Israeli passport:
   `cross_checks[].reference` is the machine-read value (MRZ, MICR, or the amount in words).
 - **Several documents on one page** — one document and its companions (card + sefach, cheque
   front + back) are read, the rest is `skipped`. An identity document wins over a cheque on
-  the same page, and the cheque is dropped with a warning.
+  the same page, and the cheque is dropped with a warning. A financial service licence is read
+  only when neither is on the page.
 - **`regions[]`** — one entry per document found; `bbox_2d` is `[x1, y1, x2, y2]` in 0–1000 of
   the page's width and height (for a PDF, of the engine's own render), beside the region's
   type and estimated `dpi`.
@@ -319,6 +320,33 @@ those disagreed; `partial` — the MICR parsed but some covered fields were not 
 `unverified` — no readable MICR line. Handwritten amounts and dates are never guessed: an
 unreadable one comes back null or at most `medium`. The bank's name follows its code, never
 the model's read of the logo.
+
+A financial service licence (רישיון למתן שירות בנכס פיננסי) answers with the same envelope:
+
+```json
+{
+  "document_type": "financial_service_license",
+  "fields": {
+    "issuing_authority":    { "value": "רשות שוק ההון, ביטוח וחיסכון", "confidence": "high" },
+    "date_of_issue":        { "value": "2025-02-03", "confidence": "high" },
+    "reference_number":     { "value": "2025-0001", "confidence": "high" },
+    "license_title":        { "value": "רישיון למתן שירות בנכס פיננסי - בסיסי", "confidence": "high" },
+    "license_number":       { "value": "10001", "confidence": "high" },
+    "holder_name":          { "value": "ישראל ישראלי", "confidence": "high" },
+    "id_number":            { "value": "123456782", "confidence": "high" },
+    "date_of_expiry":       { "value": "2027-12-31", "confidence": "high" },
+    "permitted_activities": { "value": "החלפה של נכס פיננסי בנכס פיננסי אחר", "confidence": "high" }
+  },
+  "validation": { "id_number_checksum_valid": true, "overall": "partial" }
+}
+```
+
+`holder_name` is one field, a person or a company as printed, and `id_number` is that holder's
+ID or company number. `permitted_activities` holds one activity per line (`\n`).
+`date_of_expiry` is null on a licence that prints no end date. Licence verdicts: `partial` —
+the holder's number passes its check digit, and nothing else on the page can be checked;
+`mismatch` — it fails, or the end date is before the issue date; `unverified` — the number was
+not read with 9 digits. Whether the licence is still in force is for the caller to compare.
 
 ## Registries check
 

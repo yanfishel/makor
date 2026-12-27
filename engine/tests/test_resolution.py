@@ -113,6 +113,7 @@ def test_warning_is_about_the_file_not_a_region():
 
 
 def test_kind_tables_cover_every_classifier_kind_or_fall_through():
-    from app.doctypes import FRAME_KINDS
+    # the licence is an A4 page, but no real one has been measured: no estimate from its kind
+    from app.doctypes import FRAME_KINDS, LICENSE_KINDS
     for kind in FRAME_KINDS:
-        assert kind in resolution.CARD_KINDS | resolution.PASSPORT_KINDS | resolution.CHEQUE_KINDS | {"sefach", "none"}
+        assert kind in resolution.CARD_KINDS | resolution.PASSPORT_KINDS | resolution.CHEQUE_KINDS | LICENSE_KINDS | {"sefach", "none"}

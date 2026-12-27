@@ -22,6 +22,7 @@ LABEL_TO_TYPE = {
     "cheque_back": "cheque_back",
     "foreign_passport": "foreign_passport",  # set by the classifier only (KIND_TO_LABEL); the detector never says it
     "disability_card": "disability_card",  # classifier only, as above
+    "financial_service_license": "financial_service_license",  # classifier only, as above
 }
 
 MRZ_TYPES = {"teudat_zehut_back", "israeli_passport", "foreign_passport"}
@@ -74,15 +75,17 @@ SECONDARY_TYPES = {"teudat_zehut_sefach", "teudat_zehut_back"}
 # --- Frame classification vocabulary (stage 3a) ------------------------------------
 # What the thumbnail classifier may answer for one frame. Families drive app/triage.py:
 # an identity frame on the page means every identity frame is read and nothing else;
-# cheques are read only when no identity document is present. The two unsupported
-# kinds are recognised so that such a card is not rejected as "not a document"; they
-# are read with the generic schema and carry the classifier's label to the client (see
-# pipeline.classified_type); disability_card left that set on 2026-09-10 with its own
+# cheques are read only when no identity document is present, a financial service
+# licence only when neither is. The two unsupported kinds are recognised so that such a
+# card is not rejected as "not a document"; they are read with the generic schema and
+# carry the classifier's label to the client (see pipeline.classified_type); disability_card left that set on 2026-09-10 with its own
 # schema. Must match schemas.FrameClass (test_triage.py checks).
 IDENTITY_KINDS = frozenset({"teudat_zehut", "teudat_zehut_back", "sefach", "israeli_passport",
                             "foreign_passport", "drivers_license",
                             "senior_citizen_card", "disability_card", "weapon_license"})
 CHEQUE_KINDS = frozenset({"cheque_front", "cheque_back"})
+# Organisation documents read with a schema of their own (schemas.LicenseExtraction).
+LICENSE_KINDS = frozenset({"financial_service_license"})
 UNSUPPORTED_KINDS = frozenset({"senior_citizen_card", "weapon_license"})
 # A sure classifier kind chooses the reading schema by becoming the frame's label (pipeline
 # stage 3a); the reading layer keeps dispatching on labels alone. The unsupported
@@ -94,7 +97,8 @@ KIND_TO_LABEL: dict[str, str | None] = {
     "drivers_license": "drivers_license",
     "senior_citizen_card": None, "disability_card": "disability_card", "weapon_license": None,
     "cheque_front": "cheque_front", "cheque_back": "cheque_back",
+    "financial_service_license": "financial_service_license",
 }
 FRAME_KINDS = ("teudat_zehut", "teudat_zehut_back", "sefach", "israeli_passport", "foreign_passport",
                "drivers_license", "senior_citizen_card", "disability_card", "weapon_license",
-               "cheque_front", "cheque_back", "none")
+               "cheque_front", "cheque_back", "financial_service_license", "none")

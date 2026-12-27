@@ -28,7 +28,8 @@ log = logging.getLogger("makor.keepalive")
 
 # The reader's cached prefixes: (system prompt, schema) as _extract_anthropic sends them.
 # ID_REREAD_PROMPT is absent on purpose: it is below the API's minimum cacheable length,
-# so it is never cached and there is nothing to keep.
+# so it is never cached and there is nothing to keep. LICENSE_SYSTEM_PROMPT is absent because
+# licences are rare: a write per licence costs less than keeping its prefix warm around the clock.
 READS = (
     (PAGE_SEFACH_SYSTEM_PROMPT, page_with_sefach_schema()),
     (SYSTEM_PROMPT, AnthropicPageExtraction),

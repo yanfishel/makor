@@ -69,6 +69,12 @@ CHEQUE_FRONT = {"document_type": "cheque", "bank_name": "דיסקונט", "bank_
 CHEQUE_BACK = {"document_type": "cheque_back", "guarantor_name": "אבי", "guarantor_id_number": "123456782",
                "guarantor_signed": True, "uncertain_fields": [], "notes": None}
 
+LICENCE = {"document_type": "financial_service_license", "issuing_authority": "רשות שוק ההון, ביטוח וחיסכון",
+           "date_of_issue": "03/02/2025", "reference_number": "2025-0001",
+           "license_title": "רישיון למתן שירות בנכס פיננסי - בסיסי", "license_number": "10001",
+           "holder_name": "ישראל ישראלי", "id_number": "123456782", "date_of_expiry": None,
+           "permitted_activities": "• החלפה של נכס פיננסי", "uncertain_fields": [], "notes": None}
+
 
 def _other_fields_json() -> str:
     """A reading answer that types the frame `other` — the reader's vocabulary has no
@@ -102,6 +108,7 @@ def _fake_ollama(monkeypatch, kinds: list[str], *, fail_classifier=False, fail_s
                                             "last_name_he": "כהן", "first_name_he": "דנה", "last_name_en": "COHEN",
                                             "first_name_en": "DANA", "id_number": CARD_ID, "file_number": "123400001",
                                             "date_of_expiry": "03.2014"}, ensure_ascii=False),
+        "LicenseFields": json.dumps(LICENCE, ensure_ascii=False),
         "ChequeFields": json.dumps(CHEQUE_FRONT, ensure_ascii=False),
         "ChequeBackFields": json.dumps(CHEQUE_BACK, ensure_ascii=False),
         "ChequeDrawerBlock": json.dumps({"drawer_name": None, "drawer_id_number": None, "drawer_address": None,
@@ -371,6 +378,40 @@ def test_the_stream_names_the_boxes_the_whole_page_replaced(monkeypatch):
     triage_event = next(e for e in events if e["type"] == "triage")
     assert [r["i"] for r in triage_event["read"]] == [None] and triage_event["skipped"] == [0]
     assert [e["i"] for e in events if e["type"] == "read"] == [None]
+
+
+# ------------------------------------------------- the financial service licence
+LICENCE_BOXES = [("cheque_front", [350, 60, 650, 100]), ("cheque_front", [100, 350, 900, 440]),
+                 (None, [100, 460, 900, 660]), ("cheque_front", [100, 960, 900, 990])]
+
+
+@pytest.mark.parametrize("sure", [True, False])
+def test_a_licence_rejected_on_geometry_is_read_whole_with_its_own_schema(monkeypatch, sure):
+    # unsure too: no detector label stands for a licence, and its reader can say "other"
+    _regions(monkeypatch, LICENCE_BOXES)
+    calls = _fake_ollama(monkeypatch, [("financial_service_license", sure)])
+    events: list[dict] = []
+    result = asyncio.run(pipeline.run(_blank_page(), progress=pipeline.Progress(events.append)))
+    assert calls == ["FrameClass", "LicenseFields"]  # one look at the page, one read, no transcript
+    assert result.extraction is None and result.cheque is None
+    assert result.license.date_of_issue.value == "2025-02-03"
+    assert result.license.permitted_activities.value == "החלפה של נכס פיננסי"
+    # the boxes are the page's own printed frames: nothing was skipped, nothing to warn about
+    assert result.regions == [] and result.warnings == []
+    assert next(e for e in events if e["type"] == "triage")["skipped"] == [0, 1, 2, 3]
+    read = next(e for e in events if e["type"] == "read")
+    assert read["document_type"] == "financial_service_license"
+    assert read["fields"]["license_number"] == {"value": "10001", "confidence": "high"}
+    assert "notes" not in read["fields"]
+
+
+def test_a_licence_beside_a_card_is_skipped_with_the_existing_note(monkeypatch):
+    _regions(monkeypatch, [(None, [50, 50, 950, 450]), (None, [50, 500, 950, 950])])
+    _fake_ollama(monkeypatch, ["financial_service_license", "teudat_zehut"])
+    result = asyncio.run(pipeline.run(_blank_page()))
+    assert result.license is None and result.extraction is not None
+    assert [r.document_type for r in result.regions] == ["skipped", "teudat_zehut"]
+    assert "1 more document(s) on the page were not read" in result.warnings
 
 
 def test_a_tiny_image_is_not_a_document_without_any_classifier_call(monkeypatch):

@@ -138,6 +138,29 @@ IDENTITY_FIELDS_EXCLUDE = {"document_type", "mrz_lines", "notes"}
 CHEQUE_FIELDS_EXCLUDE = {"document_type", "micr_line", "notes"}
 
 
+class LicenseExtraction(BaseModel):
+    """The Israeli licence to provide a service in a financial asset (רישיון למתן שירות בנכס
+    פיננסי) — the API shape and the Anthropic structured-output schema. `id_number`,
+    `license_number` and the two dates share their names with the identity fields because
+    they mean the same thing, so the web labels and the registries lookup apply as they are.
+    """
+
+    document_type: Literal["financial_service_license", "other", "unreadable"]
+    issuing_authority: ExtractedField  # the authority's name, without מדינת ישראל
+    date_of_issue: ExtractedField  # ISO YYYY-MM-DD
+    reference_number: ExtractedField  # רש. — year, dash, digits; the dash is kept
+    license_title: ExtractedField  # the title line as printed; its last word is the grade
+    license_number: ExtractedField  # מס' הרישיון
+    holder_name: ExtractedField  # a person (given name first) or a company, as printed
+    id_number: ExtractedField  # 9 digits: a person's ת.ז. or a company's ח.פ., under one label
+    date_of_expiry: ExtractedField  # ISO; null when the licence has no end date (the law allows it)
+    permitted_activities: ExtractedField  # עיסוקים מורשים, one activity per line
+    notes: str | None = None
+
+
+LICENSE_FIELDS_EXCLUDE = {"document_type", "notes"}  # as the two sets above
+
+
 class SefachPerson(BaseModel):
     """A spouse or child listed on the sefach. Plain strings (one confidence per
     person) keep the schema small enough for local models."""
@@ -307,7 +330,7 @@ class FrameClass(BaseModel):
     kind: Literal[
         "teudat_zehut", "teudat_zehut_back", "sefach", "israeli_passport", "foreign_passport",
         "drivers_license", "senior_citizen_card", "disability_card", "weapon_license",
-        "cheque_front", "cheque_back", "none",
+        "cheque_front", "cheque_back", "financial_service_license", "none",
     ]
     sure: bool
 

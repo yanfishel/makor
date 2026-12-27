@@ -45,6 +45,7 @@ from ..postprocess import (
     passport_type_from_mrz,
     postprocess,
     postprocess_cheque,
+    postprocess_license,
     postprocess_sefach,
 )
 from ..schemas import (
@@ -53,6 +54,7 @@ from ..schemas import (
     ChequeExtraction,
     DocumentExtraction,
     ExtractedField,
+    LicenseExtraction,
     SefachChildBlock,
     SefachExtraction,
     SefachHolderBlock,
@@ -68,6 +70,8 @@ from .prompts import (
     CHEQUE_DRAWER_SYSTEM_PROMPT,
     CHEQUE_SYSTEM_PROMPT,
     COMPACT_JSON,
+    LICENSE_PROMPT,
+    LICENSE_SYSTEM_PROMPT,
     SEFACH_BLOCK_SYSTEM_PROMPT,
     SEFACH_CHILD_PROMPT,
     SEFACH_HOLDER_PROMPT,
@@ -85,6 +89,7 @@ from .schemas_flat import (
     T,
     cheque_schema_for,
     extraction_schema_for,
+    flat_schema_for,
     to_document_extraction,
     widen,
 )
@@ -98,6 +103,7 @@ EXTRACT_MAX_TOKENS = 700  # DocumentExtraction: ~250 tokens compact, 340-440 pre
 SEFACH_BLOCK_MAX_TOKENS = 512  # one block: ~100-160 tokens
 CHEQUE_MAX_TOKENS = 600  # ChequeFields: ~220 tokens compact; the back ~60
 DRAWER_BLOCK_MAX_TOKENS = 256  # ChequeDrawerBlock: four short strings
+LICENSE_MAX_TOKENS = 1024  # LicenseFields: ~250 tokens with one activity; the list has no fixed length
 
 
 # Free text is where the model rambles: one run spent 392 characters (~100 tokens,
@@ -548,6 +554,16 @@ async def _extract_region_ollama(
     if not expect_sefach and doc.document_type == "teudat_zehut_sefach":
         sefach = await sefach_any_layout(transcript)
     return doc, sefach, transcribed
+
+
+async def _extract_license_ollama(image: Image.Image, floor: int = CROP_MIN_DIM) -> LicenseExtraction:
+    """The financial service licence in one call. No transcript: it is a full page of print,
+    which could run into TRANSCRIBE_MAX_TOKENS, and no anchor is written for it."""
+    result = await _ollama_json(
+        encode_jpeg(image, config.MAX_IMAGE_DIMENSION, min_dim=floor), LICENSE_SYSTEM_PROMPT,
+        f"{LICENSE_PROMPT} {COMPACT_JSON}", flat_schema_for(LicenseExtraction, None, None), LICENSE_MAX_TOKENS,
+    )
+    return postprocess_license(widen(result, LicenseExtraction))
 
 
 def _cheque_is_blank(cheque: ChequeExtraction) -> bool:

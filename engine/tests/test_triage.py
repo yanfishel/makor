@@ -13,7 +13,7 @@ from app.triage import Selection, cheque_back_inherits, select_frames
 def test_vocabularies_agree():
     literal = typing.get_args(FrameClass.model_fields["kind"].annotation)
     assert set(literal) == set(doctypes.FRAME_KINDS)
-    assert set(doctypes.FRAME_KINDS) == doctypes.IDENTITY_KINDS | doctypes.CHEQUE_KINDS | {"none"}
+    assert set(doctypes.FRAME_KINDS) == doctypes.IDENTITY_KINDS | doctypes.CHEQUE_KINDS | doctypes.LICENSE_KINDS | {"none"}
     assert doctypes.UNSUPPORTED_KINDS <= doctypes.IDENTITY_KINDS
     assert set(doctypes.KIND_TO_LABEL) == set(doctypes.FRAME_KINDS) - {"none"}
     # "sefach" is dispatched by name in read_frame (expect_sefach), every other label through LABEL_TO_TYPE
@@ -48,6 +48,19 @@ def test_a_back_alone_is_read():
 
 def test_all_none_reads_nothing():
     assert select_frames(["none", "none"], [0, 1]) == Selection(read=[], skipped=[0, 1])
+
+
+def test_a_licence_alone_is_read():
+    assert select_frames(["none", "financial_service_license"], [0, 10]) == Selection(read=[1], skipped=[0])
+
+
+def test_a_licence_never_displaces_an_identity_document_or_a_cheque():
+    assert select_frames(["financial_service_license", "teudat_zehut"], [0, 10]) == Selection(read=[1], skipped=[0])
+    assert select_frames(["financial_service_license", "cheque_back"], [0, 10]) == Selection(read=[1], skipped=[0])
+
+
+def test_of_two_licences_the_first_from_the_top_is_read():
+    assert select_frames(["financial_service_license"] * 2, [500, 100]) == Selection(read=[1], skipped=[0])
 
 
 def test_empty_input():

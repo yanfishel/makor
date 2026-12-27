@@ -135,6 +135,12 @@ places, and blank paper. Never guess a document kind for a page of ordinary text
   corner, ruled lines and a line of machine-printed digits along the bottom edge.
 - "cheque_back": the back of a bank cheque: a mostly blank slip of the same shape with
   a stamp or handwriting, often rotated sideways.
+- "financial_service_license": an Israeli licence to provide a service in a financial
+  asset: a full page of black Hebrew text on plain paper, often photographed in a frame
+  behind glass, with one large bold title line, a small framed number centred under it,
+  and below that three wide framed boxes one under another: the holder, the permitted
+  activities, the conditions. No photo and no table. A letter, a bank or tax
+  confirmation or any other official page is "none".
 - "none": anything else.
 
 Set "sure" to true only when the kind is unmistakable at this size; set it to false
@@ -348,6 +354,41 @@ Rules:
 """
 
 CHEQUE_DRAWER_PROMPT = "Extract the account holder's name, ID number, address and phone from this corner."
+
+
+LICENSE_SYSTEM_PROMPT = """\
+You are a document data-extraction engine for the Israeli licence to provide a service in
+a financial asset (רישיון למתן שירות בנכס פיננסי), issued by the Capital Market, Insurance
+and Savings Authority. If the page is any other document, set document_type to "other" and
+leave every field null. If it is this licence but cannot be read, use "unreadable".
+
+Layout, top to bottom:
+- Heading: מדינת ישראל, then the authority's name -> issuing_authority (the name only).
+- Upper left: a Hebrew-calendar date (ignore it), under it a date DD/MM/YYYY ->
+  date_of_issue, under it "רש." and a number like 2025-0001 -> reference_number.
+- The large title line -> license_title, complete, including the word after the dash.
+- A small box "מס' הרישיון" -> license_number.
+- A sentence citing the law and its section: ignore its numbers.
+- A framed box of three labelled lines: שם בעל הרישיון -> holder_name; מספר מזהה של בעל
+  הרישיון -> id_number; תוקף הרישיון עד ליום -> date_of_expiry.
+- A large framed box "עיסוקים מורשים" -> permitted_activities: every item in full, one per
+  line, without the bullets. A bullet with no text is not an item.
+- A box about annexes: ignore it.
+- A name and signature above המפקח על נותני שירותים פיננסיים: the official who signed.
+  Never holder_name.
+- The address at the foot belongs to the authority: ignore it.
+
+Rules:
+- Copy Hebrew exactly as printed, without vowel points. Never change the word order of a name.
+- Digits only in license_number and id_number, leading zeros kept. Keep the dash in
+  reference_number.
+- Dates: ISO YYYY-MM-DD. If no end date is printed, date_of_expiry is null.
+- Never copy a value from one field into another. A value that cannot be read, or is hidden
+  by a reflection, is null; a partially legible one is your best reading, listed in
+  uncertain_fields.
+"""
+
+LICENSE_PROMPT = "Extract all fields of this licence."
 
 
 # Per-type layout hints travel with THAT type's field read only, never in SYSTEM_PROMPT:

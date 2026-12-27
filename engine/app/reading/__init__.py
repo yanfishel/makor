@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 
 from .. import config
 from ..cropping import Frame, encode_floor
-from ..doctypes import LABEL_TO_TYPE
+from ..doctypes import LABEL_TO_TYPE, LICENSE_KINDS
 from ..errors import ConfigurationError, ExtractionError
-from ..schemas import CHEQUE_TYPES, ChequeExtraction, DocumentExtraction, SefachExtraction
+from ..schemas import CHEQUE_TYPES, ChequeExtraction, DocumentExtraction, LicenseExtraction, SefachExtraction
 
 
 @dataclass
@@ -134,6 +134,7 @@ class RegionOutcome:
     extraction: DocumentExtraction | None = None
     sefach: SefachExtraction | None = None
     cheque: ChequeExtraction | None = None
+    license: LicenseExtraction | None = None
     # Stage A ran and came back with nothing: the transcript looped, was cut off, or held
     # no line. The fields were then read straight from the pixels, with no anchor to pin
     # them and no printed label to open the label gate — pipeline says so in a warning,
@@ -143,7 +144,7 @@ class RegionOutcome:
 
 from .backend_anthropic import get_client as get_client  # noqa: E402
 from .backend_anthropic import read_frame_anthropic  # noqa: E402
-from .backend_ollama import Transcribed, _extract_cheque_ollama, _extract_region_ollama  # noqa: E402
+from .backend_ollama import Transcribed, _extract_cheque_ollama, _extract_license_ollama, _extract_region_ollama  # noqa: E402
 from .backend_ollama import _ollama_json as _ollama_json  # noqa: E402
 from .classify import classify_frame as classify_frame  # noqa: E402
 
@@ -157,6 +158,9 @@ async def read_frame(frame: Frame) -> RegionOutcome:
     region_image, label = frame.image, frame.label
     floor = encode_floor(frame)
     expected = LABEL_TO_TYPE.get(label) if label else None
+    if label in LICENSE_KINDS:
+        licence = await _extract_license_ollama(region_image, floor)
+        return RegionOutcome(licence.document_type, license=licence)
     transcribed: Transcribed | None = None
     if expected in CHEQUE_TYPES:
         cheque, transcribed = await _extract_cheque_ollama(region_image, expected, floor=floor)
