@@ -1,4 +1,4 @@
-import { Banknote, BookUser, Car, FileQuestion, FileX, IdCard, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Banknote, BookUser, Car, FileBadge, FileQuestion, FileX, IdCard, ShieldCheck, type LucideIcon } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
   teudat_zehut: IdCard, teudat_zehut_back: IdCard, teudat_zehut_sefach: IdCard,
@@ -6,6 +6,7 @@ const ICONS: Record<string, LucideIcon> = {
   israeli_drivers_license: Car,
   senior_citizen_card: IdCard, disability_card: IdCard, weapon_license: ShieldCheck,
   cheque: Banknote, cheque_back: Banknote,
+  organization_documents: FileBadge, financial_service_license: FileBadge,
   not_a_document: FileX,
 };
 

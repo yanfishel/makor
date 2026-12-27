@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Fragment } from "react";
 import { useTranslations } from "next-intl";
 import { ScanBeam } from "@/components/ScanBeam";
-import { docFamily, isSefachRegion } from "@/lib/doc-types";
+import { docLabelKey, isSefachRegion } from "@/lib/doc-types";
 import type { RegionState } from "@/lib/extract-stream";
 import { regionFrameClass, regionMaskClass, regionTagClass } from "@/lib/status-tone";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export function RegionBox({ region, rect, done, pageType = null, hovered, reduce
   // The sheet keeps its own name whatever the page was published as: the card beside it is the
   // published document, and two boxes labelled "Teudat Zehut" say nothing about which is which.
   const sheet = isSefachRegion(readAs);
-  const family = docFamily(done && pageType && status === "read" && !sheet ? pageType : readAs);
+  const name = docLabelKey(done && pageType && status === "read" && !sheet ? pageType : readAs);
   // The caption's PARTS, never one joined string: "תעודת זהות · 100 dpi" run together is
   // reordered by the bidi algorithm into "100 · תעודת זהות dpi" — the space between the
   // number and "dpi" takes the paragraph's direction and splits the two apart. Each part is
@@ -48,7 +48,7 @@ export function RegionBox({ region, rect, done, pageType = null, hovered, reduce
     status === "skipped" ? [t("skipped")]
     : status === "failed" ? [t("unreadable")]
     : status === "found" ? [`${t("region")} ${region.i + 1}`]
-    : [sheet ? te("sefachType") : family ? tf(family) : readAs ?? "", region.dpi ? `${region.dpi} dpi` : ""].filter(Boolean);
+    : [sheet ? te("sefachType") : name ? tf(name) : readAs ?? "", region.dpi ? `${region.dpi} dpi` : ""].filter(Boolean);
   return (
     <motion.div
       data-region={region.i} data-status={status} data-read-as={readAs} role="button" tabIndex={0}

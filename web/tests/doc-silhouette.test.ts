@@ -12,9 +12,10 @@ describe("DocSilhouette", () => {
       expect(html).toContain("h-8");
     }
   });
-  it("maps document types onto the five silhouettes", () => {
+  it("maps document types onto the silhouettes", () => {
     expect(silhouetteType("teudat_zehut_sefach")).toBe("teudat_zehut");
     expect(silhouetteType("cheque_back")).toBe("cheque");
+    expect(silhouetteType("financial_service_license")).toBe("organization_documents");
     expect(silhouetteType("unreadable")).toBe("other");
     expect(silhouetteType(null)).toBe("other");
   });

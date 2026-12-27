@@ -9,7 +9,7 @@
 Documents in, JSON out
 </h1>
 
-OCR for Israeli identity documents and bank cheques —<br>
+OCR for Israeli identity documents, bank cheques and financial service licences —<br>
 Hebrew and Latin fields, check digits verified locally, one API call.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-0f7a96?labelColor=0f1932)](LICENSE)
@@ -47,6 +47,7 @@ the cloud with Claude, or on your own GPU with Ollama, where nothing leaves the 
 | Driver's licence | licence number (4d), ID (5), address (8), categories (9) | ID check digit |
 | Disability card | names, ID, file number, validity month | ID check digit |
 | Bank cheque, front and back | bank, branch, account, number, drawer, payee, amount, date | MICR line, amount in words, ח.פ. / ID digits |
+| Financial service licence (רישיון למתן שירות בנכס פיננסי) | licence number, holder, ID or ח.פ., dates, permitted activities | the holder's check digit |
 
 Every extraction can also be **checked against Israeli public registries** — the Bank of
 Israel's restricted accounts, the NBCTF terror and Ministry of Finance WMD designation lists

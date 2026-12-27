@@ -111,7 +111,9 @@ export function applyEvent(state: ExtractState, event: StreamEvent): ExtractStat
       return { ...patch(state, i, { status: "failed" }), stage, readCount, notes: [...state.notes, event.text] };
     }
     case "done":
-      return { ...state, stage: "done", result: event.result, timings: { ...state.timings, merge: event.t - (state.marks.lastRead ?? event.t) } };
+      // A page read whole publishes no regions: a licence's boxes were its own printed frames,
+      // and "skipped" captions over a page that was read in full would say the opposite.
+      return { ...state, regions: event.result.regions.length ? state.regions : [], stage: "done", result: event.result, timings: { ...state.timings, merge: event.t - (state.marks.lastRead ?? event.t) } };
     case "error": {
       // A read that fails upstream sends no "read" or note for its frame, only this: whatever is
       // still "reading" failed with the run, or its scan beam sweeps on forever under the alert.

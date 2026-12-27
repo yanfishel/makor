@@ -34,7 +34,7 @@ export function ResultView({ result }: { result: ExtractResponse }) {
     return (
       <tr key={r.name} data-field={r.name} className="border-t border-border">
         <td className="px-3 py-1.5"><Tip text={label.translated ? label.raw : null} mono><span className={cn(!label.translated && "font-mono text-xs")}>{label.text}</span></Tip></td>
-        <td className="px-3 py-1.5 text-center"><span dir="auto">{formatFieldDate(r.value) ?? r.value}</span></td>
+        <td className="px-3 py-1.5 text-center"><span dir="auto" className="whitespace-pre-line">{formatFieldDate(r.value) ?? r.value}</span></td>
         <td className="px-3 py-1.5 text-end"><StatusBadge value={r.confidence} /></td>
       </tr>
     );

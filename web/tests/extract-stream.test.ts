@@ -47,6 +47,13 @@ describe("applyEvent", () => {
     expect(s.regions.find((r) => r.i === 0)?.fields?.map((f) => f.name)).toEqual(["id_number"]);
   });
 
+  it("drops the detector's boxes at done when the page was read whole, and keeps them when regions are published", () => {
+    const boxes: StreamEvent = { type: "regions", seq: 2, t: 10, regions: [{ i: 0, bbox_2d: [100, 300, 900, 400], label: "document", skipped: true }] };
+    expect(run([boxes, { type: "done", seq: 3, t: 20, result }]).regions).toEqual([]);
+    const published = { ...result, regions: [{ label: "document", bbox_2d: [100, 300, 900, 400] as [number, number, number, number], document_type: "skipped" }] };
+    expect(run([boxes, { type: "done", seq: 3, t: 20, result: published }]).regions).toHaveLength(1);
+  });
+
   it("walks a card + sefach page from detecting to done", () => {
     const s = run(cardAndSefach.slice(0, 1));
     expect(s.stage).toBe("detecting");

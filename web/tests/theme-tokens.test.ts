@@ -27,7 +27,7 @@ describe("theme tokens", () => {
     for (const t of ["--color-highlight:", "--color-highlight-foreground:", "--color-ink:", "--color-ink-foreground:"]) expect(theme).toContain(t);
   });
   it("defines a colour token per document family in both themes and maps them", () => {
-    const families = ["teudat-zehut", "israeli-passport", "foreign-passport", "israeli-drivers-license", "disability-card", "senior-citizen-card", "weapon-license", "cheque"];
+    const families = ["teudat-zehut", "israeli-passport", "foreign-passport", "israeli-drivers-license", "disability-card", "senior-citizen-card", "weapon-license", "cheque", "organization-documents"];
     for (const sel of [":root", ".dark"]) for (const f of families) expect(block(sel), `${sel} --doc-${f}`).toContain(`--doc-${f}:`);
     for (const f of families) expect(block("@theme inline")).toContain(`--color-doc-${f}:`);
   });
