@@ -98,8 +98,8 @@ export function ownerReport(db: Db, ownerId: string, period: Period): { own: Rep
 }
 
 /** One row of a report's document list: only what its columns render (the status tooltip shows errorCode) and the
- * resolved payer. Data minimisation: the registries summary, sefach, mode, source and latency stay on the server. */
-export type ReportDocument = Pick<DocumentMeta, "id" | "createdAt" | "status" | "docType" | "verdict" | "backend" | "model"
+ * resolved payer. Data minimisation: the registries summary, sefach, mode, engine, model, source and latency stay on the server. */
+export type ReportDocument = Pick<DocumentMeta, "id" | "createdAt" | "status" | "docType" | "verdict"
   | "tokensIn" | "tokensOut" | "tokensCached" | "costUsd" | "errorCode"> & { keyName: string | null; payer: Payer };
 
 /** The report's document list: metadata only (result_enc is never selected), newest first, 20 a page. */
@@ -109,7 +109,6 @@ export function reportDocuments(db: Db, scope: Scope, period: Period, page: numb
   const shown = clampPage(Math.max(1, page), total);
   const rows = db.select({
     id: documents.id, createdAt: documents.createdAt, status: documents.status, docType: documents.docType, verdict: documents.verdict,
-    backend: documents.backend, model: documents.model,
     tokensIn: documents.tokensIn, tokensOut: documents.tokensOut, tokensCached: documents.tokensCached,
     costUsd: documents.costUsd, errorCode: documents.errorCode,
     keyName: apiKeys.name, keySource: documents.keySource, mode: documents.mode,

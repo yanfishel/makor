@@ -23,10 +23,12 @@ const render = (rows: DocumentMeta[], clients = false) =>
   );
 
 describe("DocumentsTable", () => {
-  it("shows tokens as in / out with the latency under them, and the cost after them — no latency or source column", () => {
+  it("shows tokens as in / out with the latency under them, and the cost after them — no latency, source or engine column", () => {
     const html = render([row({})]);
     expect(html).not.toContain(">Latency<");
     expect(html).not.toContain(">Source<");
+    expect(html).not.toContain(">Engine<");
+    expect(html).not.toContain(">Anthropic<");
     expect(html).toContain("21.0s");
     expect(html.indexOf("Tokens")).toBeLessThan(html.indexOf("Cost"));
     expect(html).toContain("1,500 / 400");
@@ -48,18 +50,15 @@ describe("DocumentsTable", () => {
     expect(html).toContain("1,500 / 400");
     expect(html.match(/—/g)?.length).toBeGreaterThanOrEqual(1);
   });
-  it("labels the document family, verdict, status, engine and source for humans", () => {
-    const html = render([row({ docType: "cheque_back", verdict: "verified", backend: "ollama", model: "qwen3-vl:8b-instruct", source: "api" })]);
+  it("labels the document family, verdict, status and source for humans", () => {
+    const html = render([row({ docType: "cheque_back", verdict: "verified", source: "api" })]);
     expect(html).toContain(">Cheque<");
     expect(html).not.toContain(">cheque_back<");
     expect(html).toContain('data-tip="cheque_back"'); // the region type stays reachable as the chip's tooltip
     expect(html).toContain(">Verified<");
     expect(html).toContain(">OK<");
-    expect(html).toContain(">Ollama<");
-    expect(html).toContain('data-tip="qwen3-vl:8b-instruct"');
     expect(html).toMatch(/<td[^>]*>[\s\S]*?2026[\s\S]*?>API<[\s\S]*?<\/td>/); // the source rides in the date cell
     expect(html).toContain("text-doc-cheque");
-    expect(html).toContain("text-engine-ollama");
     expect(html).toContain("text-source-api");
   });
   it("keeps the status short and puts the error code in the title", () => {

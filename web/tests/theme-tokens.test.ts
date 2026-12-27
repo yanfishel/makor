@@ -31,9 +31,9 @@ describe("theme tokens", () => {
     for (const sel of [":root", ".dark"]) for (const f of families) expect(block(sel), `${sel} --doc-${f}`).toContain(`--doc-${f}:`);
     for (const f of families) expect(block("@theme inline")).toContain(`--color-doc-${f}:`);
   });
-  it("defines the engine and source chip tokens in both themes and maps them", () => {
-    for (const sel of [":root", ".dark"]) for (const t of ["--engine-ollama:", "--engine-anthropic:", "--source-ui:", "--source-api:"]) expect(block(sel), `${sel} ${t}`).toContain(t);
-    for (const t of ["--color-engine-ollama:", "--color-engine-anthropic:", "--color-source-ui:", "--color-source-api:"]) expect(block("@theme inline")).toContain(t);
+  it("defines the source chip tokens in both themes and maps them", () => {
+    for (const sel of [":root", ".dark"]) for (const t of ["--source-ui:", "--source-api:"]) expect(block(sel), `${sel} ${t}`).toContain(t);
+    for (const t of ["--color-source-ui:", "--color-source-api:"]) expect(block("@theme inline")).toContain(t);
   });
   it("uses ink as the light primary and paper as the dark primary (hue ≈265, no indigo)", () => {
     expect(block(":root")).toMatch(/--primary: oklch\(0\.2\d [\d.]+ 26[0-9]\)/);

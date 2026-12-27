@@ -146,7 +146,6 @@ export interface DocumentFilters {
   family?: string;
   verdict?: string;
   status?: "ok" | "pending" | "failed";
-  backend?: string;
   source?: string;
   from?: string;
   to?: string;
@@ -161,7 +160,6 @@ function filterClauses(f: DocumentFilters): SQL[] {
   if (f.status === "ok") c.push(eq(documents.status, 200));
   else if (f.status === "pending") c.push(eq(documents.status, PENDING_STATUS));
   else if (f.status === "failed") c.push(and(ne(documents.status, 200), ne(documents.status, PENDING_STATUS))!);
-  if (f.backend) c.push(eq(documents.backend, f.backend));
   if (f.source) c.push(eq(documents.source, f.source));
   if (f.from) c.push(gte(documents.createdAt, `${f.from}T00:00:00.000Z`));
   if (f.to) c.push(lte(documents.createdAt, `${f.to}T23:59:59.999Z`));
@@ -203,7 +201,7 @@ export function listOwnerDocuments(db: Db, ownerId: string, opts: { limit?: numb
   };
 }
 
-export interface DocumentFacets { families: DocFamily[]; verdicts: string[]; backends: string[]; sources: string[] }
+export interface DocumentFacets { families: DocFamily[]; verdicts: string[]; sources: string[] }
 
 /** The client filter's choices on an owner's list: the live clients and the deleted ones that left documents, by name. */
 export function ownerDocumentFacets(db: Db, ownerId: string): DocumentFacets & { clients: { id: string; name: string; deleted: boolean }[] } {
@@ -213,7 +211,7 @@ export function ownerDocumentFacets(db: Db, ownerId: string): DocumentFacets & {
   const withDocs = new Set(distinct(documents.clientId));
   const owned = db.select({ id: clients.id, name: clients.name, deletedAt: clients.deletedAt }).from(clients).where(eq(clients.ownerId, ownerId)).orderBy(clients.name).all();
   return {
-    families: DOC_FAMILIES.filter((fam) => present.has(fam)), verdicts: distinct(documents.verdict), backends: distinct(documents.backend), sources: distinct(documents.source),
+    families: DOC_FAMILIES.filter((fam) => present.has(fam)), verdicts: distinct(documents.verdict), sources: distinct(documents.source),
     clients: owned.filter((c) => !c.deletedAt || withDocs.has(c.id)).map((c) => ({ id: c.id, name: c.name, deleted: Boolean(c.deletedAt) })),
   };
 }
@@ -224,7 +222,7 @@ export function documentFacets(db: Db, scope: Scope): DocumentFacets {
   const distinct = (col: AnySQLiteColumn) => db.selectDistinct({ v: col }).from(documents)
     .where(and(scopeWhere(scope), isNotNull(col))).orderBy(col).all().map((r) => String(r.v));
   const present = new Set(distinct(documents.docType).map(docFamily));
-  return { families: DOC_FAMILIES.filter((f) => present.has(f)), verdicts: distinct(documents.verdict), backends: distinct(documents.backend), sources: distinct(documents.source) };
+  return { families: DOC_FAMILIES.filter((f) => present.has(f)), verdicts: distinct(documents.verdict), sources: distinct(documents.source) };
 }
 
 export function getDocumentResult(db: Db, scope: Scope, id: string): { found: boolean; resultEnc: string | null } {
