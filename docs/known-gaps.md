@@ -67,10 +67,10 @@ Two real licences were seen, both of the basic grade, issued about two years apa
 a person, one by a company. On the default cloud model every number and date came back right in
 two runs each. Not covered:
 
-- **A licence photographed with its surroundings.** The type is read from the whole page. When
-  the sheet fills only part of the photo the detector may cut it, take it for a sefach (a pale
-  sheet, which skips the classifier) or box only a part of it: of four such pictures composed
-  from the two samples, one went to the sefach reader and one was cut to a part of the page.
+- **A licence photographed from far away on a pale table.** The sheet's edge is not found there,
+  so the whole photo is read, scaled to what a model is sent: a sheet that fills half of the
+  photo's height arrives at about 70 dpi, and no low-resolution warning is given (a whole page of
+  this kind has no dpi estimate).
 - Another grade or another kind of service in the title; the annexes (a PDF's first page only
   is read). No end date and a list of activities were read from drawn pages only.
 - Other official papers were not tried against the classifier; a page of plain text stays

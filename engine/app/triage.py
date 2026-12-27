@@ -97,6 +97,13 @@ def geometry_kinds(bboxes: Sequence[Sequence[int]], page_size: tuple[int, int]) 
     return out
 
 
+def is_portrait_sheet(bbox: Sequence[int], page_size: tuple[int, int]) -> bool:
+    """Whether the box can hold a whole upright sheet, not one printed block of it. A sheet
+    lying sideways answers False too: the caller then reads the whole page, which holds it."""
+    w, h = _px(bbox, page_size)
+    return h >= config.MIN_SHEET_ASPECT * w > 0
+
+
 def page_is_junk(bboxes: Sequence[Sequence[int]], page_size: tuple[int, int]) -> bool:
     """Whether the page's boxes are rejected on geometry alone, none cut or classified (the
     pipeline still asks the classifier about the page itself, once): more than

@@ -5,7 +5,8 @@ choose a schema. It sees a thumbnail (config.CLASSIFY_THUMB_DIM): the question i
 and colour, not text, and a 512 px image is ~280 tokens on Anthropic (measured 283 with
 count_tokens) and 1-2 s of image encoding on Ollama. A frame the local detector labelled "sefach" skips the call: the
 sefach — a pale sheet with a grid — is the one document a thumbnail can mistake for a
-form, and the geometric label is already reliable for it. A detector-labelled cheque
+form, and the geometric label is already reliable for it (a sheet alone on the page is
+asked about with its label taken off: pipeline._run, the licence on a table). A detector-labelled cheque
 back is the other exception, decided in the pipeline from the page's other frames
 (triage.cheque_back_inherits), not here. A failed call is a failed request, like any
 other model call; nothing is read blind."""

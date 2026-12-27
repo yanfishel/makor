@@ -592,10 +592,18 @@ follows the cheque's way: its own schema (`LicenseExtraction`), prompt
 (`LICENSE_SYSTEM_PROMPT`), clean-up (`postprocess_license`) and check (`license_check.py`), so
 the identity and cheque schemas and prompts stay byte for byte as they were.
 
-- **It is read from the whole page.** Its printed frames and lines are what the detector
+- **A page that is the licence is read whole.** Its printed frames and lines are what the detector
   boxes, several of them too long and thin to be a document, and the geometry gate rejects the
   page (both real samples, in colour and grey; `test_regions.py` draws one). The look at the
   page itself (section 2a) recognises it.
+- **A licence photographed on a table or a wall** gives one of three pictures. A box around the
+  sheet is read as a crop, like any document. A pale sheet on a darker table is boxed too, but
+  labelled `sefach`, a label that skips the classifier: when that is the only document found, the
+  sheet is looked at once without its label, and only a *sure* licence overrides it, so a real
+  sefach costs one thumbnail and reads as before (a sefach beside a card is never asked about).
+  On a pale table the detector finds blocks of the print instead of the sheet; a licence known
+  by such a block (`triage.is_portrait_sheet`: less than `MIN_SHEET_ASPECT` times taller than
+  wide) is read from the whole page, since its other fields are outside the block.
 - **One call per backend.** No fallback read: a reader that answers `other` has seen the whole
   page, and `main.py` then answers `not_a_document`. Ollama gets no transcript — a page of
   print could run into `TRANSCRIBE_MAX_TOKENS` — and no anchors.

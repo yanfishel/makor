@@ -54,6 +54,14 @@ def test_a_licence_alone_is_read():
     assert select_frames(["none", "financial_service_license"], [0, 10]) == Selection(read=[1], skipped=[0])
 
 
+def test_only_an_upright_box_can_hold_the_whole_sheet():
+    page = (850, 1170)
+    assert is_portrait_sheet([0, 0, 1000, 1000], page)  # 1.38
+    assert not is_portrait_sheet([200, 200, 800, 700], page)  # 1.15: a block of print
+    assert not is_portrait_sheet([100, 400, 900, 700], page)
+    assert not is_portrait_sheet([100, 100, 100, 100], page)
+
+
 def test_a_licence_never_displaces_an_identity_document_or_a_cheque():
     assert select_frames(["financial_service_license", "teudat_zehut"], [0, 10]) == Selection(read=[1], skipped=[0])
     assert select_frames(["financial_service_license", "cheque_back"], [0, 10]) == Selection(read=[1], skipped=[0])
@@ -89,7 +97,7 @@ def test_a_detector_back_is_classified_when_no_front_was_confirmed():
 
 
 # --------------------------------------------------------------- geometry_kinds()
-from app.triage import geometry_kinds  # noqa: E402
+from app.triage import geometry_kinds, is_portrait_sheet  # noqa: E402
 
 PAGE = (1000, 1000)  # 1 px per 0-1000 unit, so bbox sizes read as pixels
 

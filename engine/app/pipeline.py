@@ -89,7 +89,7 @@ from .schemas import (
     SefachExtraction,
     SefachHolderBlock,
 )
-from .triage import Selection, cheque_back_inherits, geometry_kinds, page_is_junk, select_frames
+from .triage import Selection, cheque_back_inherits, geometry_kinds, is_portrait_sheet, page_is_junk, select_frames
 
 
 class Cut(NamedTuple):
@@ -411,33 +411,53 @@ async def _run(raw: bytes) -> PipelineResult:
         # vocabulary is measured by comparing these tables. Kinds, never values.
         usage_log.info("backend=%s kinds=%s", backend,
                        ",".join(f"{k}:{s}" for k, s in zip(kinds, sure, strict=True)))
+        # The sheet of a licence photographed on a table is a pale portrait box too, and the
+        # detector's "sefach" label skips the classifier. When that label is all the page has,
+        # the sheet is looked at once; only a sure licence overrides it, so a real sefach
+        # costs one thumbnail and reads as before.
+        found = [i for i, k in enumerate(kinds) if k != "none"]
+        if len(found) == 1 and frames[found[0]].label == "sefach":
+            i = found[0]
+            answer = await classify_frame(replace(frames[i].frame, label=None))
+            usage_log.info("backend=%s lone_sefach=%s:%s", backend, answer.kind, answer.sure)
+            if answer.kind in LICENSE_KINDS and answer.sure:
+                kinds[i] = answer.kind
+                emit_progress("classified", i=region_of[i], kind=answer.kind, sure=answer.sure)
         selection = select_frames(kinds, [c.bbox[1] for c in frames])
+        page_look: FrameClass | None = None  # set: the whole page is read in place of its boxes
+        if regions and [kinds[i] for i in selection.read] == ["financial_service_license"]:
+            # On a pale table the detector finds the licence's printed blocks, not its sheet,
+            # and one block is enough for the classifier. The other fields are outside it.
+            i = selection.read[0]
+            if not is_portrait_sheet(frames[i].bbox, page_size):
+                page_look = FrameClass(kind=kinds[i], sure=sure[i])
         # Before a page is answered "not a document" the classifier sees the page itself,
         # once. "None" about a crop says only that the CROP is no document, and the crop may
         # be the detector's mistake: a card and its sefach in a black wallet on a beige cloth
         # were refused on a picture of the wallet's spine (2026-12-27). Costs one thumbnail
         # call, on refusals only; a page already asked about (page-first) is not asked again.
         if regions and not selection.read and geometry_kinds([[0, 0, 1000, 1000]], page_size) == [None]:
-            whole_page = Cut(_page_frame(None), [0, 0, 1000, 1000], None)
             if page_answer is None:
-                page_answer = await classify_frame(whole_page.frame)
+                page_answer = await classify_frame(_page_frame(None))
                 usage_log.info("backend=%s page_last=%s", backend, page_answer.kind)
                 emit_progress("classified", i=None, kind=page_answer.kind, sure=page_answer.sure)
-            if page_answer.kind != "none":
-                # From here on this is a page without regions; its boxes are published as skipped.
-                _log_frame(backend, whole_page.frame)
-                replaced = len(regions)
-                # A licence IS the page and the boxes are its own printed frames, so for that
-                # kind there is nothing to publish as skipped and nothing to warn about.
-                printed_frames = page_answer.kind in LICENSE_KINDS
-                if not printed_frames:
-                    missed = [RegionResult(label=r.label or "document", bbox_2d=r.bbox_2d, document_type="skipped") for r in regions]
-                regions, junk_regions = [], []
-                frames, frame_region, region_of = [whole_page], [0], [None]
-                kinds, sure = [page_answer.kind], [page_answer.sure]
-                selection = Selection(read=[0], skipped=[])
-                if not printed_frames:
-                    _note("No document was found in the detected regions; the whole page was read instead")
+            page_look = page_answer
+        if page_look is not None and page_look.kind != "none":
+            # From here on this is a page without regions; its boxes are published as skipped.
+            whole_page = Cut(_page_frame(None), [0, 0, 1000, 1000], None)
+            _log_frame(backend, whole_page.frame)
+            replaced = len(regions)
+            # A licence IS the page and the boxes are its own printed frames, so for that
+            # kind there is nothing to publish as skipped and nothing to warn about.
+            printed_frames = page_look.kind in LICENSE_KINDS
+            if not printed_frames:
+                missed = [RegionResult(label=r.label or "document", bbox_2d=r.bbox_2d, document_type="skipped") for r in regions]
+            regions, junk_regions = [], []
+            frames, frame_region, region_of = [whole_page], [0], [None]
+            kinds, sure = [page_look.kind], [page_look.sure]
+            selection = Selection(read=[0], skipped=[])
+            if not printed_frames:
+                _note("No document was found in the detected regions; the whole page was read instead")
         if geometry_rejected and regions:
             return _geometry_rejection()
     else:

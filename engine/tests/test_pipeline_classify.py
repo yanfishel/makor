@@ -163,7 +163,7 @@ def test_card_and_sefach_are_both_read_when_the_card_is_identity(monkeypatch):
 def test_a_none_region_next_to_a_card_is_skipped_not_read(monkeypatch):
     # the same page, but the classifier calls the card frame "none" and the detector's
     # sefach still reads: the page has an identity document, the "none" frame is skipped
-    calls = _fake_ollama(monkeypatch, ["none"])
+    calls = _fake_ollama(monkeypatch, ["none", "none"])  # the card, then the sefach left alone on the page
     result = asyncio.run(pipeline.run(_page_with_card_and_sefach()))
     assert [r.document_type for r in result.regions][0] == "skipped"
     assert "DocumentFields" not in calls  # the skipped frame's fields were never read
@@ -260,7 +260,7 @@ def test_a_skipped_frame_does_not_count_as_a_failed_one(monkeypatch):
     # Spec §3: the whole-page fallback fires when every frame that was READ failed. The
     # card frame here is classified "none" and skipped, the sefach frame is read and its
     # block call fails — one failure out of one read frame, so the page is read whole.
-    calls = _fake_ollama(monkeypatch, ["none"], fail_schemas=("SefachHolderBlock", "SefachOldTopBlock"))
+    calls = _fake_ollama(monkeypatch, ["none", "none"], fail_schemas=("SefachHolderBlock", "SefachOldTopBlock"))
     result = asyncio.run(pipeline.run(_page_with_card_and_sefach()))
     assert [r.document_type for r in result.regions] == ["skipped", "unreadable"]
     assert any(w == "No region could be read on its own; the whole page was read instead" for w in result.warnings)
@@ -412,6 +412,67 @@ def test_a_licence_beside_a_card_is_skipped_with_the_existing_note(monkeypatch):
     assert result.license is None and result.extraction is not None
     assert [r.document_type for r in result.regions] == ["skipped", "teudat_zehut"]
     assert "1 more document(s) on the page were not read" in result.warnings
+
+
+TABLE_SHEET = [200, 150, 800, 850]  # an upright A4 sheet on the 850 x 1170 page
+
+
+@pytest.mark.parametrize("answer, called", [
+    ("financial_service_license", "LicenseFields"),
+    (("financial_service_license", False), "SefachFields"),  # only a sure licence overrides the label
+    ("none", "SefachFields"),
+])
+def test_a_lone_sheet_the_detector_calls_a_sefach_is_looked_at_once(monkeypatch, answer, called):
+    _regions(monkeypatch, [("sefach", TABLE_SHEET)])
+    read: list[str | None] = []
+
+    async def fake_read(frame):
+        read.append(frame.label)
+        raise ExtractionError("stop here")
+
+    calls = _fake_ollama(monkeypatch, [answer])
+    monkeypatch.setattr(pipeline, "read_frame", fake_read)
+    with pytest.raises(ExtractionError):
+        asyncio.run(pipeline.run(_blank_page()))
+    assert calls == ["FrameClass"]
+    assert read[0] == ("financial_service_license" if called == "LicenseFields" else "sefach")
+
+
+def test_a_sefach_beside_a_card_costs_no_look(monkeypatch):
+    _regions(monkeypatch, CARD_AND_SHEET)
+    _read_probe(monkeypatch)
+    looked: list[str | None] = []
+
+    async def classify(frame):
+        looked.append(frame.label)
+        return FrameClass(kind="sefach" if frame.label == "sefach" else "teudat_zehut", sure=True)
+
+    monkeypatch.setattr(config, "CLASSIFY", True)
+    monkeypatch.setattr(pipeline, "classify_frame", classify)
+    asyncio.run(pipeline.run(_blank_page()))
+    assert sorted(map(str, looked)) == ["id_card_front", "sefach"]
+
+
+def test_a_licence_sheet_on_a_table_is_read_from_its_crop(monkeypatch):
+    _regions(monkeypatch, [(None, TABLE_SHEET)])
+    calls = _fake_ollama(monkeypatch, ["financial_service_license"])
+    result = asyncio.run(pipeline.run(_blank_page()))
+    assert calls == ["FrameClass", "LicenseFields"]
+    assert [r.document_type for r in result.regions] == ["financial_service_license"]
+
+
+def test_a_licence_known_by_one_printed_block_is_read_from_the_whole_page(monkeypatch):
+    # a pale table: the detector finds a block of the print, and the other fields are outside it
+    _regions(monkeypatch, [(None, [250, 420, 750, 620])])
+    calls = _fake_ollama(monkeypatch, ["financial_service_license"])
+    sizes: list[tuple[int, int]] = []
+    real = pipeline.read_frame
+    monkeypatch.setattr(pipeline, "read_frame", lambda frame: sizes.append(frame.image.size) or real(frame))
+    result = asyncio.run(pipeline.run(_blank_page()))
+    assert calls == ["FrameClass", "LicenseFields"]  # the block's answer stands for the page: no second look
+    assert sizes == [(850, 1170)]
+    assert result.license.license_number.value == "10001"
+    assert result.regions == [] and result.warnings == []
 
 
 def test_a_tiny_image_is_not_a_document_without_any_classifier_call(monkeypatch):
