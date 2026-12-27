@@ -11,15 +11,13 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Tip } from "@/components/Tip";
 import { PayerChip } from "@/components/clients/PayerChip";
 import { api } from "@/lib/client-api";
-import { engineChipClass } from "@/lib/chip-tone";
 import { formatCost, statusLabel } from "@/lib/format";
 import { TokensTriple } from "@/components/reports/ReportTable";
 import { PAGE_SIZE } from "@/lib/paging";
 import type { ReportDocument } from "@/lib/reports";
-import { cn } from "@/lib/utils";
 
 /** A translated label for an enumerated value, the raw value when the vocabulary has grown past the messages. */
-function useLabel(ns: "verdicts" | "statuses" | "engines") {
+function useLabel(ns: "verdicts" | "statuses") {
   const t = useTranslations(`labels.${ns}`);
   return (value: string) => (t.has(value) ? t(value) : value);
 }
@@ -30,12 +28,11 @@ export function ReportDocumentsTable({ items, locale, perspective }: { items: Re
   const t = useTranslations("reports");
   const verdict = useLabel("verdicts");
   const status = useLabel("statuses");
-  const engine = useLabel("engines");
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{t("documentsEmpty")}</p>;
   return (
     <div className="overflow-x-auto border-t border-foreground">
       <Table>
-        <TableHeader><TableRow>{[t("colDate"), t("colType"), t("colVerdict"), t("colStatus"), t("colEngine"), t("colKey"), t("colTokens"), t("colCost")].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+        <TableHeader><TableRow>{[t("colDate"), t("colType"), t("colVerdict"), t("colStatus"), t("colKey"), t("colTokens"), t("colCost")].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
         <TableBody>
           {items.map((r) => {
             const s = statusLabel(r);
@@ -45,7 +42,6 @@ export function ReportDocumentsTable({ items, locale, perspective }: { items: Re
                 <TableCell><DocTypeChip type={r.docType} /></TableCell>
                 <TableCell>{r.verdict ? <StatusBadge value={verdict(r.verdict)} tone={r.verdict} className="font-sans" /> : "—"}</TableCell>
                 <TableCell><Tip text={s === "failed" ? r.errorCode ?? String(r.status) : null} mono><StatusBadge value={status(s)} tone={s} className="font-sans" /></Tip></TableCell>
-                <TableCell>{r.backend ? <Tip text={r.model} mono><StatusBadge value={engine(r.backend)} tone="neutral" className={cn("font-sans", engineChipClass(r.backend))} /></Tip> : "—"}</TableCell>
                 <TableCell>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <PayerChip payer={r.payer} clientLast4={null} ownerLast4={null} perspective={perspective} />

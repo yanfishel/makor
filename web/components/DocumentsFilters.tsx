@@ -27,7 +27,7 @@ export function DocumentsFilters({ filters, facets, locale }: { filters: Filters
   const td = useTranslations("dashboard");
   const tr = useTranslations("reports");
   const tl = useTranslations("labels");
-  const label = (ns: "docTypes" | "verdicts" | "statuses" | "engines" | "sources", v: string) => (tl.has(`${ns}.${v}`) ? tl(`${ns}.${v}`) : v);
+  const label = (ns: "docTypes" | "verdicts" | "statuses" | "sources", v: string) => (tl.has(`${ns}.${v}`) ? tl(`${ns}.${v}`) : v);
   const active = Object.values(filters).some(Boolean);
   const submit = (e: React.ChangeEvent<HTMLSelectElement>) => e.currentTarget.form?.requestSubmit();
   /** Empty fields are left out of the URL (a disabled control is not submitted); the page re-renders from the server anyway. */
@@ -46,11 +46,11 @@ export function DocumentsFilters({ filters, facets, locale }: { filters: Filters
     </Field>
   );
   return (
-    // The client leads (an owner's first question is whose documents); engine and source carry short values (Ollama /
-    // Anthropic, Web / API), so their columns are narrower.
+    // The client leads (an owner's first question is whose documents); source carries short values (Web / API),
+    // so its column is narrower.
     <form method="get" onSubmit={tidy} className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4 lg:items-end", facets.clients
-      ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,0.6fr)_auto_auto]"
-      : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,0.6fr)_auto_auto]")}>
+      ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.6fr)_auto_auto]"
+      : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.6fr)_auto_auto]")}>
       {facets.clients && (
         <Field label={t("colClient")}>
           <span className="relative">
@@ -66,7 +66,6 @@ export function DocumentsFilters({ filters, facets, locale }: { filters: Filters
       {select("type", td("colType"), filters.family, "docTypes", facets.families)}
       {select("verdict", td("colVerdict"), filters.verdict, "verdicts", facets.verdicts)}
       {select("status", td("colStatus"), filters.status, "statuses", STATUS_FILTERS)}
-      {select("engine", td("colBackend"), filters.backend, "engines", facets.backends)}
       {select("source", td("colSource"), filters.source, "sources", facets.sources)}
       {/* No label: the range ("All time", "Dec 5 – 11, 2026") says what it is. */}
       <DateRangeField from={filters.from} to={filters.to} locale={locale} />

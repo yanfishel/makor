@@ -12,7 +12,7 @@
     "title": "Dashboard", "extractCta": "Extract a document", "total": "Documents", "last30": "Last 30 days", "mode": "Mode",
     "localMode": "Local", "localHint": "no account, no limits", "byokActive": "Your Anthropic key", "byokHint": "billed by Anthropic", "trialLeft": "Trial left", "ofN": "of {n}", "medianLatency": "Median latency", "cost30": "Cost, 30 days", "costTotal": "{total} total",
     "byType": "By document type", "byClient": "By client", "otherClients": "Other clients", "byVerdict": "By validation verdict", "recent": "Recent documents", "empty": "No documents yet.",
-    "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colRegistries": "Registries", "colStatus": "Status", "colBackend": "Engine", "colSource": "Source", "colTokens": "Tokens in / out", "colCost": "Cost",
+    "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colRegistries": "Registries", "colStatus": "Status", "colSource": "Source", "colTokens": "Tokens in / out", "colCost": "Cost",
     "unlimited": "Unlimited", "unlimitedHint": "on the server's Anthropic key",
     "keyRequired": "Key required", "keyRequiredHint": "add your Anthropic key in settings",
     "prev": "Previous", "next": "Next", "pageOf": "page {page} of {pages}", "allDocuments": "All documents"
@@ -312,7 +312,7 @@
     "docsDetail": "{ok} succeeded · {failed} failed · {pending} pending",
     "costHint": "Every payer together, at list price. \"Paid by\" splits the documents and the cost per payer.", "unpriced": "{n} unpriced", "unpricedHint": "Documents that succeeded without a price (a local model, or a model missing from the price table) are not in the cost.",
     "documents": "Documents", "documentsTitle": "Documents", "documentsEmpty": "No documents in this period.", "documentsFailed": "The documents could not be loaded.",
-    "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colStatus": "Status", "colEngine": "Engine", "colKey": "Key", "prev": "Previous", "next": "Next", "pageOf": "Page {page} of {pages}"
+    "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colStatus": "Status", "colKey": "Key", "prev": "Previous", "next": "Next", "pageOf": "Page {page} of {pages}"
   },
   "users": {
     "title": "Users", "loading": "Loading users…", "loadFailed": "Could not load users.",
@@ -328,7 +328,7 @@
     "total": "Documents", "last30": "Last 30 days", "okThisMonth": "OK this month", "failedThisMonth": "Failed this month", "medianLatency": "Median latency", "cost": "Cost, 30 days / total",
     "byType": "By document type", "byVerdict": "By validation verdict", "recent": "Recent documents", "empty": "No documents yet.",
     "storeResults": "Stores results", "model": "Model", "serverDefault": "server default", "yes": "yes", "no": "no",
-    "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colStatus": "Status", "colBackend": "Engine", "colSource": "Source", "colLatency": "Latency", "colTokens": "Tokens in / out", "colCost": "Cost",
+    "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colStatus": "Status", "colSource": "Source", "colLatency": "Latency", "colTokens": "Tokens in / out", "colCost": "Cost",
     "prev": "Previous", "next": "Next", "pageOf": "page {page} of {pages}", "actions": "Actions",
     "tabs": { "users": "Users", "invitations": "Invitations" },
     "deleteUser": "Delete user",

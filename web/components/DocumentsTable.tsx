@@ -8,13 +8,13 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Tip } from "@/components/Tip";
 import { Badge } from "@/components/ui/badge";
 import type { DocumentMeta, OwnerDocumentMeta } from "@/lib/documents";
-import { engineChipClass, sourceChipClass } from "@/lib/chip-tone";
+import { sourceChipClass } from "@/lib/chip-tone";
 import { formatCost, formatMs, formatTokens, statusLabel } from "@/lib/format";
 import { summaryTip, type Translate } from "@/lib/registries/section";
 import { cn } from "@/lib/utils";
 
 /** A translated label for an enumerated value, the raw value when the vocabulary has grown past the messages. */
-function useLabel(ns: "verdicts" | "statuses" | "engines" | "sources") {
+function useLabel(ns: "verdicts" | "statuses" | "sources") {
   const t = useTranslations(`labels.${ns}`);
   return (value: string) => (t.has(value) ? t(value) : value);
 }
@@ -32,7 +32,6 @@ export function DocumentsTable({ rows, locale, clients = false }: { rows: (Docum
   const ts = useTranslations("registries.sources") as unknown as Translate;
   const verdict = useLabel("verdicts");
   const status = useLabel("statuses");
-  const engine = useLabel("engines");
   const source = useLabel("sources");
   const router = useRouter();
   const registriesCell = (r: DocumentMeta) => {
@@ -50,7 +49,7 @@ export function DocumentsTable({ rows, locale, clients = false }: { rows: (Docum
   return (
     <div className="overflow-x-auto border-t border-foreground">
       <Table>
-        <TableHeader><TableRow>{[t("colDate"), ...(clients ? [td("colClient")] : []), t("colType"), t("colVerdict"), t("colRegistries"), t("colStatus"), t("colBackend"), t("colTokens"), t("colCost")].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+        <TableHeader><TableRow>{[t("colDate"), ...(clients ? [td("colClient")] : []), t("colType"), t("colVerdict"), t("colRegistries"), t("colStatus"), t("colTokens"), t("colCost")].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
         <TableBody>
           {rows.map((r) => {
             const s = statusLabel(r);
@@ -78,7 +77,6 @@ export function DocumentsTable({ rows, locale, clients = false }: { rows: (Docum
                 <TableCell>{r.verdict ? <StatusBadge value={verdict(r.verdict)} tone={r.verdict} className="font-sans" /> : "—"}</TableCell>
                 <TableCell>{registriesCell(r)}</TableCell>
                 <TableCell><Tip text={s === "failed" ? r.errorCode ?? String(r.status) : null} mono><StatusBadge value={status(s)} tone={s} className="font-sans" /></Tip></TableCell>
-                <TableCell>{r.backend ? <Tip text={r.model} mono><StatusBadge value={engine(r.backend)} tone="neutral" className={cn("font-sans", engineChipClass(r.backend))} /></Tip> : "—"}</TableCell>
                 {/* The latency rides under the tokens as a second line: visible on touch and to a keyboard, at no column's cost. */}
                 <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
                   <span dir="ltr" lang="en" className="block">{formatTokens(r.tokensIn, r.tokensOut, locale)}</span>

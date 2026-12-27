@@ -56,8 +56,6 @@
     --color-doc-senior-citizen-card: var(--doc-senior-citizen-card);
     --color-doc-weapon-license: var(--doc-weapon-license);
     --color-doc-cheque: var(--doc-cheque);
-    --color-engine-ollama: var(--engine-ollama);
-    --color-engine-anthropic: var(--engine-anthropic);
     --color-source-ui: var(--source-ui);
     --color-source-api: var(--source-api);
     --color-payer-server: var(--payer-server);
@@ -117,8 +115,6 @@
        web = slate, API = violet — hues the status and document tokens do not use at these chromas.
        Payer chips (clients): server key = grey teal, the owner's own key = ochre, the client's key = plum;
        "no key" is the destructive tone, not a token of its own. */
-    --engine-ollama: oklch(0.53 0.10 220);
-    --engine-anthropic: oklch(0.55 0.11 50);
     --source-ui: oklch(0.48 0.05 265);
     --source-api: oklch(0.52 0.12 290);
     --payer-server: oklch(0.50 0.05 195);
@@ -178,8 +174,6 @@
     --doc-senior-citizen-card: oklch(0.78 0.07 30);
     --doc-weapon-license: oklch(0.78 0.11 355);
     --doc-cheque: oklch(0.78 0.10 185);
-    --engine-ollama: oklch(0.76 0.11 220);
-    --engine-anthropic: oklch(0.78 0.10 50);
     --source-ui: oklch(0.78 0.04 265);
     --source-api: oklch(0.78 0.10 290);
     --payer-server: oklch(0.78 0.05 195);
