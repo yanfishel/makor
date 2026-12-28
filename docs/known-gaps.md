@@ -160,8 +160,10 @@ is not offered: it spills past Metal's share of a 32 GB machine.
 - The `/api/v1` request limits live in the web process's memory: they reset on a restart
   and would not be shared between several web instances (one instance is the deployment
   today). They are per key, not per IP or per account: an account with several keys gets
-  that many budgets, the registries search included, and unauthenticated traffic is not
-  limited at all.
+  that many budgets, the registries search included. Callers without a key or a sign-in are
+  limited per IP address, which does not stop a flood from many addresses, and three kinds of
+  request are not counted: static files, an `/api` request with a false key (refused after one
+  lookup), and one whose address a hop replaced with a private one.
 - "A key can turn `store_results` off, never on" guards against a leaked key in clerk mode.
   In none mode the instance has no sign-in, so whoever reaches it acts as the session user
   and can turn storage on from the UI or a bare request.

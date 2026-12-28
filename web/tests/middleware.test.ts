@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 
 // clerkMiddleware reads the Clerk keys when the module loads, so the fakes (shaped like
@@ -16,6 +16,32 @@ const must = (res: Response | null | undefined | void, path: string): Response =
   if (!res) throw new Error(`middleware returned no response for ${path}`);
   return res;
 };
+
+const visit = (path: string, ip: string, headers: Record<string, string> = {}) => new NextRequest(`http://localhost:3000${path}`, { headers: { "x-forwarded-for": ip, ...headers } });
+
+describe("middleware — callers without a key or a sign-in", () => {
+  const status = async (mode: "clerk" | "none", request: NextRequest) => must(await middlewareFor(mode)(request, ev), request.url).status;
+  beforeEach(() => { process.env.ANON_RATE_LIMIT_PER_MIN = "2"; });
+  afterEach(() => { delete process.env.ANON_RATE_LIMIT_PER_MIN; });
+
+  it("clerk mode: pages and /api share one budget per address, and over it both answer 429", async () => {
+    const ip = "203.0.113.10";
+    expect(await status("clerk", visit("/terms", ip))).toBe(200);
+    expect(await status("clerk", visit("/api/v1/usage", ip))).toBe(200);
+    for (const p of ["/terms", "/app", "/api/v1/usage"]) expect(await status("clerk", visit(p, ip)), p).toBe(429);
+    expect(await status("clerk", visit("/terms", "203.0.113.11"))).toBe(200);
+  });
+  it("clerk mode: a key on /api is never counted or refused here; on a page the header buys nothing", async () => {
+    const ip = "203.0.113.12", authorization = "Bearer ak_" + "a".repeat(43);
+    for (let i = 0; i < 4; i++) expect(await status("clerk", visit("/api/v1/usage", ip, { authorization }))).toBe(200);
+    for (let i = 0; i < 2; i++) expect(await status("clerk", visit("/terms", ip, { authorization }))).toBe(200);
+    expect(await status("clerk", visit("/terms", ip, { authorization }))).toBe(429);
+    expect(await status("clerk", visit("/api/v1/usage", ip, { authorization }))).toBe(200);
+  });
+  it("none mode has no strangers to limit", async () => {
+    for (let i = 0; i < 4; i++) expect(await status("none", visit("/terms", "203.0.113.13"))).toBe(200);
+  });
+});
 
 describe("middleware (none mode)", () => {
   const mw = middlewareFor("none");

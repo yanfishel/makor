@@ -132,8 +132,9 @@ key has its own request budget, like any key.
 - **Requests** — each key gets 30 requests a minute across `/api/v1/*`, a separate 20 a
   minute on the registries search and a separate 60 a minute on the rates. A burst up to the limit passes, then requests come back
   one at a time; over it the answer is `429 RATE_LIMITED` with `Retry-After` in seconds. A
-  signed-in browser session counts per user. A self-hosted instance sets these with
-  `API_RATE_LIMIT_PER_MIN`, `API_SEARCH_RATE_LIMIT_PER_MIN` and `API_RATES_RATE_LIMIT_PER_MIN` (`0` = no limit); the counters
+  signed-in browser session counts per user. Requests with neither a key nor a sign-in share
+  300 a minute per IP address, the site's pages included. A self-hosted instance sets these with
+  `ANON_RATE_LIMIT_PER_MIN`, `API_RATE_LIMIT_PER_MIN`, `API_SEARCH_RATE_LIMIT_PER_MIN` and `API_RATES_RATE_LIMIT_PER_MIN` (`0` = no limit); the counters
   live in the server's memory and start over when it restarts.
 - **Waiting** — an extraction can take up to `ENGINE_TIMEOUT_MS` (10 minutes by default)
   including its place in the engine's queue; a full queue answers `503` with `Retry-After`.
@@ -397,7 +398,7 @@ Every error is `{"error": "CODE", "detail": "…"}`; extra fields depend on the 
 | 404 | `NOT_STORED` | The document exists but its result was not stored. |
 | 404 | `UNKNOWN_SOURCE` | No rate source by that id; `GET /api/v1/rates` lists them. |
 | 413 | `TOO_LARGE` | Over 30 MB. |
-| 429 | `RATE_LIMITED` | Over the key's request budget; retry after `Retry-After` seconds (also `retry_after` in the body). |
+| 429 | `RATE_LIMITED` | Over the key's request budget, or over the IP address's without a key or a sign-in; retry after `Retry-After` seconds (also `retry_after` in the body). |
 | 500 | `KEY_DECRYPT_FAILED` | The server's master key changed since the value was stored. |
 | 500 | `INTERNAL` | Unexpected server error — retry later. |
 | 502 | `ENGINE_MISCONFIGURED` | A deployment error: the engine rejected the web app's secret, or Anthropic rejected the service's own key on a document that runs on it (`The service's Anthropic key was rejected — contact the operator`). |

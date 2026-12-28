@@ -84,7 +84,8 @@ a secret, a nonsensical gate or target dpi, or a malformed `LOCAL_MODELS` entry.
 Web: `AUTH_MODE` (`none` | `clerk`), `ENGINE_URL`, `ENGINE_SECRET` (= the engine's),
 `ENGINE_TIMEOUT_MS` (600 s — the engine queues), `DATA_DIR`, `MAKOR_MASTER_KEY` (encrypts
 stored results and BYOK keys; required in clerk mode, generated into `DATA_DIR/master.key` in
-none mode), `TRIAL_DOCS`, `API_RATE_LIMIT_PER_MIN` / `API_SEARCH_RATE_LIMIT_PER_MIN` (30 / 20
+none mode), `TRIAL_DOCS`, `ANON_RATE_LIMIT_PER_MIN` (300 per IP address without a key or a sign-in, in
+the clerk-mode middleware, pages included; 0 = off), `API_RATE_LIMIT_PER_MIN` / `API_SEARCH_RATE_LIMIT_PER_MIN` (30 / 20
 per key; 0 = off), `MAKOR_REGISTRIES_REFRESH_AT` (daily registries refresh, `HH:MM` Israeli time;
 compose `03:30`, empty = off), `API_RATES_RATE_LIMIT_PER_MIN` (60 per key on the rates),
 `MAKOR_RATES_SCHEDULE` (`on` = the rate sources refresh on their own masks; off by default, set on
