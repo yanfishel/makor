@@ -48,7 +48,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
       <SidebarInset className="min-w-0"><CrumbProvider>
         <AppTopbar items={items} labels={{ language: t("language"), theme, documentTitle: td("title"), clientTitle: tc("detailTitle"), reportTitle: tp("reportCrumb") }} />
         <div className="mx-auto w-full min-w-0 max-w-6xl p-4 sm:p-6">{children}</div>
-        <Signature labels={signature} locale={locale} className="mt-auto" />
+        <Signature labels={signature} locale={locale} version={cfg.version} className="mt-auto" />
       </CrumbProvider></SidebarInset>
     </SidebarProvider>
   );

@@ -228,7 +228,8 @@ curl -si https://$MAKOR_DOMAIN/api/v1/usage   # 401 (clerk) or 200 (none) = the 
   `makor-engine` / `makor-web` tagged with the release, the commit and `latest`, and deploys over
   SSH as the server's `deploy` user: it copies `docker-compose.yml` and the Caddyfile to
   `/srv/makor`, writes the release into `MAKOR_TAG` in the server's `.env`, pulls, restarts and
-  checks that `/api/v1/usage` answers 401. The deploy job runs in the `production` environment,
+  checks that `/api/v1/usage` answers 401. The web image keeps its tag as the version the app's
+  footer and the `X-Makor-Version` header show. The deploy job runs in the `production` environment,
   which holds the `DEPLOY_*` secrets, accepts only `v*` tags and waits for the maintainer's
   approval (*Review deployments*, or `gh api` on the pending run). The server builds nothing and its `.env` never
   leaves it. The workflow needs the secrets `DEPLOY_HOST`, `DEPLOY_SSH_KEY`,

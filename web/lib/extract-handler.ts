@@ -10,7 +10,7 @@ import { engineChoice } from "@/lib/engine-label";
 import { checkRegistries, REGISTRIES_UNAVAILABLE, summarizeCheck, type RegistriesResult } from "@/lib/registries/check";
 import { getSettings, isAllowedCloudModel, MODEL_CHOICES } from "@/lib/settings";
 import { getUser } from "@/lib/users";
-import { rateLimited, type ReadDeps } from "@/lib/usage-handlers";
+import { withApiPrincipal, type ReadDeps } from "@/lib/usage-handlers";
 
 // `settings.ts` exports no `Settings` type, only the row shape via `getSettings`'s return.
 type Settings = ReturnType<typeof getSettings>;
@@ -249,19 +249,9 @@ export function completeExtract(deps: ReadDeps, prep: Prepared, body: Record<str
   }
 }
 
-/** Everything a client of POST /api/v1/extract sees goes through here; the route file only wires deps. */
-export async function handleExtract(request: Request, deps: HandlerDeps): Promise<Response> {
-  // The principal first, then its request budget — a refused request records no row and reserves no trial document.
-  let principal: Principal;
-  try {
-    principal = await deps.principal(request);
-  } catch (err) {
-    if (err instanceof AuthError) return apiError(err.status, err.code, err.message);
-    throw err;
-  }
-  const limited = rateLimited(deps, principal, "api");
-  if (limited) return limited;
-
+/** Everything a client of POST /api/v1/extract sees goes through here; the route file only wires deps.
+ * `withApiPrincipal` first: a refused request records no row and reserves no trial document. */
+export const handleExtract = (request: Request, deps: HandlerDeps): Promise<Response> => withApiPrincipal(request, deps, "api", async (principal) => {
   const prepared = await prepareExtract(request, { ...deps, principal: async () => principal });
   if (prepared.reject) return prepared.reject;
   const { prep } = prepared;
@@ -282,4 +272,4 @@ export async function handleExtract(request: Request, deps: HandlerDeps): Promis
   const done = completeExtract(deps, prep, result.body);
   if ("failure" in done) return json(done.failure.status, { error: done.failure.error, detail: done.failure.detail });
   return json(200, done.response);
-}
+});

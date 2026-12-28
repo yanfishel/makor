@@ -78,7 +78,7 @@ as `primary` (paper in dark), one teal `highlight` (links, scanner beam, key chi
   strokes; `app/favicon.ico` (16/32/48) is rendered from it.
 - `lib/guilloche.ts` + `components/Guilloche.tsx` draw the security-print wave band
   deterministically (hero backdrop, Privacy base); `components/Signature.tsx` closes every
-  page: in the app `Signature` — "© year Makor" (an LTR run), Terms of Use and Privacy Policy
+  page: in the app `Signature` — "© year Makor" (an LTR run), the running release linked to its GitHub notes, Terms of Use and Privacy Policy
   links (a new tab: they leave the app) at the start, the e-mail and GitHub icons at the end; on public pages `SiteFooter` —
   the Makor logo over one paragraph "© year Makor. <privacy note>", Docs / GitHub / Sign in, the two legal
   pages, the language link at the end — over `SignatureLine`: the fishart wordmark at the start,
@@ -299,6 +299,10 @@ Every API route is a pure `handleX(request, deps)` wired by a thin `route.ts`
 (`extract-handler.ts`, `extract-stream-handler.ts`, `usage-handlers.ts`, `keys-handlers.ts`,
 `settings-handlers.ts`, `admin-handlers.ts`, `invitations-handlers.ts`, `clients-handlers.ts`,
 `reports-handlers.ts`, `registries-handlers.ts`, `rates-handlers.ts`; `lib/read-deps.ts` builds the deps).
+
+Every `/api/v1` handler runs inside `withApiPrincipal` (`usage-handlers.ts`): the principal, its request
+budget, then the handler, and `X-Makor-Version` on whatever comes back. A `401` goes out without the
+header, and the public pages never show the version: a stranger is not told what runs here.
 
 `lib/registries-handlers.ts`: `GET /api/registries` (session-only, any signed-in user — the
 settings tab shows the run state to everyone) returns the run state and every source's last
@@ -698,7 +702,9 @@ or buttons (`onPage`) where a navigation would close the view (the stats modal).
 the orientation dependency in `docs/engine-pipeline.md`; ~480 MB), `web/Dockerfile` (Next
 standalone output run with `node server.js`, non-root, `drizzle/` copied beside it; no
 `AUTH_MODE` at build time — one image serves both modes; `next/font/google` downloads the
-fonts during `next build`, so the image build needs network egress), `docker-compose.yml`
+fonts during `next build`, so the image build needs network egress; the build argument
+`MAKOR_VERSION`, which `deploy.yml` sets to the release tag, is baked in as the version the app
+shows — `dev` without it — so nothing is bumped by hand and `package.json` stays out of it), `docker-compose.yml`
 (project name pinned to `makor`, so the volume names do not depend on the checkout's
 directory; services `web`, `engine`, `caddy`; `ollama` behind the `ollama` profile with an NVIDIA
 device reservation; `web_data` volume for SQLite + `master.key`;

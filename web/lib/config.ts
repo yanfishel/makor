@@ -1,3 +1,4 @@
+import { DEV_VERSION } from "@/lib/version";
 import { parseRefreshAt, type RefreshAt } from "@/lib/registries/refresh-time";
 
 export type AuthMode = "clerk" | "none";
@@ -27,6 +28,8 @@ export interface Config {
   ratesSchedule: boolean;
   /** MAKOR_RATES_BASE_URL: the currency service's data directory, ending in "/"; null = no default address per source. */
   ratesBaseUrl: string | null;
+  /** MAKOR_VERSION: the release tag (`v1.2.0`) the image was built from, baked in by its Dockerfile; "dev" for any other build. */
+  version: string;
 }
 
 export function perMinute(env: Partial<NodeJS.ProcessEnv>, name: string, fallback: number): number {
@@ -93,5 +96,6 @@ export function getConfig(env: Partial<NodeJS.ProcessEnv> = process.env): Config
     apiRatesRateLimitPerMin: perMinute(env, "API_RATES_RATE_LIMIT_PER_MIN", 60),
     ratesSchedule: ratesRaw === "on",
     ratesBaseUrl,
+    version: (env.MAKOR_VERSION ?? "").trim() || DEV_VERSION,
   };
 }

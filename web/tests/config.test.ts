@@ -17,6 +17,11 @@ describe("getConfig", () => {
   it("strips a trailing slash from ENGINE_URL", () => {
     expect(getConfig({ ...base, ENGINE_URL: "http://engine:8000/" }).engineUrl).toBe("http://engine:8000");
   });
+  it("takes the version from the image's release tag, dev without one", () => {
+    expect(getConfig(base).version).toBe("dev");
+    expect(getConfig({ ...base, MAKOR_VERSION: " " }).version).toBe("dev");
+    expect(getConfig({ ...base, MAKOR_VERSION: "v1.2.0" }).version).toBe("v1.2.0");
+  });
   it("rejects an unknown AUTH_MODE", () => {
     expect(() => getConfig({ ...base, AUTH_MODE: "magic" })).toThrow(/AUTH_MODE/);
   });

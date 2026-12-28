@@ -11,6 +11,7 @@ import type { RegistriesDb } from "@/lib/registries/db";
 import { getSettings } from "@/lib/settings";
 import { getUser } from "@/lib/users";
 import type { RateLimiter } from "@/lib/rate-limit";
+import { VERSION_HEADER, versionNumber } from "@/lib/version";
 
 export interface ReadDeps { db: Db; config: Config; masterKey: Buffer; principal: (req: Request) => Promise<Principal>; now?: () => Date;
   /** Opened only when an extraction's owner has check_registries on. */
@@ -48,9 +49,16 @@ export function rateLimited(deps: ReadDeps, principal: Principal, bucket: ApiBuc
   return json(429, { error: "RATE_LIMITED", detail: `At most ${limit} requests a minute — retry in ${taken.retryAfterSec} s`, retry_after: taken.retryAfterSec }, { "Retry-After": String(taken.retryAfterSec) });
 }
 
-/** withPrincipal for a /api/v1 route: the principal, then its request budget, then the handler. */
+/**
+ * withPrincipal for a /api/v1 route: the principal, then its request budget, then the handler. Every answer past
+ * authentication names the running release, a 429 included; a 401 does not — a stranger is not told what runs here.
+ */
 export function withApiPrincipal(request: Request, deps: ReadDeps, bucket: ApiBucket, fn: (p: Principal) => Promise<Response> | Response): Promise<Response> {
-  return withPrincipal(request, deps, (p) => rateLimited(deps, p, bucket) ?? fn(p));
+  return withPrincipal(request, deps, async (p) => {
+    const response = rateLimited(deps, p, bucket) ?? (await fn(p));
+    response.headers.set(VERSION_HEADER, versionNumber(deps.config.version));
+    return response;
+  });
 }
 
 /**

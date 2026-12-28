@@ -213,6 +213,10 @@ public surface; detail in `docs/web-app.md`.
   `application/pdf`) → row reserved → engine call (`lib/engine.ts`) → `finishDocument`.
   **Every path finishes the row exactly once.** `handleExtractStream` shares those steps and
   keeps draining the engine when the browser leaves, so the row closes with its true status.
+- **The version is the release tag**, baked into the web image as `MAKOR_VERSION` (`deploy.yml` →
+  `web/Dockerfile` → `config.version`; `dev` otherwise) — never bumped by hand. Only a known caller sees
+  it: the app's bottom bar (`Signature`, never the public `SiteFooter`), and `X-Makor-Version` on every `/api/v1` answer past authentication, which
+  `withApiPrincipal` sets — so a new `/api/v1` handler goes through it.
 - Access: `requireSession` makes `/api/keys*`, `/api/settings*`, `/api/clients*`,
   `/api/reports*` and `/api/registries` session-only; a key reads and changes the five user settings (`store_results`,
   `check_registries`, `backend`, `model`, `local_model`) through `/api/v1/settings`, validated

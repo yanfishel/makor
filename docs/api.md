@@ -206,6 +206,10 @@ curl -s "https://<your host>/api/v1/rates/fixer?format=xml" -H "Authorization: B
 
 ## Response shape
 
+Once the caller is known, every `/api/v1/*` answer, errors included, carries `X-Makor-Version`:
+the release the server runs, such as `1.2.0`, or `dev` for a build made outside a release. A
+`401` does not.
+
 An Israeli passport:
 
 ```json
