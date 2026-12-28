@@ -89,6 +89,8 @@ jobs:
           context: ./${{ matrix.service }}
           platforms: linux/amd64
           push: true
+          # The web app shows the release it was built from; the engine's Dockerfile takes no such argument.
+          build-args: ${{ matrix.service == 'web' && format('MAKOR_VERSION={0}', github.ref_name) || '' }}
           # `latest` follows new releases only: redeploying an older tag must not move it back.
           tags: |
             ghcr.io/yanfishel/makor-${{ matrix.service }}:${{ github.ref_name }}

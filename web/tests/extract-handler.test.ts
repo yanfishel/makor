@@ -485,6 +485,18 @@ describe("handleExtract — rate limit", () => {
     expect(db.select().from(documents).all()).toHaveLength(1);
   });
 
+  it("names the running release on a success, an error and a 429, never on a 401", async () => {
+    const { deps } = setup({ env: { MAKOR_VERSION: "v1.2.0", API_RATE_LIMIT_PER_MIN: "2" } });
+    deps.limiter = new RateLimiter(() => 0);
+    const answers = [await handleExtract(request(), deps), await handleExtract(request(null), deps), await handleExtract(request(), deps)];
+    expect(answers.map((r) => r.status)).toEqual([200, 400, 429]);
+    expect(answers.map((r) => r.headers.get("X-Makor-Version"))).toEqual(["1.2.0", "1.2.0", "1.2.0"]);
+    deps.principal = async () => { throw new AuthError("TOKEN_INVALID", "bad key"); };
+    const refused = await handleExtract(request(), deps);
+    expect(refused.status).toBe(401);
+    expect(refused.headers.has("X-Makor-Version")).toBe(false);
+  });
+
   it("resolves the principal once, and a bad token is 401 before any engine call", async () => {
     const principal: Principal = { userId: "local", apiKeyId: "k1", clientId: null, via: "api" };
     const { deps } = setup({ principal, env: { API_RATE_LIMIT_PER_MIN: "1" } });

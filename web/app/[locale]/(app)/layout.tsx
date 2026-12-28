@@ -42,7 +42,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
   const signature = (await getMessages()).signature as SignatureLabels;
   return (
     <SidebarProvider defaultOpen={defaultOpen}>
-      <AppSidebar items={items} locale={locale} user={userCard} />
+      <AppSidebar items={items} locale={locale} user={userCard} version={{ value: cfg.version, label: t("releaseNotes") }} />
       {/* min-w-0: a flex item's automatic minimum is its content's min width, so a wide table would push
           the page past the viewport instead of scrolling inside its own overflow-x-auto wrapper. */}
       <SidebarInset className="min-w-0"><CrumbProvider>

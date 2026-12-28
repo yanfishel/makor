@@ -109,7 +109,8 @@ message objects, with the endpoint table,
 the error table and the example response coming from `lib/api-reference.ts`) and `(app)`
 (`SidebarProvider` + `AppSidebar` + `AppTopbar`; the footer is `components/app/UserCard.tsx`
 — avatar, name, admin badge, a mode line from `lib/mode-summary.ts`, our own account menu
-over Clerk's `openUserProfile()` / `signOut()`; no `<UserButton>`). The sidebar holds the app's
+over Clerk's `openUserProfile()` / `signOut()`; no `<UserButton>` — and under it
+`components/app/AppVersion.tsx`, the running release linked to its GitHub notes). The sidebar holds the app's
 pages in the order `components/app/nav-items.ts` gives per role — the work pages, then Clients and Reports, then API
 keys, Settings and Users; the menu adds only the two pages outside the app — API reference
 and About — each with a trailing external-link mark. `/` sends the local build and a signed-in
@@ -299,6 +300,10 @@ Every API route is a pure `handleX(request, deps)` wired by a thin `route.ts`
 (`extract-handler.ts`, `extract-stream-handler.ts`, `usage-handlers.ts`, `keys-handlers.ts`,
 `settings-handlers.ts`, `admin-handlers.ts`, `invitations-handlers.ts`, `clients-handlers.ts`,
 `reports-handlers.ts`, `registries-handlers.ts`, `rates-handlers.ts`; `lib/read-deps.ts` builds the deps).
+
+Every `/api/v1` handler runs inside `withApiPrincipal` (`usage-handlers.ts`): the principal, its request
+budget, then the handler, and `X-Makor-Version` on whatever comes back. A `401` goes out without the
+header, and the public pages never show the version: a stranger is not told what runs here.
 
 `lib/registries-handlers.ts`: `GET /api/registries` (session-only, any signed-in user — the
 settings tab shows the run state to everyone) returns the run state and every source's last
@@ -698,7 +703,9 @@ or buttons (`onPage`) where a navigation would close the view (the stats modal).
 the orientation dependency in `docs/engine-pipeline.md`; ~480 MB), `web/Dockerfile` (Next
 standalone output run with `node server.js`, non-root, `drizzle/` copied beside it; no
 `AUTH_MODE` at build time — one image serves both modes; `next/font/google` downloads the
-fonts during `next build`, so the image build needs network egress), `docker-compose.yml`
+fonts during `next build`, so the image build needs network egress; the build argument
+`MAKOR_VERSION`, which `deploy.yml` sets to the release tag, is baked in as the version the app
+shows — `dev` without it — so nothing is bumped by hand and `package.json` stays out of it), `docker-compose.yml`
 (project name pinned to `makor`, so the volume names do not depend on the checkout's
 directory; services `web`, `engine`, `caddy`; `ollama` behind the `ollama` profile with an NVIDIA
 device reservation; `web_data` volume for SQLite + `master.key`;

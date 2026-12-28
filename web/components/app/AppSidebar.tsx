@@ -3,12 +3,13 @@ import { BarChart3, Briefcase, Coins, FileText, KeyRound, Landmark, LayoutDashbo
 import { Link, usePathname } from "@/i18n/routing";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar } from "@/components/ui/sidebar";
 import { Logo } from "@/components/Logo";
+import { AppVersion } from "@/components/app/AppVersion";
 import { UserCard, type UserCardProps } from "@/components/app/UserCard";
 
 export const NAV_ICONS = { dashboard: LayoutDashboard, extract: ScanText, documents: FileText, registries: Landmark, rates: Coins, keys: KeyRound, settings: Settings, users: Users, clients: Briefcase, reports: BarChart3 } as const;
 export interface NavItem { href: "/app" | "/app/extract" | "/app/documents" | "/app/registries" | "/app/rates" | "/app/keys" | "/app/settings" | "/app/users" | "/app/clients" | "/app/reports"; label: string; icon: keyof typeof NAV_ICONS }
 
-export function AppSidebar({ items, locale, user }: { items: NavItem[]; locale: string; user: UserCardProps }) {
+export function AppSidebar({ items, locale, user, version }: { items: NavItem[]; locale: string; user: UserCardProps; version: { value: string; label: string } }) {
   const pathname = usePathname();
   // On a phone the sidebar is a sheet: a page link closes it. The user card's menu does not —
   // its items open Clerk's dialogs or leave the app.
@@ -47,6 +48,7 @@ export function AppSidebar({ items, locale, user }: { items: NavItem[]; locale: 
       </SidebarContent>
       <SidebarFooter>
         <UserCard {...user} />
+        <AppVersion version={version.value} label={version.label} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
