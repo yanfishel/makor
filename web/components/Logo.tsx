@@ -45,11 +45,13 @@ export function LogoMark({ className }: { className?: string }) {
  * The lockup: mark and wordmark in one LTR drawing, so the mark stays before the word in the Hebrew layout as well.
  * `collapsible` follows an icon-collapsible sidebar on its own 200 ms linear transition — the frame narrows to the tile
  * and the wordmark fades — instead of the drawing being swapped the moment the state flips.
+ * `align-top` because the frame is inline: on the text baseline the line keeps room for descenders under it, and a bar
+ * that centres the link then shows the logo 3 px too high.
  */
 export function Logo({ className, tone = "default", collapsible = false }: { className?: string; tone?: Tone; collapsible?: boolean }) {
   return (
     <span dir="ltr" style={collapsible ? ({ "--lockup": `${LOCKUP_WIDTH}px` } as CSSProperties) : undefined}
-      className={cn("inline-flex h-7 shrink-0 overflow-hidden", collapsible && "w-(--lockup) transition-[width] duration-200 ease-linear group-data-[collapsible=icon]:w-7", className)}>
+      className={cn("inline-flex h-7 shrink-0 overflow-hidden align-top", collapsible && "w-(--lockup) transition-[width] duration-200 ease-linear group-data-[collapsible=icon]:w-7", className)}>
       <svg viewBox={`0 0 ${LOCKUP_WIDTH} 28`} width={LOCKUP_WIDTH} height={28} className={cn("shrink-0", TONE[tone])} role="img" aria-label="Makor" fill="none">
         <Monogram scale={28 / 24} />
         <path d={WORDMARK} fill="var(--wordmark)" className={collapsible ? "transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0" : undefined} />
