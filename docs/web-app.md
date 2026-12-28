@@ -78,7 +78,7 @@ as `primary` (paper in dark), one teal `highlight` (links, scanner beam, key chi
   strokes; `app/favicon.ico` (16/32/48) is rendered from it.
 - `lib/guilloche.ts` + `components/Guilloche.tsx` draw the security-print wave band
   deterministically (hero backdrop, Privacy base); `components/Signature.tsx` closes every
-  page: in the app `Signature` — "© year Makor" (an LTR run), Terms of Use and Privacy Policy
+  page: in the app `Signature` — "© year Makor" (an LTR run), the running release linked to its GitHub notes, Terms of Use and Privacy Policy
   links (a new tab: they leave the app) at the start, the e-mail and GitHub icons at the end; on public pages `SiteFooter` —
   the Makor logo over one paragraph "© year Makor. <privacy note>", Docs / GitHub / Sign in, the two legal
   pages, the language link at the end — over `SignatureLine`: the fishart wordmark at the start,
@@ -109,8 +109,7 @@ message objects, with the endpoint table,
 the error table and the example response coming from `lib/api-reference.ts`) and `(app)`
 (`SidebarProvider` + `AppSidebar` + `AppTopbar`; the footer is `components/app/UserCard.tsx`
 — avatar, name, admin badge, a mode line from `lib/mode-summary.ts`, our own account menu
-over Clerk's `openUserProfile()` / `signOut()`; no `<UserButton>` — and under it
-`components/app/AppVersion.tsx`, the running release linked to its GitHub notes). The sidebar holds the app's
+over Clerk's `openUserProfile()` / `signOut()`; no `<UserButton>`). The sidebar holds the app's
 pages in the order `components/app/nav-items.ts` gives per role — the work pages, then Clients and Reports, then API
 keys, Settings and Users; the menu adds only the two pages outside the app — API reference
 and About — each with a trailing external-link mark. `/` sends the local build and a signed-in

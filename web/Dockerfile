@@ -29,8 +29,8 @@ COPY --from=build --chown=makor:makor /app/.next/static ./.next/static
 COPY --from=build --chown=makor:makor /app/public ./public
 # Drizzle migrations are read at startup from process.cwd()/drizzle (lib/db/index.ts).
 COPY --from=build --chown=makor:makor /app/drizzle ./drizzle
-# The release tag this image is built from (deploy.yml passes it); the sidebar and X-Makor-Version show
-# it. Declared last, so a new version rebuilds no layer above.
+# The release tag this image is built from (deploy.yml passes it); the app's footer and X-Makor-Version
+# show it. Declared last, so a new version rebuilds no layer above.
 ARG MAKOR_VERSION=dev
 ENV MAKOR_VERSION=$MAKOR_VERSION
 USER makor

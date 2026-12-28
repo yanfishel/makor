@@ -2,9 +2,11 @@ import type React from "react";
 import { Container } from "@/components/Container";
 import { GithubIcon, MailIcon } from "@/components/icons";
 import { GITHUB_URL, localePath, mailtoHref } from "@/lib/links";
+import { Tip } from "@/components/Tip";
 import { cn } from "@/lib/utils";
+import { releaseUrl } from "@/lib/version";
 
-export interface SignatureLabels { madeWith: string; copyright: string; terms: string; privacy: string; email: string; github: string; fishart: string }
+export interface SignatureLabels { madeWith: string; copyright: string; terms: string; privacy: string; email: string; github: string; fishart: string; releaseNotes: string }
 
 const ICON_LINK = "flex size-7 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-highlight hover:text-highlight";
 
@@ -40,14 +42,23 @@ export function Copyright({ text }: { text: string }) {
   return <bdi>{text.replace("{year}", String(new Date().getFullYear()))}</bdi>;
 }
 
-/** The app's bottom bar, spanning its main: the copyright and the two legal pages (a new tab — they leave the app) at the start, the contact icons at the end. */
-export function Signature({ labels, locale, className }: { labels: SignatureLabels; locale: string; className?: string }) {
+/** The release this server runs, linked to its notes on GitHub; a dev build has none, so it is plain text. */
+function Version({ version, label, className }: { version: string; label: string; className?: string }) {
+  const url = releaseUrl(version);
+  if (!url) return <bdi>{version}</bdi>;
+  return <Tip text={label} dir="auto"><a href={url} target="_blank" rel="noopener noreferrer" dir="ltr" aria-label={`${label}: ${version}`} className={className}>{version}</a></Tip>;
+}
+
+/** The app's bottom bar, spanning its main: the copyright, the version (signed-in pages only: the public footer has none) and the two legal pages (a new tab — they leave the app) at the start, the contact icons at the end. */
+export function Signature({ labels, locale, version, className }: { labels: SignatureLabels; locale: string; version: string; className?: string }) {
   const link = "transition-colors hover:text-foreground";
   return (
     <div className={cn("border-t border-border px-4 py-4 text-[13px] text-muted-foreground sm:px-6", className)}>
       <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-between">
         <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
           <Copyright text={labels.copyright} />
+          <span aria-hidden>·</span>
+          <Version version={version} label={labels.releaseNotes} className={link} />
           <span aria-hidden>·</span>
           <a href={localePath(locale, "/terms")} target="_blank" rel="noopener" className={link}>{labels.terms}</a>
           <span aria-hidden>·</span>

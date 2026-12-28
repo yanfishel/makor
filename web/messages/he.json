@@ -6,7 +6,6 @@
     "theme": { "toggle": "ערכת נושא", "light": "בהיר", "dark": "כהה", "system": "לפי המערכת" },
     "localUser": "משתמש מקומי",
     "mode": { "local": "מצב מקומי", "localHint": "ללא חשבון, ללא מגבלות", "byok": "מפתח Anthropic שלך", "byokHint": "החיוב דרך Anthropic", "unlimited": "ללא הגבלה", "unlimitedHint": "על מפתח השרת", "keyRequired": "נדרש מפתח", "keyRequiredHint": "הוסיפו מפתח Anthropic בהגדרות", "trial": "ניסיון חינם", "trialLeft": "נותרו {left} מתוך {total} מסמכים" },
-    "releaseNotes": "מה חדש בגרסה",
     "user": { "admin": "מנהל", "menu": "תפריט חשבון", "manageAccount": "ניהול חשבון", "signOut": "יציאה" }
   },
   "dashboard": {
@@ -495,7 +494,7 @@
     "copy": "העתקה",
     "copied": "הועתק"
   },
-  "signature": { "madeWith": "נעשה עם ♥ עבור הווב", "copyright": "© {year} Makor", "terms": "תנאי שימוש", "privacy": "מדיניות פרטיות", "email": "שליחת משוב במייל", "github": "הקוד ב-GitHub", "fishart": "fishart.co.il" },
+  "signature": { "madeWith": "נעשה עם ♥ עבור הווב", "copyright": "© {year} Makor", "terms": "תנאי שימוש", "privacy": "מדיניות פרטיות", "email": "שליחת משוב במייל", "github": "הקוד ב-GitHub", "fishart": "fishart.co.il", "releaseNotes": "מה חדש בגרסה" },
   "legal": {
     "toc": "בעמוד זה",
     "updated": "עדכון אחרון: {date}",

@@ -6,7 +6,6 @@
     "theme": { "toggle": "Theme", "light": "Light", "dark": "Dark", "system": "System" },
     "localUser": "Local user",
     "mode": { "local": "Local mode", "localHint": "no account, no limits", "byok": "Your Anthropic key", "byokHint": "billed by Anthropic", "unlimited": "Unlimited", "unlimitedHint": "on the server's key", "keyRequired": "Key required", "keyRequiredHint": "add your Anthropic key in settings", "trial": "Free trial", "trialLeft": "{left} of {total} documents left" },
-    "releaseNotes": "Release notes",
     "user": { "admin": "Admin", "menu": "Account menu", "manageAccount": "Manage account", "signOut": "Sign out" }
   },
   "dashboard": {
@@ -496,7 +495,7 @@
     "copy": "Copy",
     "copied": "Copied"
   },
-  "signature": { "madeWith": "Made with ♥ for Web", "copyright": "© {year} Makor", "terms": "Terms of Use", "privacy": "Privacy Policy", "email": "Send feedback by e-mail", "github": "View source on GitHub", "fishart": "fishart.co.il" },
+  "signature": { "madeWith": "Made with ♥ for Web", "copyright": "© {year} Makor", "terms": "Terms of Use", "privacy": "Privacy Policy", "email": "Send feedback by e-mail", "github": "View source on GitHub", "fishart": "fishart.co.il", "releaseNotes": "Release notes" },
   "legal": {
     "toc": "On this page",
     "updated": "Last updated: {date}",

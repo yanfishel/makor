@@ -3,11 +3,12 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AppVersion } from "@/components/app/AppVersion";
+import en from "@/messages/en.json";
+import { Signature } from "@/components/Signature";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { releaseUrl, versionNumber } from "@/lib/version";
 
-const render = (version: string) => renderToStaticMarkup(createElement(TooltipProvider, null, createElement(AppVersion, { version, label: "Release notes" })));
+const render = (version: string) => renderToStaticMarkup(createElement(TooltipProvider, null, createElement(Signature, { labels: en.signature, locale: "en", version })));
 
 describe("version", () => {
   it("drops the tag's v for the header and links the tag's notes", () => {
@@ -16,10 +17,10 @@ describe("version", () => {
     expect(releaseUrl("v1.2.0")).toBe("https://github.com/yanfishel/makor/releases/tag/v1.2.0");
     expect(releaseUrl("dev")).toBeNull();
   });
-  it("links a release in the sidebar, and shows a dev build as plain text", () => {
+  it("links a release beside the copyright, and shows a dev build as plain text", () => {
     expect(render("v1.2.0")).toContain('href="https://github.com/yanfishel/makor/releases/tag/v1.2.0"');
-    expect(render("dev")).toContain("dev");
-    expect(render("dev")).not.toContain("<a");
+    expect(render("dev")).toContain("<bdi>dev</bdi>");
+    expect(render("dev")).not.toContain("/releases/");
   });
   it("reaches every /api/v1 route: each handler they wire goes through withApiPrincipal", () => {
     const root = path.join(__dirname, "..");
