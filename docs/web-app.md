@@ -421,7 +421,10 @@ estimate, the account's usage page being the bill. The documents table shows tok
 out` (the latency a second line under them) and the cost after them (3 decimals, a cheque is a few cents); the dashboard's fifth
 tile is the 30-day cost with the all-time total as its hint and the admin stats dialog a "30
 days / total" line, both at 2 decimals (`dashboardStats().costUsd`, `formatCost(usd,
-digits)`).
+digits)`). The dashboard's third tile is the mode (local, own key, key required, trial left), except
+for an account on the server's key without a limit: it shows the average cost per document over 30
+days, the all-time average as its hint, at 3 decimals (`dashboardStats().avgCostUsd`, over the
+successful priced documents only).
 
 ## Data and roles
 

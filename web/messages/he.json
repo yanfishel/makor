@@ -13,7 +13,7 @@
     "localMode": "מקומי", "localHint": "ללא חשבון, ללא מגבלות", "byokActive": "מפתח Anthropic שלך", "byokHint": "החיוב דרך Anthropic", "trialLeft": "נותר בניסיון", "ofN": "מתוך {n}", "medianLatency": "חציון זמן תגובה", "cost30": "עלות, 30 יום", "costTotal": "סה\"כ {total}",
     "byType": "לפי סוג מסמך", "byClient": "לפי לקוח", "otherClients": "לקוחות אחרים", "byVerdict": "לפי תוצאת אימות", "recent": "מסמכים אחרונים", "empty": "אין עדיין מסמכים.",
     "colDate": "תאריך", "colType": "סוג", "colVerdict": "אימות", "colRegistries": "מאגרים", "colStatus": "סטטוס", "colSource": "מקור", "colTokens": "טוקנים קלט / פלט", "colCost": "עלות",
-    "unlimited": "ללא הגבלה", "unlimitedHint": "על מפתח ה-Anthropic של השרת",
+    "avgCost30": "עלות ממוצעת, 30 יום", "avgCostAllTime": "{avg} בכל התקופה",
     "keyRequired": "נדרש מפתח", "keyRequiredHint": "הוסיפו מפתח Anthropic בהגדרות",
     "prev": "הקודם", "next": "הבא", "pageOf": "עמוד {page} מתוך {pages}", "allDocuments": "כל המסמכים"
   },

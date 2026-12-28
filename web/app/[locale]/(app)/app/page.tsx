@@ -47,9 +47,10 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
   const used = trialUsed(db, userId, new Date(), pendingWindowMs(cfg.engineTimeoutMs));
   const choice = chooseKey(ownKeyInput({ authMode: cfg.authMode, user, ownerHasKey: Boolean(settings.anthropicKeyEnc), trialUsed: used, trialDocs: cfg.trialDocs }));
   const mode = modeSummary({ choice, trialDocs: cfg.trialDocs, trialUsed: used });
+  // An unlimited account has no limit or key to be told about, so its tile shows the average cost instead.
   const modeTile = mode.kind === "local" ? { label: t("mode"), value: t("localMode"), hint: t("localHint"), text: true }
     : mode.kind === "byok" ? { label: t("mode"), value: t("byokActive"), hint: t("byokHint"), text: true }
-    : mode.kind === "unlimited" ? { label: t("mode"), value: t("unlimited"), hint: t("unlimitedHint"), text: true }
+    : mode.kind === "unlimited" ? { label: t("avgCost30"), value: formatCost(stats.avgCostUsd.last30Days), hint: stats.avgCostUsd.total == null ? undefined : t("avgCostAllTime", { avg: formatCost(stats.avgCostUsd.total) }) }
     : mode.kind === "keyRequired" ? { label: t("mode"), value: t("keyRequired"), hint: t("keyRequiredHint"), text: true }
     : { label: t("trialLeft"), value: String(mode.left), hint: t("ofN", { n: mode.total }) };
   const cta = <ExtractCta label={t("extractCta")} short={ta("extract")} />;

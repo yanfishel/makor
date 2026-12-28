@@ -182,13 +182,17 @@ describe("queries", () => {
   it("dashboardStats sums the cost of priced successful rows, null when no row was priced", () => {
     const d = seeded();
     expect(dashboardStats(d, ownScope("u1"), now).costUsd).toEqual({ last30Days: null, total: null });
+    expect(dashboardStats(d, ownScope("u1"), now).avgCostUsd).toEqual({ last30Days: null, total: null });
     const at = (daysAgo: number) => new Date(now.getTime() - daysAgo * 86400000).toISOString();
     recordDocument(d, { ...base, id: "p1", status: 200, mode: "trial", createdAt: at(1), docType: "cheque", costUsd: 0.04 });
     recordDocument(d, { ...base, id: "p2", status: 200, mode: "trial", createdAt: at(40), docType: "cheque", costUsd: 0.02 });
     recordDocument(d, { ...base, id: "p3", status: 502, mode: "trial", createdAt: at(1), errorCode: "ENGINE_ERROR", costUsd: 0.5 });
-    const c = dashboardStats(d, ownScope("u1"), now).costUsd;
+    const { costUsd: c, avgCostUsd: avg } = dashboardStats(d, ownScope("u1"), now);
     expect(c.last30Days).toBeCloseTo(0.04, 9);
     expect(c.total).toBeCloseTo(0.06, 9);
+    // The seeded successful rows carry no price and must not pull the average down.
+    expect(avg.last30Days).toBeCloseTo(0.04, 9);
+    expect(avg.total).toBeCloseTo(0.03, 9);
   });
   it("counts a document created at the exact start of the period as inside it", () => {
     const d = db();

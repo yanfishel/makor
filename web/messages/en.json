@@ -13,7 +13,7 @@
     "localMode": "Local", "localHint": "no account, no limits", "byokActive": "Your Anthropic key", "byokHint": "billed by Anthropic", "trialLeft": "Trial left", "ofN": "of {n}", "medianLatency": "Median latency", "cost30": "Cost, 30 days", "costTotal": "{total} total",
     "byType": "By document type", "byClient": "By client", "otherClients": "Other clients", "byVerdict": "By validation verdict", "recent": "Recent documents", "empty": "No documents yet.",
     "colDate": "Date", "colType": "Type", "colVerdict": "Verdict", "colRegistries": "Registries", "colStatus": "Status", "colSource": "Source", "colTokens": "Tokens in / out", "colCost": "Cost",
-    "unlimited": "Unlimited", "unlimitedHint": "on the server's Anthropic key",
+    "avgCost30": "Average cost, 30 days", "avgCostAllTime": "{avg} all time",
     "keyRequired": "Key required", "keyRequiredHint": "add your Anthropic key in settings",
     "prev": "Previous", "next": "Next", "pageOf": "page {page} of {pages}", "allDocuments": "All documents"
   },
