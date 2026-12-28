@@ -43,7 +43,7 @@ describe("api reference", () => {
   it("states the limits: the request budgets with 429 and Retry-After, uploads, waiting, trial, search rows, storage", () => {
     const html = renderToStaticMarkup(createElement(ApiDocs, { m: en.docs, siteUrl: "https://makor.example" }));
     const limits = html.slice(html.indexOf('id="limits"'), html.indexOf('id="response"'));
-    for (const needle of ["30 requests a minute", "20 a minute", "60 a minute", "API_RATES_RATE_LIMIT_PER_MIN", "RATE_LIMITED", "Retry-After", "30 MB", "50 rows", "store_results"]) expect(limits).toContain(needle);
+    for (const needle of ["30 requests a minute", "20 a minute", "60 a minute", "300 a minute per IP address", "ANON_RATE_LIMIT_PER_MIN", "API_RATES_RATE_LIMIT_PER_MIN", "RATE_LIMITED", "Retry-After", "30 MB", "50 rows", "store_results"]) expect(limits).toContain(needle);
     expect(he.docs.limits.items).toHaveLength(en.docs.limits.items.length);
   });
   it("lists the response shape as bullets that name the verdicts and the document types", () => {

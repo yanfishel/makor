@@ -1,6 +1,7 @@
 import createMiddleware from "next-intl/middleware";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { anonLimited } from "@/lib/anon-limit";
 import { routing } from "./i18n/routing";
 
 export type AuthMode = "clerk" | "none";
@@ -17,7 +18,15 @@ const isAppPage = createRouteMatcher(["/app(.*)", "/:locale/app(.*)"]);
 // portal. There are no sign-in pages: the landing opens Clerk's modal when it sees
 // `?sign-in=1` (AuthModalOpener). The redirect is unprefixed, i.e. the default locale.
 const withClerk = clerkMiddleware(async (auth, req) => {
-  if (isApi(req)) return NextResponse.next();
+  // A caller nobody knows spends its address's budget. A bearer on /api is left to the route: a real key has
+  // its own budget there, and a false one is refused after a single lookup. Pages ignore the header, so it
+  // buys nothing on them. None mode has no strangers: everyone who reaches it is the local user.
+  const api = isApi(req);
+  if (!(api && req.headers.has("authorization")) && !(await auth()).userId) {
+    const limited = anonLimited(req, api);
+    if (limited) return limited;
+  }
+  if (api) return NextResponse.next();
   if (isAppPage(req)) await auth.protect();
   return intl(req);
 }, { signInUrl: "/?sign-in=1" });

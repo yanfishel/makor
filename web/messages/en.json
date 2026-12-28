@@ -432,8 +432,8 @@
     "image": { "title": "Image requirements", "items": ["One document per image or PDF page; only a PDF's first page is read. A card with its sefach sheet on one A4, or a cheque's front and back on one scan, count as one document.", "Formats: JPEG, PNG, WebP or PDF, up to 30 MB.", "Resolution: 150 dpi or more. Below 150 dpi reading quality is not guaranteed.", "The whole document in the frame, flat and evenly lit, no glare; a scan beats a photo.", "The response reports each document's estimated resolution in `regions[].dpi` and adds a warning below 150 dpi."] },
     "endpointGroups": { "extraction": "Extraction", "search": "Registries search", "rates": "Exchange rates", "settings": "Settings" },
     "limits": { "title": "Limits", "items": [
-      "Requests: each API key gets 30 requests a minute across `/api/v1/*`, a separate 20 a minute for the registries search and a separate 60 a minute for the rates. A burst up to the limit passes, then requests come back one at a time; over it the answer is `429 RATE_LIMITED` with `Retry-After` in seconds. A signed-in browser session counts per user.",
-      "A self-hosted instance sets these with `API_RATE_LIMIT_PER_MIN`, `API_SEARCH_RATE_LIMIT_PER_MIN` and `API_RATES_RATE_LIMIT_PER_MIN` (`0` = no limit); the counters live in the server's memory and start over when it restarts.",
+      "Requests: each API key gets 30 requests a minute across `/api/v1/*`, a separate 20 a minute for the registries search and a separate 60 a minute for the rates. A burst up to the limit passes, then requests come back one at a time; over it the answer is `429 RATE_LIMITED` with `Retry-After` in seconds. A signed-in browser session counts per user. Requests with neither a key nor a sign-in share 300 a minute per IP address, pages included.",
+      "A self-hosted instance sets these with `ANON_RATE_LIMIT_PER_MIN`, `API_RATE_LIMIT_PER_MIN`, `API_SEARCH_RATE_LIMIT_PER_MIN` and `API_RATES_RATE_LIMIT_PER_MIN` (`0` = no limit); the counters live in the server's memory and start over when it restarts.",
       "Uploads: one image or PDF per request, up to 30 MB; only a PDF's first page is read.",
       "Waiting: an extraction can take up to 10 minutes including its place in the engine's queue; a full queue answers `503` with `Retry-After`.",
       "Trial: in the cloud a new account reads a limited number of documents on the service's own key, then `402 TRIAL_EXHAUSTED` — add your Anthropic key in settings to go on.",
@@ -475,7 +475,7 @@
       "RATES_NOT_LOADED": "That rate source has not been loaded yet; `last_error` names its last failed fetch (or is null), and `GET /api/v1/rates` shows its state.",
       "INVALID_FORMAT": "`format` is not `json` or `xml`.",
       "INVALID_QUERY": "A registries search needs a number, an account or two letters of a name.",
-      "RATE_LIMITED": "Over the key's request budget: 30 requests a minute on /api/v1/*, a separate 20 for the registries search and 60 for the rates, by default. Retry after the `Retry-After` seconds (also `retry_after` in the body).",
+      "RATE_LIMITED": "Over the key's request budget: 30 requests a minute on /api/v1/*, a separate 20 for the registries search and 60 for the rates, by default. Retry after the `Retry-After` seconds (also `retry_after` in the body). Without a key or a sign-in: 300 a minute per IP address.",
       "ANTHROPIC_KEY_INVALID": "Anthropic rejected the key saved in settings, or the client's key. A rejected key of the service itself is 502 ENGINE_MISCONFIGURED.",
       "SESSION_REQUIRED": "A session-only route was called with an API key.",
       "CLIENT_KEY_FORBIDDEN": "A client key called `/api/v1/settings`: the settings belong to the admin or manager who issued it.",
@@ -658,7 +658,7 @@
           "id": "logs",
           "title": "Logs",
           "items": [
-            "The extraction engine logs counts and timings — image dimensions, token counts, durations — never images, prompts or extracted values. The web app logs internal ids when an error occurs — never client names or keys. The reverse proxy keeps no access log."
+            "The extraction engine logs counts and timings — image dimensions, token counts, durations — never images, prompts or extracted values. The web app logs internal ids when an error occurs — never client names or keys. The reverse proxy keeps no access log. To limit requests from visitors who are not signed in, the web app counts them by IP address, in memory only: the addresses are never stored or logged."
           ]
         },
         {

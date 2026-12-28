@@ -29,7 +29,7 @@ export interface Config {
   ratesBaseUrl: string | null;
 }
 
-function perMinute(env: Partial<NodeJS.ProcessEnv>, name: string, fallback: number): number {
+export function perMinute(env: Partial<NodeJS.ProcessEnv>, name: string, fallback: number): number {
   // Blank counts as unset — `run.sh` sources .env, where `NAME=` would otherwise read as 0 (no limit) while compose's `${NAME:-30}` reads the default.
   const raw = env[name]?.trim() || String(fallback);
   const value = Number(raw);

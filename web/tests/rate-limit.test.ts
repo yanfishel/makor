@@ -40,4 +40,13 @@ describe("RateLimiter", () => {
     expect(limiter.size).toBe(1);
     expect(limiter.take("live", 1).ok).toBe(false);
   });
+
+  it("forgets idle keys once a minute even under its cap", () => {
+    let t = 0;
+    const limiter = new RateLimiter(() => t);
+    limiter.take("gone", 1);
+    t = 60_000;
+    limiter.take("live", 1);
+    expect(limiter.size).toBe(1);
+  });
 });

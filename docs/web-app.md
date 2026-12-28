@@ -357,6 +357,15 @@ by API clients; 0 turns a limit off. A refusal is `429 RATE_LIMITED` with
 records no row and reserves no trial document. The UI's own routes (the stream, settings,
 keys) are not limited, but its document delete and "delete all" call `/api/v1/documents*`
 and spend the signed-in user's budget.
+Callers nobody knows are limited before any of that, in the clerk-mode middleware
+(`lib/anon-limit.ts`): a request without a signed-in user, page or API, spends
+`ANON_RATE_LIMIT_PER_MIN` (300) of its IP address, and over it gets `429` — JSON on `/api`, plain
+text on a page — before anything is rendered. The address is the last `X-Forwarded-For` entry,
+the one Caddy writes from the connection, and an IPv6 one counts as its /64. A private address
+means a hop hid the visitor and is not limited: one budget for everyone behind it would lock them
+all out. For the same reason an instance behind a CDN sets `0`. An `/api` request with an
+`Authorization` header passes to its route, where a real key has its own budget and a false one
+costs a single lookup. Static files skip the middleware and are not counted; none mode has no strangers.
 `requireSession` makes `/api/keys*`, `/api/settings*` and `/api/registries` session-only
 (`403 SESSION_REQUIRED` for an `ak_` bearer); `/api/v1/settings`
 (`handleApiGetSettings` / `handleApiPatchSettings`) gives any principal the five fields
