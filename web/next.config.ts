@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
-import { LEGACY_REDIRECTS } from "./lib/redirects";
+import { LEGACY_REDIRECTS, UNROUTABLE_REWRITES } from "./lib/redirects";
 
 const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 const nextConfig: NextConfig = {
@@ -12,5 +12,6 @@ const nextConfig: NextConfig = {
   // `middlewareClientMaxBodySize` still maps onto it, but setting both is an error.
   experimental: { proxyClientMaxBodySize: "32mb" },
   async redirects() { return LEGACY_REDIRECTS; },
+  async rewrites() { return { beforeFiles: [], afterFiles: UNROUTABLE_REWRITES, fallback: [] }; },
 };
 export default withNextIntl(nextConfig);

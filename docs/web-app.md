@@ -159,8 +159,13 @@ root layout's `viewport` export disables pinch zoom (`maximumScale: 1`, `userSca
 false`) by the maintainer's decision.
 
 `middleware.ts` (Node runtime, `AUTH_MODE` read per request): `clerkMiddleware` protects
-`/app*` pages in clerk mode; `/api*` is never localized or redirected. Because a middleware
-exists, Next buffers every request body so it can be cloned, 10 MB by default — a 12 MB scan
+`/app*` pages in clerk mode; `/api*` is never localized or redirected. Its matcher skips any
+path with a dot and anything starting with `_next`. No page lives there, but `/.env` fits
+`/[locale]`, whose layouts ask Clerk who is calling, and Clerk logs an error when its middleware
+has not run; so `UNROUTABLE_REWRITES` (`lib/redirects.ts`) sends those paths to the 404 page
+once no real file has answered. It mirrors the matcher: change the two together.
+
+Because a middleware exists, Next buffers every request body so it can be cloned, 10 MB by default — a 12 MB scan
 reached the extract route truncated; `next.config.ts` sets
 `experimental.proxyClientMaxBodySize` to 32 MB (Caddy's cap over the 30 MB limit), and
 a config change needs the dev server restarted, it is not hot-reloaded.
@@ -365,7 +370,8 @@ the one Caddy writes from the connection, and an IPv6 one counts as its /64. A p
 means a hop hid the visitor and is not limited: one budget for everyone behind it would lock them
 all out. For the same reason an instance behind a CDN sets `0`. An `/api` request with an
 `Authorization` header passes to its route, where a real key has its own budget and a false one
-costs a single lookup. Static files skip the middleware and are not counted; none mode has no strangers.
+costs a single lookup. Paths with a dot (static files, scanners' probes) skip the middleware and
+are not counted; none mode has no strangers.
 `requireSession` makes `/api/keys*`, `/api/settings*` and `/api/registries` session-only
 (`403 SESSION_REQUIRED` for an `ak_` bearer); `/api/v1/settings`
 (`handleApiGetSettings` / `handleApiPatchSettings`) gives any principal the five fields
