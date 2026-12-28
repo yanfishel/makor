@@ -114,6 +114,8 @@ export interface DashboardStats {
   medianLatencyMs: number | null;
   /** Sums over successful rows that carry a price; null when none does (an all-Ollama history). */
   costUsd: { last30Days: number | null; total: number | null };
+  /** Per successful priced document. */
+  avgCostUsd: { last30Days: number | null; total: number | null };
   byType: { key: string; n: number }[];
   byVerdict: { key: string; n: number }[];
   /** An owner's dashboard only (`clientId: "*"`): successful documents per client — "own", or a client's id with its
@@ -269,9 +271,14 @@ export function dashboardStats(db: Db, scope: StatsScope, now: Date = new Date()
   const latencies = db.select({ l: documents.latencyMs }).from(documents).where(ok).orderBy(documents.latencyMs).all().map((r) => r.l);
   const median = latencies.length ? latencies[Math.floor((latencies.length - 1) / 2)] : null;
   const priced = and(ok, isNotNull(documents.costUsd));
-  const cost = (where: ReturnType<typeof and>) => db.select({ s: sql<number | null>`sum(${documents.costUsd})` }).from(documents).where(where).get()?.s ?? null;
+  // The average divides by the priced rows it sums, never by all documents: an unpriced one would pull it down.
+  const cost = (where: ReturnType<typeof and>) => db.select({ sum: sql<number | null>`sum(${documents.costUsd})`, avg: sql<number | null>`avg(${documents.costUsd})` })
+    .from(documents).where(where).get() ?? { sum: null, avg: null };
+  const cost30 = cost(and(priced, gte(documents.createdAt, since30)));
+  const costAll = cost(priced);
   return {
-    costUsd: { last30Days: cost(and(priced, gte(documents.createdAt, since30))), total: cost(priced) },
+    costUsd: { last30Days: cost30.sum, total: costAll.sum },
+    avgCostUsd: { last30Days: cost30.avg, total: costAll.avg },
     total: db.select({ n: count() }).from(documents).where(whose).get()?.n ?? 0,
     last30Days: db.select({ n: count() }).from(documents).where(and(whose, gte(documents.createdAt, since30))).get()?.n ?? 0,
     medianLatencyMs: median, byType: byFamily(), byVerdict: group(documents.verdict),
